@@ -28,6 +28,13 @@ App local para hacer un PNGTuber que reacciona a tu voz o a la de cualquier pers
 - La primera vez que se abre la app aparecen **Michi** (un gato, reacciona a tu micrófono) y **Boo** (un fantasma, para un usuario de Discord). Ambos tienen todas sus imágenes: reposo, hablando, parpadeo y silenciado.
 - Puedes volver a añadirlos cuando quieras desde “Personajes de ejemplo”, en la barra lateral. Las imágenes están en `public/samples/`.
 
+**Escenas**
+- Junta tu avatar y los de tus amigos de Discord en el **mismo lienzo** (1920×1080, vertical o cuadrado).
+- Arrástralos libremente, cambia su tamaño con el círculo de la esquina y ajusta giro, opacidad, volteo y orden de capas.
+- Se ajustan al centro y a los bordes, y con las flechas los mueves píxel a píxel.
+- Opción para ocultar a una persona de Discord cuando no está en el canal de voz.
+- En OBS basta **una sola fuente Navegador**: `/overlay.html?scene=<id>`.
+
 **Avatares**
 - Imágenes de reposo, hablando, ojos cerrados (para parpadear) y silenciado. Funcionan PNG, GIF animado y WEBP.
 - Cada avatar reacciona a **tu micrófono** o a **un usuario de Discord**.
@@ -68,6 +75,7 @@ App local para hacer un PNGTuber que reacciona a tu voz o a la de cualquier pers
 
 | Para qué | URL |
 |---|---|
+| Escena con varios avatares | `/overlay.html?scene=<id>` |
 | Un avatar | `/overlay.html?avatar=<id>` |
 | Varios avatares en fila | `/overlay.html?avatars=<id>,<id>` |
 | Grupo de Discord | `/overlay.html?group=discord&size=180&names=1` |

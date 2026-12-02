@@ -12,6 +12,7 @@
     <div class="brand"><span class="logo">◉</span> PNGTuber Studio</div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="avatars">Avatares</button>
+      <button class="tab" data-tab="scene">Escena</button>
       <button class="tab" data-tab="mic">Micrófono</button>
       <button class="tab" data-tab="discord">Discord</button>
       <button class="tab" data-tab="obs">OBS</button>
@@ -122,6 +123,89 @@
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ============ ESCENA ============ -->
+    <section class="page" id="page-scene">
+      <div class="empty-state hidden" id="scene-empty">
+        <h2>Junta varios avatares en una sola escena</h2>
+        <p>Coloca tu avatar y los de tus amigos de Discord en el mismo lienzo, muévelos libremente y cambia su tamaño. En OBS solo necesitas una fuente.</p>
+        <button class="btn primary" id="btn-scene-first">Crear escena con mis avatares</button>
+      </div>
+
+      <div class="scene-layout hidden" id="scene-body">
+        <div class="scene-main">
+          <div class="row gap wrap scene-toolbar">
+            <label>Escena<select id="scene-select"></select></label>
+            <button class="btn" id="btn-scene-new">+ Nueva</button>
+            <button class="btn" id="btn-scene-rename">Renombrar</button>
+            <button class="btn danger" id="btn-scene-delete" title="Eliminar esta escena">🗑 Eliminar</button>
+            <span class="grow"></span>
+            <label>Fondo<select id="scene-bg">
+              <option value="checker">Cuadros</option>
+              <option value="green">Verde</option>
+              <option value="dark">Oscuro</option>
+              <option value="light">Claro</option>
+            </select></label>
+          </div>
+          <div class="scene-canvas checker" id="scene-canvas"></div>
+          <p class="muted small">Arrastra un avatar para moverlo; se ajusta al centro y a los bordes (mantén <b>Alt</b> para moverlo libre). El círculo de la esquina cambia el tamaño (<b>Mayús</b>: sin mantener la proporción). Con las <b>flechas</b> lo mueves 1 px, y 10 px con Mayús.</p>
+        </div>
+
+        <aside class="scene-side">
+          <div class="card">
+            <h3>Añadir avatar</h3>
+            <div class="row gap"><select id="scene-add-avatar" class="grow"></select><button class="btn primary" id="btn-scene-add">Añadir</button></div>
+          </div>
+
+          <div class="card" id="scene-props">
+            <p class="muted small" id="scene-props-empty">Haz clic en un avatar del lienzo para editarlo.</p>
+            <div id="scene-props-body" class="hidden">
+              <div class="row gap">
+                <h3 class="grow" id="sp-name" style="margin:0"></h3>
+                <button class="btn sm" id="sp-edit" title="Editar imágenes y efectos">Editar avatar</button>
+              </div>
+              <div class="sp-grid mt">
+                <label>X<input type="number" id="sp-x"></label>
+                <label>Y<input type="number" id="sp-y"></label>
+                <label>Ancho<input type="number" id="sp-w" min="20"></label>
+                <label>Alto<input type="number" id="sp-h" min="20"></label>
+              </div>
+              <div class="effects mt" id="sp-sliders"></div>
+              <div class="sp-checks">
+                <label class="check"><input type="checkbox" id="sp-flip"> Voltear horizontal</label>
+                <label class="check"><input type="checkbox" id="sp-visible"> Visible</label>
+                <label class="check" id="sp-absent-row"><input type="checkbox" id="sp-absent"> Ocultar si no está en el canal de voz</label>
+              </div>
+              <div class="row gap wrap mt">
+                <button class="btn sm" id="sp-front">⬆ Al frente</button>
+                <button class="btn sm" id="sp-back">⬇ Atrás</button>
+                <button class="btn sm" id="sp-center">Centrar</button>
+                <button class="btn sm" id="sp-test">🗣 Mantén para probar</button>
+                <button class="btn sm danger" id="sp-remove">Quitar de la escena</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Añadir a OBS</h3>
+            <label>Resolución
+              <select id="scene-size">
+                <option value="1920x1080">1920 × 1080 (horizontal)</option>
+                <option value="1280x720">1280 × 720</option>
+                <option value="1080x1920">1080 × 1920 (vertical)</option>
+                <option value="1080x1080">1080 × 1080 (cuadrado)</option>
+              </select>
+            </label>
+            <p class="muted small">En OBS: <b>Fuentes → + → Navegador</b>, pega la URL y usa el mismo ancho y alto que la resolución.</p>
+            <div class="row gap"><input type="text" readonly id="scene-url" class="mono grow"><button class="btn" id="btn-scene-copy">Copiar</button></div>
+            <div class="row gap mt">
+              <button class="btn local-only" id="btn-scene-obs">Enviar a OBS</button>
+              <button class="btn ghost" id="btn-scene-open">Abrir overlay</button>
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
 

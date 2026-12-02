@@ -1,6 +1,7 @@
 import { AvatarView } from '/shared/renderer.js';
 import { connect } from '/shared/client.js';
 import { sourceKey, DEFAULT_EFFECTS } from '/shared/defaults.js';
+import { SceneView } from '/shared/scene.js';
 
 // Parámetros de URL:
 //   ?avatar=<id>                 un avatar
@@ -11,9 +12,29 @@ import { sourceKey, DEFAULT_EFFECTS } from '/shared/defaults.js';
 //     &unmapped=0                oculta a quien no tenga avatar propio
 //     &onlySpeaking=1            muestra solo a quien está hablando
 //     &accent=%2323a55a          color del resplandor para fotos de perfil
+//   ?scene=<id>                  escena: varios avatares colocados libremente en un lienzo
 const q = new URLSearchParams(location.search);
 const stage = document.getElementById('stage');
-const mode = q.get('group') === 'discord' ? 'group' : (q.get('avatars') ? 'multi' : 'single');
+const mode = q.get('scene') ? 'scene' : q.get('group') === 'discord' ? 'group' : (q.get('avatars') ? 'multi' : 'single');
+let sceneView = null;
+
+function renderScene() {
+  const scene = config.scenes?.find(s => s.id === q.get('scene'));
+  if (!scene) {
+    sceneView?.destroy();
+    sceneView = null;
+    hint('Escena no encontrada. Copia la URL desde la pestaña Escena del panel.');
+    return;
+  }
+  stage.querySelector('.hint')?.remove();
+  if (!sceneView) {
+    sceneView = new SceneView(stage);
+    sceneView.exprs = exprs;
+  }
+  sceneView.members = members;
+  sceneView.states = states;
+  sceneView.setData(scene, config.avatars);
+}
 
 let config = null;
 let members = [];
@@ -66,6 +87,7 @@ function wanted() {
 
 function render() {
   if (!config) return;
+  if (mode === 'scene') { renderScene(); return; }
   const list = wanted();
   if (mode === 'single' && !list.length) {
     for (const v of views.values()) v.view.destroy();
@@ -123,6 +145,7 @@ function render() {
 }
 
 function applyStates() {
+  if (sceneView) { sceneView.setStates(states); return; }
   for (const { view, avatar, cell } of views.values()) {
     const st = stateFor(sourceKey(avatar));
     view.setState(st);
@@ -152,6 +175,7 @@ connect(msg => {
       break;
     case 'expression':
       exprs[msg.avatarId] = msg.expressionId;
+      sceneView?.setExpression(msg.avatarId, msg.expressionId);
       for (const { view, avatar } of views.values()) if (avatar.id === msg.avatarId) view.setExpression(msg.expressionId);
       break;
   }
@@ -159,6 +183,8 @@ connect(msg => {
   if (!open && code === 4001) {
     for (const v of views.values()) { v.view.destroy(); v.cell?.remove(); }
     views.clear();
+    sceneView?.destroy();
+    sceneView = null;
     stage.querySelector('.group')?.remove();
     hint('La clave de este overlay no es válida o fue cambiada. Copia la URL nueva desde el panel.');
   }

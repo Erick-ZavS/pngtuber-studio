@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar } from '../public/shared/defaults.js';
+import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, newScene } from '../public/shared/defaults.js';
 import { SAMPLES } from '../public/shared/samples.js';
 
 // Un archivo JSON por usuario en data/users/<discordId>.json.
@@ -28,6 +28,7 @@ export class UserStore {
   normalize(u) {
     u.config = fillDefaults(u.config || {}, structuredClone(DEFAULT_CONFIG));
     u.config.avatars = (u.config.avatars || []).map(normalizeAvatar);
+    u.config.scenes = (u.config.scenes || []).map(normalizeScene);
     delete u.config.discord.token;
     u.overlayKey ||= newKey();
     u.guildIds ||= [];
@@ -44,6 +45,7 @@ export class UserStore {
     if (!u) {
       u = this.normalize({ id, createdAt: new Date().toISOString(), config: {} });
       for (const { key, ...t } of SAMPLES) u.config.avatars.push(normalizeAvatar(t));
+      u.config.scenes.push(newScene('Escena principal', u.config.avatars));
       this.cache.set(id, u);
       this.byKey.set(u.overlayKey, id);
     }

@@ -8,7 +8,7 @@ import { WebSocketServer } from 'ws';
 import { Store } from './src/store.js';
 import { DiscordBridge } from './src/discord.js';
 import { ObsBridge } from './src/obs.js';
-import { newAvatar, normalizeAvatar, uid, isObj } from './public/shared/defaults.js';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +26,7 @@ const cfg = () => store.config;
 // Primer inicio: añadir los personajes de ejemplo para poder probar al momento.
 if (store.firstRun) {
   for (const { key, ...template } of SAMPLES) cfg().avatars.push(normalizeAvatar(template));
+  cfg().scenes.push(newScene('Escena principal', cfg().avatars));
   store.flush();
 }
 const discord = new DiscordBridge();
@@ -114,7 +115,28 @@ app.post('/api/avatars/:id/duplicate', wrap(req => {
 
 app.delete('/api/avatars/:id', wrap(req => {
   cfg().avatars = cfg().avatars.filter(x => x.id !== req.params.id);
+  for (const s of cfg().scenes) s.items = s.items.filter(i => i.avatarId !== req.params.id);
   expressions.delete(req.params.id);
+  configChanged();
+}));
+
+// ---- Escenas (varios avatares en el mismo lienzo) ----
+app.post('/api/scenes', wrap(req => {
+  const { name, auto, width, height } = req.body || {};
+  const s = newScene(name || `Escena ${cfg().scenes.length + 1}`, auto ? cfg().avatars : [], width || 1920, height || 1080);
+  cfg().scenes.push(s);
+  configChanged();
+  return s;
+}));
+app.put('/api/scenes/:id', wrap(req => {
+  const i = cfg().scenes.findIndex(s => s.id === req.params.id);
+  if (i < 0) throw new Error('Escena no encontrada.');
+  cfg().scenes[i] = normalizeScene({ ...req.body, id: req.params.id });
+  configChanged();
+  return cfg().scenes[i];
+}));
+app.delete('/api/scenes/:id', wrap(req => {
+  cfg().scenes = cfg().scenes.filter(s => s.id !== req.params.id);
   configChanged();
 }));
 
@@ -168,15 +190,23 @@ app.post('/api/obs/add-source', wrap(async req => {
   const { kind, avatarId, query } = req.body || {};
   const { width, height } = cfg().obs;
   let name, url;
+  let w = width, h = height;
   if (kind === 'group') {
     name = 'PNGTuber - Grupo Discord';
     url = `${BASE_URL}/overlay.html?group=discord${query ? '&' + query : ''}`;
+    w = Math.max(width, 1200);
+  } else if (kind === 'scene') {
+    const s = cfg().scenes.find(x => x.id === req.body.sceneId);
+    if (!s) throw new Error('Escena no encontrada.');
+    name = `PNGTuber - ${s.name}`;
+    url = `${BASE_URL}/overlay.html?scene=${s.id}`;
+    w = s.width; h = s.height;
   } else {
     const a = findAvatar(avatarId);
     name = `PNGTuber - ${a.name}`;
     url = `${BASE_URL}/overlay.html?avatar=${a.id}`;
   }
-  const r = await obs.upsertBrowserSource({ name, url, width: kind === 'group' ? Math.max(width, 1200) : width, height });
+  const r = await obs.upsertBrowserSource({ name, url, width: w, height: h });
   return { ok: true, name, ...r };
 }));
 app.post('/api/obs/refresh', wrap(async () => ({ count: await obs.refreshSources(BASE_URL) })));

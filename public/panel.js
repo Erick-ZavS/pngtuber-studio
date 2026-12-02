@@ -2,6 +2,7 @@ import { AvatarView } from '/shared/renderer.js';
 import { connect } from '/shared/client.js';
 import { sourceKey, DEFAULT_EFFECTS, uid } from '/shared/defaults.js';
 import { SAMPLES } from '/shared/samples.js';
+import { SceneView } from '/shared/scene.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -105,8 +106,9 @@ const ws = connect(msg => {
     case 'expression':
       exprs[msg.avatarId] = msg.expressionId;
       if (draft?.id === msg.avatarId) { preview.setExpression(msg.expressionId); renderExpressions(); }
+      sceneView.setExpression(msg.avatarId, msg.expressionId);
       break;
-    case 'discordMembers': members = msg.members; renderMembers(); renderDiscordUserSelect(); break;
+    case 'discordMembers': members = msg.members; renderMembers(); renderDiscordUserSelect(); sceneView.setMembers(members); break;
     case 'discordStatus': onDiscordStatus(msg.status); break;
     case 'obsStatus': onObsStatus(msg.status); break;
   }
@@ -130,6 +132,7 @@ $('#btn-rotate-key').onclick = run(async () => {
   if (draft) $('#overlay-url').value = overlayUrl(`avatar=${draft.id}`);
   renderObsUrls();
   renderTriggerHelp();
+  renderSceneMeta();
   toast('Clave cambiada. Pega las URL nuevas en OBS.');
 });
 
@@ -154,6 +157,7 @@ function onConfig(c, first) {
   else if (!pending && server && JSON.stringify(server) !== JSON.stringify(draft)) selectAvatar(selectedId, true);
   if (first) { fillMicSettings(); fillDiscordSettings(); fillObsSettings(); maybeAutoStartMic(); }
   renderObsUrls();
+  renderScenes();
 }
 
 function onLiveState(source) {
@@ -163,6 +167,7 @@ function onLiveState(source) {
     if (a && sourceKey(a) === source) el.querySelector('.dot').classList.toggle('on', stateFor(source).speaking);
   });
   if (draft && sourceKey(draft) === source && !testTalk.active) preview.setState(stateFor(source));
+  sceneView.setStates(states);
   if (source.startsWith('discord:')) {
     const row = document.querySelector(`.member-row[data-id="${source.slice(8)}"]`);
     row?.classList.toggle('speaking', stateFor(source).speaking);
@@ -930,3 +935,304 @@ $('#btn-copy-group').onclick = () => copy($('#group-url').value);
 
 // Guardar antes de cerrar (fetch con keepalive sobrevive al cierre de la pestaña)
 window.addEventListener('beforeunload', () => saveAvatar.flush());
+
+// ======================= escenas =======================
+// Varios avatares (el tuyo y los de Discord) en el mismo lienzo, con posición y tamaño libres.
+let sceneId = localStorage.getItem('sceneId');
+let sceneDraft = null; // copia editable de la escena abierta
+let selItem = null;    // id del elemento seleccionado en el lienzo
+
+const sceneView = new SceneView($('#scene-canvas'), {
+  editable: true,
+  onSelect: id => { selItem = id; renderItemProps(); },
+  onChange: () => { fillItemValues(); saveScene(); }
+});
+
+let lastSceneSave = Promise.resolve();
+const saveScene = debounce(() => {
+  if (!sceneDraft) return;
+  lastSceneSave = fetch(`/api/scenes/${sceneDraft.id}`, {
+    method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sceneDraft)
+  }).then(async r => {
+    if (r.status === 401) location.href = '/login.html';
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se pudo guardar la escena');
+  }).catch(e => toast(e.message, true));
+}, 300);
+window.addEventListener('beforeunload', () => saveScene.flush());
+
+const selectedItem = () => sceneDraft?.items.find(i => i.id === selItem) || null;
+const itemAvatar = it => config.avatars.find(a => a.id === it?.avatarId);
+
+function renderScenes() {
+  const scenes = config.scenes || [];
+  $('#scene-empty').classList.toggle('hidden', scenes.length > 0);
+  $('#scene-body').classList.toggle('hidden', scenes.length === 0);
+  if (!scenes.some(s => s.id === sceneId)) sceneId = scenes[0]?.id || null;
+  $('#scene-select').innerHTML = scenes.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('#scene-select').value = sceneId || '';
+
+  const server = scenes.find(s => s.id === sceneId);
+  const pending = saveScene.pending() && sceneDraft?.id === sceneId;
+  if (pending) {
+    // Hay cambios sin guardar: se mantiene la copia local.
+    const i = scenes.findIndex(s => s.id === sceneDraft.id);
+    if (i >= 0) scenes[i] = clone(sceneDraft);
+  } else if (!sceneDraft || sceneDraft.id !== sceneId || JSON.stringify(server) !== JSON.stringify(sceneDraft)) {
+    sceneDraft = server ? clone(server) : null;
+  }
+  sceneView.members = members;
+  sceneView.states = states;
+  sceneView.exprs = exprs;
+  sceneView.setData(sceneDraft, config.avatars);
+  if (selItem && !selectedItem()) selItem = null;
+  sceneView.selected = selItem;
+  sceneView.markSelected();
+  renderAddSelect();
+  renderItemProps();
+  renderSceneMeta();
+}
+
+function renderSceneMeta() {
+  if (!sceneDraft) return;
+  $('#scene-size').value = `${sceneDraft.width}x${sceneDraft.height}`;
+  const c = $('#scene-canvas');
+  c.classList.toggle('portrait', sceneDraft.height > sceneDraft.width);
+  c.classList.toggle('square', sceneDraft.height === sceneDraft.width);
+  $('#scene-url').value = overlayUrl(`scene=${sceneDraft.id}`);
+}
+
+function renderAddSelect() {
+  const used = new Set(sceneDraft?.items.map(i => i.avatarId));
+  $('#scene-add-avatar').innerHTML = config.avatars.length
+    ? config.avatars.map(a => `<option value="${a.id}">${esc(a.name)}${a.source.type === 'discord' ? ' · Discord' : ''}${used.has(a.id) ? ' (ya está)' : ''}</option>`).join('')
+    : '<option value="">Primero crea un avatar</option>';
+  const firstFree = config.avatars.find(a => !used.has(a.id));
+  if (firstFree) $('#scene-add-avatar').value = firstFree.id;
+}
+
+function sceneChanged() {
+  sceneView.setData(sceneDraft, config.avatars);
+  sceneView.selected = selItem;
+  sceneView.markSelected();
+  renderAddSelect();
+  saveScene();
+}
+
+// ---- propiedades del elemento seleccionado ----
+function renderItemProps() {
+  const it = selectedItem();
+  $('#scene-props-empty').classList.toggle('hidden', !!it);
+  $('#scene-props-body').classList.toggle('hidden', !it);
+  if (!it) return;
+  const a = itemAvatar(it);
+  $('#sp-name').textContent = a?.name || 'Avatar';
+  fillItemValues();
+  $('#sp-flip').checked = it.flip;
+  $('#sp-visible').checked = it.visible;
+  $('#sp-absent').checked = it.hideWhenAbsent;
+  $('#sp-absent-row').classList.toggle('hidden', a?.source.type !== 'discord');
+  const box = $('#sp-sliders');
+  box.innerHTML = '';
+  const onChange = () => { sceneView.relayout(it.id); saveScene(); };
+  box.appendChild(sliderRow(it, 'rotation', 'Giro', -180, 180, 1, '°', onChange));
+  box.appendChild(sliderRow(it, 'opacity', 'Opacidad', 0.05, 1, 0.05, '', onChange));
+}
+
+function fillItemValues() {
+  const it = selectedItem();
+  if (!it) return;
+  for (const k of ['x', 'y', 'w', 'h']) {
+    const el = $(`#sp-${k}`);
+    if (document.activeElement !== el) el.value = Math.round(it[k]);
+  }
+}
+
+for (const k of ['x', 'y', 'w', 'h']) {
+  $(`#sp-${k}`).addEventListener('input', e => {
+    const it = selectedItem();
+    const v = Number(e.target.value);
+    if (!it || !Number.isFinite(v)) return;
+    it[k] = k === 'w' || k === 'h' ? Math.max(20, v) : v;
+    sceneView.relayout(it.id);
+    saveScene();
+  });
+}
+const itemFlag = (sel, key) => $(sel).addEventListener('change', e => {
+  const it = selectedItem();
+  if (!it) return;
+  it[key] = e.target.checked;
+  sceneView.relayout(it.id);
+  sceneView.applyStates();
+  saveScene();
+});
+itemFlag('#sp-flip', 'flip');
+itemFlag('#sp-visible', 'visible');
+itemFlag('#sp-absent', 'hideWhenAbsent');
+
+function moveItem(toFront) {
+  const it = selectedItem();
+  if (!it) return;
+  sceneDraft.items = sceneDraft.items.filter(i => i !== it);
+  if (toFront) sceneDraft.items.push(it); else sceneDraft.items.unshift(it);
+  sceneChanged();
+}
+$('#sp-front').onclick = () => moveItem(true);
+$('#sp-back').onclick = () => moveItem(false);
+$('#sp-center').onclick = () => {
+  const it = selectedItem();
+  if (!it) return;
+  it.x = Math.round((sceneDraft.width - it.w) / 2);
+  it.y = Math.round((sceneDraft.height - it.h) / 2);
+  sceneView.relayout(it.id);
+  fillItemValues();
+  saveScene();
+};
+$('#sp-remove').onclick = () => {
+  sceneDraft.items = sceneDraft.items.filter(i => i.id !== selItem);
+  selItem = null;
+  sceneChanged();
+  renderItemProps();
+};
+$('#sp-edit').onclick = () => {
+  const a = itemAvatar(selectedItem());
+  if (!a) return;
+  saveAvatar.flush();
+  selectAvatar(a.id);
+  renderAvatarList();
+  document.querySelector('.tab[data-tab="avatars"]').click();
+};
+
+// Mantener pulsado para simular que habla el avatar seleccionado (se ve también en OBS).
+{
+  const btn = $('#sp-test');
+  let timer = null, src = null;
+  btn.addEventListener('pointerdown', e => {
+    const a = itemAvatar(selectedItem());
+    if (!a) return;
+    e.preventDefault();
+    btn.setPointerCapture?.(e.pointerId);
+    src = sourceKey(a);
+    const pulse = () => ws.send({ type: 'level', source: src, speaking: true, level: 0.45 + Math.random() * 0.55 });
+    pulse();
+    timer = setInterval(pulse, 140);
+  });
+  const end = () => {
+    if (!timer) return;
+    clearInterval(timer);
+    timer = null;
+    ws.send({ type: 'level', source: src, speaking: false, level: 0 });
+  };
+  btn.addEventListener('pointerup', end);
+  btn.addEventListener('pointercancel', end);
+}
+
+// Mover con las flechas
+document.addEventListener('keydown', e => {
+  if (!$('#page-scene').classList.contains('active') || !selectedItem()) return;
+  if (e.target.closest('input, select, textarea')) return;
+  const d = e.shiftKey ? 10 : 1;
+  const delta = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+  if (!delta) return;
+  e.preventDefault();
+  const it = selectedItem();
+  it.x += delta[0];
+  it.y += delta[1];
+  sceneView.relayout(it.id);
+  fillItemValues();
+  saveScene();
+});
+
+// ---- añadir avatares ----
+$('#btn-scene-add').onclick = () => {
+  const a = config.avatars.find(x => x.id === $('#scene-add-avatar').value);
+  if (!a || !sceneDraft) return;
+  const { width: W, height: H } = sceneDraft;
+  const size = Math.round(Math.min(W, H) * (a.source.type === 'discord' ? 0.36 : 0.5));
+  const it = { id: uid(), avatarId: a.id, x: Math.round((W - size) / 2), y: H - size, w: size, h: size, rotation: 0, opacity: 1, flip: false, visible: true, hideWhenAbsent: false };
+  sceneDraft.items.push(it);
+  selItem = it.id;
+  sceneChanged();
+  renderItemProps();
+};
+
+// ---- escenas: crear, renombrar, eliminar, tamaño ----
+async function createScene(auto) {
+  saveScene.flush();
+  await lastSceneSave;
+  const name = auto ? 'Escena principal' : prompt('Nombre de la escena nueva:', `Escena ${(config.scenes?.length || 0) + 1}`);
+  if (name === null) return;
+  const s = await api('POST', '/api/scenes', { name, auto });
+  sceneId = s.id;
+  localStorage.setItem('sceneId', s.id);
+  if (!config.scenes.some(x => x.id === s.id)) config.scenes.push(s);
+  selItem = null;
+  renderScenes();
+  if (!auto) toast('Escena creada. Añade avatares desde la derecha.');
+}
+$('#btn-scene-first').onclick = run(() => createScene(true));
+$('#btn-scene-new').onclick = run(() => createScene(false));
+
+$('#scene-select').addEventListener('change', e => {
+  saveScene.flush();
+  sceneId = e.target.value;
+  localStorage.setItem('sceneId', sceneId);
+  selItem = null;
+  sceneDraft = null;
+  renderScenes();
+});
+$('#btn-scene-rename').onclick = () => {
+  if (!sceneDraft) return;
+  const name = prompt('Nuevo nombre de la escena:', sceneDraft.name);
+  if (!name) return;
+  sceneDraft.name = name.slice(0, 60);
+  const opt = $('#scene-select').selectedOptions[0];
+  if (opt) opt.textContent = sceneDraft.name;
+  saveScene();
+};
+$('#btn-scene-delete').onclick = run(async () => {
+  if (!sceneDraft || !confirm(`¿Eliminar la escena “${sceneDraft.name}”? Los avatares no se borran.`)) return;
+  saveScene.flush();
+  await api('DELETE', `/api/scenes/${sceneDraft.id}`);
+  config.scenes = config.scenes.filter(s => s.id !== sceneDraft.id);
+  sceneDraft = null;
+  selItem = null;
+  renderScenes();
+});
+
+// Cambiar la resolución reescala posiciones y tamaños para mantener la composición.
+$('#scene-size').addEventListener('change', e => {
+  if (!sceneDraft) return;
+  const [W, H] = e.target.value.split('x').map(Number);
+  const fx = W / sceneDraft.width, fy = H / sceneDraft.height, f = Math.min(fx, fy);
+  for (const it of sceneDraft.items) {
+    const cx = (it.x + it.w / 2) * fx, cy = (it.y + it.h / 2) * fy;
+    it.w = Math.round(it.w * f);
+    it.h = Math.round(it.h * f);
+    it.x = Math.round(cx - it.w / 2);
+    it.y = Math.round(cy - it.h / 2);
+  }
+  sceneDraft.width = W;
+  sceneDraft.height = H;
+  renderSceneMeta();
+  sceneChanged();
+  fillItemValues();
+});
+
+$('#scene-bg').addEventListener('change', e => {
+  const c = $('#scene-canvas');
+  c.classList.remove('checker', 'bg-green', 'bg-dark', 'bg-light');
+  c.classList.add(e.target.value === 'checker' ? 'checker' : `bg-${e.target.value}`);
+  localStorage.setItem('sceneBg', e.target.value);
+});
+$('#scene-bg').value = localStorage.getItem('sceneBg') || 'checker';
+$('#scene-bg').dispatchEvent(new Event('change'));
+
+$('#btn-scene-copy').onclick = () => copy($('#scene-url').value);
+$('#btn-scene-open').onclick = () => window.open($('#scene-url').value, '_blank');
+$('#btn-scene-obs').onclick = run(async () => {
+  if (obsStatus.state !== 'connected') { toast('Primero conecta OBS en la pestaña OBS (o copia la URL a mano).', true); return; }
+  saveScene.flush();
+  await lastSceneSave;
+  const r = await api('POST', '/api/obs/add-source', { kind: 'scene', sceneId: sceneDraft.id });
+  toast(`${r.created ? 'Añadida' : 'Actualizada'} “${r.name}” en “${r.sceneName}”`);
+});

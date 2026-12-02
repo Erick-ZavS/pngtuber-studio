@@ -10,7 +10,7 @@ import { WebSocketServer } from 'ws';
 import { UserStore } from './src/users.js';
 import { Auth } from './src/auth.js';
 import { DiscordHub } from './src/discord-hub.js';
-import { newAvatar, normalizeAvatar, uid, isObj } from './public/shared/defaults.js';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene } from './public/shared/defaults.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* sin .env: se usan las variables del sistema */ }
@@ -278,7 +278,32 @@ app.post('/api/avatars/:id/duplicate', wrap(req => {
 app.delete('/api/avatars/:id', wrap(req => {
   const u = req.user;
   u.config.avatars = u.config.avatars.filter(x => x.id !== req.params.id);
+  for (const s of u.config.scenes) s.items = s.items.filter(i => i.avatarId !== req.params.id);
   room(u.id).exprs.delete(req.params.id);
+  configChanged(u);
+}));
+
+// ---- Escenas (varios avatares en el mismo lienzo) ----
+app.post('/api/scenes', wrap(req => {
+  const u = req.user;
+  if (u.config.scenes.length >= 10) throw new Error('Máximo 10 escenas por cuenta.');
+  const { name, auto, width, height } = req.body || {};
+  const s = newScene(String(name || `Escena ${u.config.scenes.length + 1}`), auto ? u.config.avatars : [], width || 1920, height || 1080);
+  u.config.scenes.push(s);
+  configChanged(u);
+  return s;
+}));
+app.put('/api/scenes/:id', wrap(req => {
+  const u = req.user;
+  const i = u.config.scenes.findIndex(s => s.id === req.params.id);
+  if (i < 0) throw new Error('Escena no encontrada.');
+  u.config.scenes[i] = normalizeScene({ ...req.body, id: req.params.id });
+  configChanged(u);
+  return u.config.scenes[i];
+}));
+app.delete('/api/scenes/:id', wrap(req => {
+  const u = req.user;
+  u.config.scenes = u.config.scenes.filter(s => s.id !== req.params.id);
   configChanged(u);
 }));
 

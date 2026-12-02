@@ -18,6 +18,7 @@ export const DEFAULT_LAYOUT = { scale: 1, flip: false, offsetY: 0 };
 
 export const DEFAULT_CONFIG = {
   avatars: [],
+  scenes: [],
   mic: { deviceId: '', threshold: 0.4, holdMs: 220, gain: 1, noiseSuppression: true, autoStart: true },
   discord: { token: '', guildId: '', channelId: '', autoConnect: false, autoJoin: true },
   obs: { host: '127.0.0.1', port: 4455, password: '', autoConnect: false, width: 800, height: 800 }
@@ -60,6 +61,61 @@ export function normalizeAvatar(a) {
   if (!Array.isArray(out.expressions)) out.expressions = [];
   out.expressions = out.expressions.map(e => ({ id: e.id || uid(), name: e.name || 'Expresión', key: e.key || '', idle: e.idle || '', talking: e.talking || '' }));
   return out;
+}
+
+// ---------------- Escenas ----------------
+// Una escena junta varios avatares (el tuyo y los de Discord) en un mismo lienzo para OBS.
+export const SCENE_SIZES = [[1920, 1080], [1280, 720], [1080, 1920], [1080, 1080]];
+
+const num = (v, def, min, max) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+};
+
+export function normalizeItem(it = {}) {
+  return {
+    id: it.id || uid(),
+    avatarId: String(it.avatarId || ''),
+    x: num(it.x, 0, -5000, 10000),
+    y: num(it.y, 0, -5000, 10000),
+    w: num(it.w, 500, 20, 8000),
+    h: num(it.h, 500, 20, 8000),
+    rotation: num(it.rotation, 0, -180, 180),
+    opacity: num(it.opacity, 1, 0.05, 1),
+    flip: !!it.flip,
+    visible: it.visible !== false,
+    hideWhenAbsent: !!it.hideWhenAbsent
+  };
+}
+
+export function normalizeScene(s = {}) {
+  return {
+    id: s.id || uid(),
+    name: String(s.name || 'Escena').slice(0, 60),
+    width: num(s.width, 1920, 100, 7680),
+    height: num(s.height, 1080, 100, 7680),
+    items: (Array.isArray(s.items) ? s.items : []).slice(0, 40).map(normalizeItem)
+  };
+}
+
+// Crea una escena con los avatares colocados abajo: los de micrófono más grandes a la izquierda
+// y los de Discord más pequeños a la derecha.
+export function newScene(name = 'Escena', avatars = [], width = 1920, height = 1080) {
+  const mine = avatars.filter(a => a.source?.type !== 'discord');
+  const others = avatars.filter(a => a.source?.type === 'discord');
+  const items = [];
+  const big = Math.round(height * 0.55), small = Math.round(height * 0.36);
+  let x = Math.round(width * 0.04);
+  for (const a of mine) {
+    items.push(normalizeItem({ avatarId: a.id, x, y: height - big, w: big, h: big }));
+    x += big;
+  }
+  for (const a of others) {
+    if (x + small > width) break;
+    items.push(normalizeItem({ avatarId: a.id, x, y: height - small, w: small, h: small }));
+    x += small + Math.round(width * 0.01);
+  }
+  return normalizeScene({ name, width, height, items });
 }
 
 export function sourceKey(avatar) {

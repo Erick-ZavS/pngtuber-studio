@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar } from '../public/shared/defaults.js';
+import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene } from '../public/shared/defaults.js';
 
 // Guarda la configuración en data/config.json (escritura atómica y con retardo).
 export class Store {
@@ -17,6 +17,7 @@ export class Store {
     }
     this.config = fillDefaults(raw, structuredClone(DEFAULT_CONFIG));
     this.config.avatars = (this.config.avatars || []).map(normalizeAvatar);
+    this.config.scenes = (this.config.scenes || []).map(normalizeScene);
   }
 
   save() {
