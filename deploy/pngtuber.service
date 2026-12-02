@@ -1,0 +1,21 @@
+# Servicio de systemd: arranca la app al encender el servidor y la reinicia si se cae.
+# Copiar a /etc/systemd/system/pngtuber.service
+[Unit]
+Description=PNGTuber Studio (en internet)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/PNGTuberStudio
+ExecStart=/usr/bin/node server-cloud.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+# Endurecimiento básico
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

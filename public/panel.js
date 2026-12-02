@@ -1,0 +1,932 @@
+import { AvatarView } from '/shared/renderer.js';
+import { connect } from '/shared/client.js';
+import { sourceKey, DEFAULT_EFFECTS, uid } from '/shared/defaults.js';
+import { SAMPLES } from '/shared/samples.js';
+
+// ======================= utilidades =======================
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = o => structuredClone(o);
+const getPath = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
+const setPath = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => (a[k] ??= {}), o)[last] = v; };
+
+async function api(method, url, body) {
+  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) location.href = '/login.html';
+  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+  return data;
+}
+
+// 'local' (app en tu PC) o 'cloud' (versión en internet, con clave privada en las URL)
+let mode = 'local';
+let overlayKey = '';
+const overlayUrl = qs => `${location.origin}/overlay.html?${qs}${mode === 'cloud' ? `&key=${overlayKey}` : ''}`;
+const triggerBase = () => `${location.origin}/api/trigger${mode === 'cloud' ? `/${overlayKey}` : ''}`;
+
+let toastTimer;
+function toast(msg, bad = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), bad ? 5000 : 2200);
+}
+const run = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+
+function debounce(fn, ms) {
+  let t;
+  const d = (...a) => { clearTimeout(t); t = setTimeout(() => { t = null; fn(...a); }, ms); };
+  d.pending = () => t != null;
+  d.flush = (...a) => { if (t) { clearTimeout(t); t = null; fn(...a); } };
+  return d;
+}
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copiado'); } catch { toast('No se pudo copiar', true); }
+}
+
+async function uploadFile(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch('/api/upload', { method: 'POST', body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Error al subir');
+  return data.url;
+}
+
+// ======================= estado =======================
+let config = null;
+let states = {};
+let exprs = {};
+let members = [];
+let discordStatus = {};
+let obsStatus = {};
+let selectedId = localStorage.getItem('selectedAvatar');
+let draft = null; // copia editable del avatar seleccionado
+
+const stateFor = key => states[key] || { speaking: false, level: 0, muted: false };
+
+// ======================= pestañas =======================
+document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${btn.dataset.tab}`));
+  if (btn.dataset.tab === 'obs') renderObsUrls();
+}));
+
+// ======================= WebSocket =======================
+const ws = connect(msg => {
+  switch (msg.type) {
+    case 'snapshot':
+      mode = msg.mode || 'local';
+      overlayKey = msg.overlayKey || '';
+      document.body.classList.toggle('cloud', mode === 'cloud');
+      if (msg.user) {
+        $('#user-name').textContent = msg.user.name;
+        $('#user-avatar').src = msg.user.avatar || '';
+      }
+      renderTriggerHelp();
+      states = msg.states || {};
+      exprs = msg.expressions || {};
+      members = msg.discordMembers || [];
+      onConfig(msg.config, true);
+      onDiscordStatus(msg.discordStatus);
+      onObsStatus(msg.obsStatus);
+      renderMembers();
+      if (states.mic) mic.muted = !!states.mic.muted;
+      updateMuteUi();
+      break;
+    case 'config': onConfig(msg.config, false); break;
+    case 'state':
+      states[msg.source] = { speaking: msg.speaking, level: msg.level, muted: msg.muted };
+      if (msg.source === 'mic' && mic.muted !== !!msg.muted) { mic.muted = !!msg.muted; updateMuteUi(); }
+      onLiveState(msg.source);
+      break;
+    case 'expression':
+      exprs[msg.avatarId] = msg.expressionId;
+      if (draft?.id === msg.avatarId) { preview.setExpression(msg.expressionId); renderExpressions(); }
+      break;
+    case 'discordMembers': members = msg.members; renderMembers(); renderDiscordUserSelect(); break;
+    case 'discordStatus': onDiscordStatus(msg.status); break;
+    case 'obsStatus': onObsStatus(msg.status); break;
+  }
+}, (open, code) => {
+  if (code === 4001) { location.href = '/login.html'; return; }
+  setPill('#pill-server', open ? 'ok' : 'bad', open ? 'Servidor' : 'Sin servidor');
+});
+
+function renderTriggerHelp() {
+  const b = triggerBase();
+  $('#trigger-help').innerHTML = `
+    <li><code>${esc(b)}/expression/&lt;avatarId&gt;/&lt;expresionId|none&gt;</code></li>
+    <li><code>${esc(b)}/mute/toggle</code> (o <code>on</code> / <code>off</code>)</li>
+    ${mode === 'cloud' ? '<li>Estas URL llevan tu clave privada: no las compartas.</li>' : ''}`;
+}
+
+$('#btn-rotate-key').onclick = run(async () => {
+  if (!confirm('Se generará una clave nueva y las URL que tienes en OBS dejarán de funcionar. ¿Continuar?')) return;
+  const r = await api('POST', '/api/key/rotate');
+  overlayKey = r.overlayKey;
+  if (draft) $('#overlay-url').value = overlayUrl(`avatar=${draft.id}`);
+  renderObsUrls();
+  renderTriggerHelp();
+  toast('Clave cambiada. Pega las URL nuevas en OBS.');
+});
+
+function setPill(sel, cls, text) {
+  const p = $(sel);
+  p.classList.remove('ok', 'warn', 'bad', 'live');
+  if (cls) p.classList.add(cls);
+  if (text) p.textContent = text;
+}
+
+function onConfig(c, first) {
+  const pending = saveAvatar.pending() && draft;
+  config = c;
+  if (pending) {
+    const i = config.avatars.findIndex(a => a.id === draft.id);
+    if (i >= 0) config.avatars[i] = clone(draft);
+  }
+  if (!config.avatars.some(a => a.id === selectedId)) selectedId = config.avatars[0]?.id || null;
+  renderAvatarList();
+  const server = config.avatars.find(a => a.id === selectedId);
+  if (first || !draft || draft.id !== selectedId) selectAvatar(selectedId);
+  else if (!pending && server && JSON.stringify(server) !== JSON.stringify(draft)) selectAvatar(selectedId, true);
+  if (first) { fillMicSettings(); fillDiscordSettings(); fillObsSettings(); maybeAutoStartMic(); }
+  renderObsUrls();
+}
+
+function onLiveState(source) {
+  // Puntos verdes en la lista
+  document.querySelectorAll('.avatar-item').forEach(el => {
+    const a = config?.avatars.find(x => x.id === el.dataset.id);
+    if (a && sourceKey(a) === source) el.querySelector('.dot').classList.toggle('on', stateFor(source).speaking);
+  });
+  if (draft && sourceKey(draft) === source && !testTalk.active) preview.setState(stateFor(source));
+  if (source.startsWith('discord:')) {
+    const row = document.querySelector(`.member-row[data-id="${source.slice(8)}"]`);
+    row?.classList.toggle('speaking', stateFor(source).speaking);
+  }
+}
+
+// ======================= lista de avatares =======================
+function renderAvatarList() {
+  const box = $('#avatar-items');
+  box.innerHTML = config.avatars.map(a => {
+    const img = a.images.idle || a.images.talking;
+    const src = a.source.type === 'discord' ? `Discord · ${esc(members.find(m => m.id === a.source.userId)?.name || a.source.userId || 'sin usuario')}` : 'Micrófono';
+    return `<div class="avatar-item ${a.id === selectedId ? 'active' : ''}" data-id="${a.id}">
+      ${img ? `<img src="${esc(img)}" alt="">` : '<div class="noimg"></div>'}
+      <div class="meta"><div class="name">${esc(a.name)}</div><div class="src">${src}</div></div>
+      <span class="dot ${stateFor(sourceKey(a)).speaking ? 'on' : ''}"></span></div>`;
+  }).join('');
+  box.querySelectorAll('.avatar-item').forEach(el => el.addEventListener('click', () => {
+    saveAvatar.flush();
+    selectAvatar(el.dataset.id);
+    renderAvatarList();
+  }));
+  renderSamples();
+  $('#editor-empty').classList.toggle('hidden', config.avatars.length > 0);
+  $('#editor-body').classList.toggle('hidden', config.avatars.length === 0);
+}
+
+const createAvatar = run(async (template) => {
+  saveAvatar.flush();
+  const a = await api('POST', '/api/avatars', template ? { template } : {});
+  focusNew(a);
+  document.querySelector('.tab[data-tab="avatars"]').click();
+  toast(`Avatar “${a.name}” creado`);
+});
+$('#btn-new-avatar').onclick = () => createAvatar();
+
+// Personajes de ejemplo: cada uno se añade una sola vez; si ya está en la lista, el botón lo abre.
+// Se reconoce por su imagen de reposo, así también cuentan los que se añadieron en el primer inicio.
+const sampleInList = s => config?.avatars.find(a => a.images.idle === s.images.idle);
+let addingSample = false;
+
+function renderSamples() {
+  $('#samples').innerHTML = SAMPLES.map(s => {
+    const existing = sampleInList(s);
+    const label = esc(s.name.replace(/ \(.*\)$/, ''));
+    const desc = s.source.type === 'discord' ? 'para Discord' : 'para tu micrófono';
+    return `<button class="sample ${existing ? 'added' : ''}" data-sample="${s.key}" ${addingSample ? 'disabled' : ''}
+      title="${existing ? `Ya está en tu lista: haz clic para abrirlo` : `Añadir ${label} a tu lista`}">
+      <img src="${s.images.idle}" alt=""><b>${label}</b><span>${desc}</span>
+      <span class="state">${existing ? '✓ Añadido' : '+ Añadir'}</span></button>`;
+  }).join('');
+}
+
+$('#samples').addEventListener('click', async e => {
+  const s = SAMPLES.find(x => x.key === e.target.closest('[data-sample]')?.dataset.sample);
+  if (!s || addingSample) return;
+  const existing = sampleInList(s);
+  if (existing) {
+    saveAvatar.flush();
+    selectAvatar(existing.id);
+    renderAvatarList();
+    return;
+  }
+  addingSample = true;
+  renderSamples();
+  const { key, ...template } = clone(s);
+  try { await createAvatar(template); } finally { addingSample = false; renderSamples(); }
+});
+$('#btn-new-avatar-2').onclick = () => createAvatar();
+
+$('#btn-duplicate').onclick = run(async () => {
+  saveAvatar.flush();
+  const a = await api('POST', `/api/avatars/${draft.id}/duplicate`);
+  focusNew(a);
+});
+$('#btn-delete').onclick = run(async () => {
+  if (!confirm(`¿Eliminar el avatar “${draft.name}”? Esta acción no se puede deshacer.`)) return;
+  saveAvatar.flush();
+  await api('DELETE', `/api/avatars/${draft.id}`);
+});
+
+// Selecciona un avatar recién creado (la respuesta HTTP y el aviso por WebSocket pueden llegar en cualquier orden).
+function focusNew(avatar) {
+  selectedId = avatar.id;
+  localStorage.setItem('selectedAvatar', avatar.id);
+  if (!config.avatars.some(x => x.id === avatar.id)) config.avatars.push(avatar);
+  selectAvatar(avatar.id);
+  renderAvatarList();
+}
+
+// ======================= editor =======================
+const preview = new AvatarView($('#preview'));
+
+let lastSave = Promise.resolve();
+const saveAvatar = debounce(() => {
+  if (!draft) return;
+  lastSave = fetch(`/api/avatars/${draft.id}`, {
+    method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft)
+  }).then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se pudo guardar'); })
+    .catch(e => toast(e.message, true));
+}, 300);
+
+function changed({ list = false } = {}) {
+  preview.setAvatar(draft);
+  const i = config.avatars.findIndex(a => a.id === draft.id);
+  if (i >= 0) config.avatars[i] = clone(draft);
+  if (list) renderAvatarList();
+  saveAvatar();
+}
+
+function selectAvatar(id, keepScroll) {
+  selectedId = id;
+  if (id) localStorage.setItem('selectedAvatar', id);
+  const a = config.avatars.find(x => x.id === id);
+  draft = a ? clone(a) : null;
+  if (!draft) return;
+  preview.setAvatar(draft);
+  preview.setExpression(exprs[draft.id]);
+  preview.setState(stateFor(sourceKey(draft)));
+  $('#editor-body').classList.toggle('is-discord', draft.source.type === 'discord');
+  document.querySelectorAll('#editor-body [data-path]').forEach(el => { el.value = getPath(draft, el.dataset.path) ?? ''; });
+  $('#overlay-url').value = overlayUrl(`avatar=${draft.id}`);
+  renderDiscordUserSelect();
+  renderSlots();
+  renderEffects();
+  renderLayout();
+  renderExpressions();
+  if (!keepScroll) $('#editor').scrollTop = 0;
+}
+
+document.querySelectorAll('#editor-body [data-path]').forEach(el => {
+  el.addEventListener('input', () => {
+    setPath(draft, el.dataset.path, el.value);
+    if (el.dataset.path === 'source.type') {
+      $('#editor-body').classList.toggle('is-discord', el.value === 'discord');
+      preview.setState(stateFor(sourceKey(draft)));
+    }
+    if (el.dataset.path === 'source.userId') renderDiscordUserSelect();
+    changed({ list: true });
+  });
+});
+
+function renderDiscordUserSelect() {
+  if (!draft) return;
+  const sel = $('#f-discord-user');
+  const cur = draft.source.userId;
+  const opts = members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`);
+  if (cur && !members.some(m => m.id === cur)) opts.unshift(`<option value="${esc(cur)}">ID ${esc(cur)} (no está en el canal)</option>`);
+  sel.innerHTML = `<option value="">${members.length ? '— Elige a alguien —' : '— Nadie en el canal —'}</option>` + opts.join('');
+  sel.value = cur || '';
+}
+$('#f-discord-user').addEventListener('change', e => {
+  draft.source.userId = e.target.value;
+  $('#f-userid').value = e.target.value;
+  const m = members.find(x => x.id === e.target.value);
+  if (m && /^(Avatar \d+|Nuevo avatar)$/.test(draft.name)) { draft.name = m.name; $('#f-name').value = m.name; }
+  preview.setState(stateFor(sourceKey(draft)));
+  changed({ list: true });
+});
+
+// ---- imágenes ----
+const SLOTS = [
+  ['idle', 'Reposo', 'callado'],
+  ['talking', 'Hablando', 'boca abierta'],
+  ['idleBlink', 'Reposo', 'ojos cerrados'],
+  ['talkingBlink', 'Hablando', 'ojos cerrados'],
+  ['muted', 'Silenciado', 'opcional']
+];
+
+function makeSlot(get, set, { label = '', sub = '', mini = false } = {}) {
+  const el = document.createElement('div');
+  el.className = 'slot' + (mini ? ' mini' : '');
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/png,image/gif,image/webp,image/jpeg,image/apng,image/avif';
+  input.hidden = true;
+  const paint = () => {
+    const url = get();
+    el.innerHTML = (url ? `<img src="${esc(url)}" alt=""><button class="clear" title="Quitar">×</button>` : '<span class="plus">+</span>') +
+      (mini ? '' : `<span class="lbl"><b>${esc(label)}</b><br>${esc(sub)}</span>`);
+    el.appendChild(input);
+    el.querySelector('.clear')?.addEventListener('click', ev => { ev.stopPropagation(); set(''); paint(); });
+  };
+  const handle = run(async file => {
+    if (!file) return;
+    el.style.opacity = .5;
+    try { set(await uploadFile(file)); } finally { el.style.opacity = ''; }
+    paint();
+  });
+  el.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => handle(input.files[0]));
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag'); });
+  el.addEventListener('dragleave', () => el.classList.remove('drag'));
+  el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drag'); handle(e.dataTransfer.files[0]); });
+  paint();
+  return el;
+}
+
+function renderSlots() {
+  const box = $('#slots');
+  box.innerHTML = '';
+  for (const [key, label, sub] of SLOTS) {
+    box.appendChild(makeSlot(() => draft.images[key], v => { draft.images[key] = v; changed({ list: true }); }, { label, sub }));
+  }
+}
+
+// ---- efectos ----
+// [campo, etiqueta, min, max, paso, unidad] | [campo, etiqueta, 'color'|'bool']
+const FX = [
+  { key: 'glow', label: 'Resplandor', desc: 'se ilumina suavemente al hablar', fields: [['color', 'Color', 'color'], ['size', 'Tamaño', 0, 15, 0.5, '%'], ['strength', 'Intensidad', 0, 1, 0.05], ['brightness', 'Iluminar', 0, 0.6, 0.01]] },
+  { key: 'dim', label: 'Oscurecer en silencio', desc: 'resalta cuando hablas', fields: [['amount', 'Cantidad', 0, 0.8, 0.01]] },
+  { key: 'bounce', label: 'Rebote', desc: 'saltitos suaves al hablar', fields: [['height', 'Altura', 0, 20, 0.5, '%'], ['stiffness', 'Rigidez', 60, 600, 10], ['damping', 'Amortiguación', 4, 40, 1], ['syllables', 'Seguir sílabas', 'bool']] },
+  { key: 'squash', label: 'Estirar / aplastar', desc: 'efecto elástico con el rebote', fields: [['amount', 'Cantidad', 0, 1.5, 0.05]] },
+  { key: 'sway', label: 'Balanceo', desc: 'inclinación suave mientras hablas', fields: [['degrees', 'Grados', 0, 10, 0.1, '°'], ['speed', 'Velocidad', 0.2, 5, 0.1]] },
+  { key: 'breathe', label: 'Respiración', desc: 'movimiento leve en reposo', fields: [['amount', 'Cantidad', 0, 4, 0.1, '%'], ['speed', 'Velocidad', 0.2, 3, 0.05]] },
+  { key: 'scaleTalk', label: 'Zoom al hablar', desc: 'crece un poco con la voz', fields: [['amount', 'Cantidad', 0, 20, 0.5, '%']] },
+  { key: 'shake', label: 'Temblor', desc: 'vibra con el volumen (para gritos)', fields: [['amount', 'Cantidad', 0, 3, 0.1, '%']] },
+  { key: 'blink', label: 'Parpadeo', desc: 'usa las imágenes de ojos cerrados', fields: [['minMs', 'Cada (mín) ms', 800, 8000, 100], ['maxMs', 'Cada (máx) ms', 1000, 12000, 100], ['durationMs', 'Duración ms', 60, 400, 10]] }
+];
+
+const PRESETS = {
+  'Suave': {},
+  'Saltarín': { bounce: { enabled: true, height: 9, stiffness: 220, damping: 10, syllables: true }, squash: { enabled: true, amount: 1 }, sway: { enabled: true, degrees: 3.5, speed: 2 } },
+  'Brillante': { glow: { size: 9, strength: 1, brightness: 0.25 }, dim: { enabled: true, amount: 0.4 }, bounce: { enabled: true, height: 3 } },
+  'Energético': { bounce: { enabled: true, height: 8, stiffness: 320, damping: 12 }, shake: { enabled: true, amount: 0.5 }, scaleTalk: { enabled: true, amount: 6 }, sway: { enabled: true, degrees: 4, speed: 3 } },
+  'Mínimo': { glow: { enabled: false }, bounce: { enabled: false }, squash: { enabled: false }, sway: { enabled: false }, breathe: { enabled: true, amount: 0.6 }, dim: { enabled: true, amount: 0.15 } }
+};
+
+$('#presets').innerHTML = Object.keys(PRESETS).map(n => `<button class="btn sm preset" data-p="${n}">${n}</button>`).join('');
+$('#presets').addEventListener('click', e => {
+  const name = e.target.dataset?.p;
+  if (!name) return;
+  const keep = { color: draft.effects.glow.color, blink: draft.effects.blink, muted: draft.effects.muted };
+  const fx = clone(DEFAULT_EFFECTS);
+  for (const [k, v] of Object.entries(PRESETS[name])) Object.assign(fx[k], v);
+  fx.glow.color = keep.color; fx.blink = keep.blink; fx.muted = keep.muted;
+  draft.effects = fx;
+  renderEffects();
+  changed();
+  toast(`Ajuste “${name}” aplicado`);
+});
+
+function sliderRow(obj, field, label, min, max, step, unit = '', onChange) {
+  const row = document.createElement('label');
+  row.className = 'fx-row';
+  const fmt = v => (step < 1 ? Number(v).toFixed(step < 0.1 ? 2 : 1) : v) + unit;
+  row.innerHTML = `<span>${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
+  const input = row.querySelector('input'), out = row.querySelector('output');
+  input.value = obj[field];
+  out.textContent = fmt(obj[field]);
+  input.addEventListener('input', () => { obj[field] = Number(input.value); out.textContent = fmt(input.value); onChange(); });
+  return row;
+}
+
+function fieldRow(obj, f, onChange) {
+  const [field, label, a] = f;
+  if (a === 'color' || a === 'bool') {
+    const row = document.createElement('label');
+    row.className = 'fx-row';
+    row.innerHTML = `<span>${esc(label)}</span><span><input type="${a === 'color' ? 'color' : 'checkbox'}"></span><output></output>`;
+    const input = row.querySelector('input');
+    if (a === 'color') input.value = obj[field]; else input.checked = !!obj[field];
+    input.addEventListener('input', () => { obj[field] = a === 'color' ? input.value : input.checked; onChange(); });
+    return row;
+  }
+  return sliderRow(obj, field, label, f[2], f[3], f[4], f[5] || '', onChange);
+}
+
+function renderEffects() {
+  const box = $('#effects');
+  box.innerHTML = '';
+  const fx = draft.effects;
+
+  const general = document.createElement('div');
+  general.className = 'fx-group';
+  general.innerHTML = '<div class="fx-head">General</div><div class="fx-body"></div>';
+  const gb = general.querySelector('.fx-body');
+  gb.appendChild(sliderRow(fx, 'transitionMs', 'Fundido (ms)', 0, 400, 10, '', changed));
+  const mutedRow = document.createElement('label');
+  mutedRow.className = 'fx-row';
+  mutedRow.innerHTML = `<span>Si está silenciado</span><select><option value="gray">Gris</option><option value="hide">Ocultar</option><option value="none">Nada</option></select><output></output>`;
+  const ms = mutedRow.querySelector('select');
+  ms.value = fx.muted.style;
+  ms.addEventListener('change', () => { fx.muted.style = ms.value; changed(); });
+  gb.appendChild(mutedRow);
+  box.appendChild(general);
+
+  for (const def of FX) {
+    const obj = fx[def.key];
+    const g = document.createElement('div');
+    g.className = 'fx-group' + (obj.enabled ? '' : ' off');
+    g.innerHTML = `<label class="fx-head check"><input type="checkbox" ${obj.enabled ? 'checked' : ''}> ${esc(def.label)} <span class="desc">— ${esc(def.desc)}</span></label><div class="fx-body"></div>`;
+    g.querySelector('input').addEventListener('change', e => { obj.enabled = e.target.checked; g.classList.toggle('off', !obj.enabled); changed(); });
+    const body = g.querySelector('.fx-body');
+    for (const f of def.fields) body.appendChild(fieldRow(obj, f, changed));
+    box.appendChild(g);
+  }
+}
+
+function renderLayout() {
+  const box = $('#layout');
+  box.innerHTML = '<div class="fx-body" style="margin-left:0"></div>';
+  const b = box.firstChild;
+  b.appendChild(sliderRow(draft.layout, 'scale', 'Tamaño', 0.3, 2, 0.05, '×', changed));
+  b.appendChild(sliderRow(draft.layout, 'offsetY', 'Desplazar Y', -40, 40, 1, '%', changed));
+  b.appendChild(fieldRow(draft.layout, ['flip', 'Voltear horizontal', 'bool'], changed));
+}
+
+// ---- expresiones ----
+function renderExpressions() {
+  const box = $('#expressions');
+  box.innerHTML = '';
+  const active = exprs[draft.id];
+  for (const ex of draft.expressions) {
+    const row = document.createElement('div');
+    row.className = 'expr';
+    row.appendChild(makeSlot(() => ex.idle, v => { ex.idle = v; changed(); }, { mini: true }));
+    row.appendChild(makeSlot(() => ex.talking, v => { ex.talking = v; changed(); }, { mini: true }));
+    const fields = document.createElement('div');
+    fields.className = 'fields';
+    fields.innerHTML = `
+      <div class="row gap"><input type="text" class="grow nm" title="ID: ${esc(ex.id)}" value="${esc(ex.name)}">
+      <input type="text" class="key mono" maxlength="1" placeholder="tecla" value="${esc(ex.key)}" title="Tecla para activarla"></div>
+      <div class="row gap">
+        <button class="btn sm act">${active === ex.id ? 'Desactivar' : 'Activar'}</button>
+        <button class="btn sm ghost danger del">Quitar</button>
+        ${active === ex.id ? '<span class="active-badge">● activa</span>' : ''}
+      </div>`;
+    fields.querySelector('.nm').addEventListener('input', e => { ex.name = e.target.value; changed(); });
+    fields.querySelector('.key').addEventListener('input', e => {
+      ex.key = e.target.value.toLowerCase();
+      if (ex.key === 'm') { toast('La M está reservada para silenciar', true); ex.key = ''; e.target.value = ''; }
+      changed();
+    });
+    fields.querySelector('.act').addEventListener('click', () => toggleExpression(draft.id, ex.id));
+    fields.querySelector('.del').addEventListener('click', () => {
+      draft.expressions = draft.expressions.filter(x => x !== ex);
+      if (active === ex.id) ws.send({ type: 'expression', avatarId: draft.id, expressionId: null });
+      renderExpressions(); changed();
+    });
+    row.appendChild(fields);
+    box.appendChild(row);
+  }
+}
+$('#btn-add-expr').onclick = () => {
+  draft.expressions.push({ id: uid(), name: `Expresión ${draft.expressions.length + 1}`, key: String(draft.expressions.length + 1).slice(-1), idle: '', talking: '' });
+  renderExpressions();
+  changed();
+};
+
+async function toggleExpression(avatarId, exprId) {
+  saveAvatar.flush(); // que el servidor conozca la expresión antes de activarla
+  await lastSave;
+  ws.send({ type: 'expression', avatarId, expressionId: exprs[avatarId] === exprId ? null : exprId });
+}
+
+// ---- vista previa ----
+$('#preview-bg').addEventListener('change', e => {
+  const p = $('#preview');
+  p.className = 'preview ' + (e.target.value === 'checker' ? 'checker' : `bg-${e.target.value}`);
+  localStorage.setItem('previewBg', e.target.value);
+});
+$('#preview-bg').value = localStorage.getItem('previewBg') || 'checker';
+$('#preview-bg').dispatchEvent(new Event('change'));
+
+// Botón de prueba: simula voz con volumen variable (también se ve en OBS).
+const testTalk = { active: false, timer: null };
+const testBtn = $('#btn-test-talk');
+function testStart(e) {
+  e.preventDefault();
+  if (!draft) return;
+  testTalk.active = true;
+  testBtn.setPointerCapture?.(e.pointerId);
+  const src = sourceKey(draft);
+  const pulse = () => {
+    const level = 0.45 + Math.random() * 0.55;
+    preview.setState({ speaking: true, level, muted: false });
+    ws.send({ type: 'level', source: src, speaking: true, level });
+  };
+  pulse();
+  testTalk.timer = setInterval(pulse, 140);
+}
+function testEnd() {
+  if (!testTalk.active) return;
+  testTalk.active = false;
+  clearInterval(testTalk.timer);
+  preview.setState({ speaking: false, level: 0 });
+  if (draft) ws.send({ type: 'level', source: sourceKey(draft), speaking: false, level: 0 });
+}
+testBtn.addEventListener('pointerdown', testStart);
+testBtn.addEventListener('pointerup', testEnd);
+testBtn.addEventListener('pointercancel', testEnd);
+
+$('#btn-copy-url').onclick = () => copy($('#overlay-url').value);
+$('#btn-open-overlay').onclick = () => window.open($('#overlay-url').value, '_blank');
+$('#btn-send-obs').onclick = run(async () => {
+  if (obsStatus.state !== 'connected') { toast('Primero conecta OBS en la pestaña OBS (o copia la URL a mano).', true); return; }
+  saveAvatar.flush();
+  const r = await api('POST', '/api/obs/add-source', { kind: 'avatar', avatarId: draft.id });
+  toast(`${r.created ? 'Añadida' : 'Actualizada'} “${r.name}” en la escena “${r.sceneName}”`);
+});
+
+// ======================= micrófono =======================
+const mic = { ctx: null, stream: null, running: false, level: 0, speaking: false, holdUntil: 0, lastSend: 0, muted: false };
+const saveMic = debounce(() => api('PUT', '/api/settings/mic', config.mic).catch(e => toast(e.message, true)), 300);
+
+async function listDevices() {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  const sel = $('#mic-device');
+  sel.innerHTML = '<option value="">Predeterminado del sistema</option>' +
+    devs.filter(d => d.deviceId && d.deviceId !== 'default').map(d => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Micrófono')}</option>`).join('');
+  sel.value = devs.some(d => d.deviceId === config.mic.deviceId) ? config.mic.deviceId : '';
+}
+
+async function startMic() {
+  await stopMic();
+  const c = config.mic;
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      deviceId: c.deviceId ? { exact: c.deviceId } : undefined,
+      noiseSuppression: !!c.noiseSuppression, echoCancellation: false, autoGainControl: false
+    }
+  });
+  const ctx = new AudioContext();
+  await ctx.audioWorklet.addModule('/mic-worklet.js');
+  const src = ctx.createMediaStreamSource(stream);
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 85; // quita zumbidos graves
+  const node = new AudioWorkletNode(ctx, 'level-processor');
+  const sink = ctx.createGain();
+  sink.gain.value = 0;
+  src.connect(hp).connect(node).connect(sink).connect(ctx.destination);
+  node.port.onmessage = e => onMicLevel(e.data.rms);
+  Object.assign(mic, { ctx, stream, running: true });
+  if (ctx.state === 'suspended') {
+    toast('Haz clic en cualquier parte de la página para activar el audio');
+    const resume = () => ctx.resume();
+    document.addEventListener('pointerdown', resume, { once: true });
+  }
+  await listDevices();
+  updateMicUi();
+}
+
+async function stopMic() {
+  if (!mic.running) return;
+  mic.stream?.getTracks().forEach(t => t.stop());
+  await mic.ctx?.close().catch(() => {});
+  Object.assign(mic, { ctx: null, stream: null, running: false, level: 0, speaking: false });
+  ws.send({ type: 'level', source: 'mic', speaking: false, level: 0, muted: mic.muted });
+  updateMicUi();
+}
+
+function onMicLevel(rms) {
+  const c = config.mic;
+  const db = 20 * Math.log10(Math.max(rms * c.gain, 1e-6));
+  const norm = Math.min(1, Math.max(0, (db + 60) / 55));
+  mic.level = norm > mic.level ? norm : mic.level * 0.8 + norm * 0.2;
+  const now = performance.now();
+  if (norm >= c.threshold) mic.holdUntil = now + c.holdMs;
+  const speaking = !mic.muted && now < mic.holdUntil;
+  const changedState = speaking !== mic.speaking;
+  mic.speaking = speaking;
+  // Enviamos cambios al instante y el nivel ~30 veces por segundo mientras se habla.
+  if (changedState || (speaking && now - mic.lastSend > 33)) {
+    mic.lastSend = now;
+    const level = speaking ? Math.min(1, Math.max(0, (mic.level - c.threshold) / Math.max(0.05, 1 - c.threshold)) * 0.8 + 0.2) : 0;
+    ws.send({ type: 'level', source: 'mic', speaking, level, muted: mic.muted });
+  }
+}
+
+function drawMeter() {
+  $('#meter-fill').style.width = `${(mic.level * 100).toFixed(1)}%`;
+  $('#meter').classList.toggle('speaking', mic.speaking);
+  $('#meter-label').textContent = mic.running ? (mic.muted ? 'silenciado' : mic.speaking ? 'hablando' : 'callado') : 'apagado';
+  requestAnimationFrame(drawMeter);
+}
+requestAnimationFrame(drawMeter);
+
+function updateMicUi() {
+  $('#btn-mic-toggle').textContent = mic.running ? 'Desactivar micrófono' : 'Activar micrófono';
+  $('#btn-mic-toggle').classList.toggle('primary', !mic.running);
+  setPill('#pill-mic', mic.running ? (mic.muted ? 'warn' : 'live') : '', mic.running ? (mic.muted ? 'Mic silenciado' : 'Mic') : 'Mic apagado');
+}
+
+function updateMuteUi() {
+  $('#btn-mute').textContent = mic.muted ? '🔈 Quitar silencio (M)' : '🔇 Silenciar avatar (M)';
+  $('#mute-status').textContent = mic.muted ? 'Tu avatar está silenciado.' : '';
+  updateMicUi();
+}
+
+function toggleMute() {
+  mic.muted = !mic.muted;
+  if (mic.muted) mic.speaking = false;
+  ws.send({ type: 'level', source: 'mic', speaking: mic.speaking, level: 0, muted: mic.muted });
+  updateMuteUi();
+  toast(mic.muted ? 'Avatar silenciado' : 'Avatar activo');
+}
+
+$('#btn-mic-toggle').onclick = run(async () => { if (mic.running) await stopMic(); else await startMic(); });
+$('#btn-mute').onclick = toggleMute;
+$('#mic-device').addEventListener('change', run(async e => {
+  config.mic.deviceId = e.target.value;
+  saveMic();
+  if (mic.running) await startMic();
+}));
+
+function setThresholdUi() { $('#meter-threshold').style.left = `${config.mic.threshold * 100}%`; }
+
+function fillMicSettings() {
+  const box = $('#mic-settings');
+  box.innerHTML = '<div class="fx-body" style="margin-left:0;margin-top:12px"></div>';
+  const b = box.firstChild;
+  const onChange = () => { setThresholdUi(); saveMic(); };
+  b.appendChild(sliderRow(config.mic, 'threshold', 'Umbral', 0.02, 0.98, 0.01, '', onChange));
+  b.appendChild(sliderRow(config.mic, 'holdMs', 'Retención (ms)', 50, 800, 10, '', onChange));
+  b.appendChild(sliderRow(config.mic, 'gain', 'Ganancia', 0.5, 4, 0.1, '×', onChange));
+  b.appendChild(fieldRow(config.mic, ['noiseSuppression', 'Supresión de ruido', 'bool'], () => { saveMic(); if (mic.running) startMic().catch(e => toast(e.message, true)); }));
+  b.appendChild(fieldRow(config.mic, ['autoStart', 'Activar al abrir', 'bool'], saveMic));
+  setThresholdUi();
+}
+
+// Arrastrar el umbral sobre el medidor
+const meter = $('#meter');
+meter.addEventListener('pointerdown', e => {
+  meter.setPointerCapture(e.pointerId);
+  const move = ev => {
+    const r = meter.getBoundingClientRect();
+    config.mic.threshold = Math.round(Math.min(0.98, Math.max(0.02, (ev.clientX - r.left) / r.width)) * 100) / 100;
+    setThresholdUi();
+    fillMicSettings();
+    saveMic();
+  };
+  move(e);
+  meter.onpointermove = move;
+  meter.onpointerup = () => { meter.onpointermove = null; };
+});
+
+async function maybeAutoStartMic() {
+  if (!config.mic.autoStart) { updateMicUi(); return; }
+  try {
+    const perm = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null);
+    if (perm && perm.state === 'denied') { toast('El navegador bloqueó el micrófono. Permítelo en el icono del candado.', true); return; }
+    await startMic();
+  } catch (e) {
+    toast('No se pudo activar el micrófono: ' + e.message, true);
+    updateMicUi();
+  }
+}
+
+// ======================= atajos de teclado =======================
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+  if (e.target.closest('input, select, textarea')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'm') { toggleMute(); return; }
+  for (const a of config?.avatars || []) {
+    const ex = a.expressions.find(x => x.key && x.key === k);
+    if (ex) toggleExpression(a.id, ex.id);
+  }
+});
+
+// ======================= Discord =======================
+function fillDiscordSettings() {
+  $('#dc-token').placeholder = config.discord.hasToken ? 'Token guardado (escribe para cambiarlo)' : 'Pega aquí el token';
+  $('#dc-autoconnect').checked = !!config.discord.autoConnect;
+  $('#dc-autojoin').checked = !!config.discord.autoJoin;
+}
+$('#dc-autoconnect').onchange = e => api('PUT', '/api/settings/discord', { autoConnect: e.target.checked });
+$('#dc-autojoin').onchange = e => api('PUT', '/api/settings/discord', { autoJoin: e.target.checked });
+
+$('#btn-dc-connect').onclick = run(async () => {
+  const token = $('#dc-token').value.trim();
+  if (token) await api('PUT', '/api/settings/discord', { token });
+  else if (!config.discord.hasToken) throw new Error('Pega primero el token del bot.');
+  $('#dc-token').value = '';
+  $('#btn-dc-connect').disabled = true;
+  try {
+    await api('POST', '/api/discord/connect');
+    toast('Bot conectado');
+    await loadChannels();
+  } finally { $('#btn-dc-connect').disabled = false; }
+});
+$('#btn-dc-disconnect').onclick = run(() => api('POST', '/api/discord/disconnect'));
+$('#btn-dc-refresh').onclick = run(() => loadChannels());
+$('#btn-dc-join').onclick = run(async () => {
+  const guildId = $('#dc-guild').value, channelId = $('#dc-channel').value;
+  if (!channelId) throw new Error('Elige un canal de voz.');
+  $('#btn-dc-join').disabled = true;
+  try { await api('POST', '/api/discord/join', { guildId, channelId }); toast('Bot dentro del canal'); }
+  finally { $('#btn-dc-join').disabled = false; }
+});
+$('#btn-dc-leave').onclick = run(() => api('POST', '/api/discord/leave'));
+
+let guilds = [];
+async function loadChannels() {
+  const r = await api('GET', '/api/discord/channels');
+  guilds = r.guilds;
+  const gs = $('#dc-guild');
+  gs.innerHTML = guilds.length ? guilds.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('') : '<option value="">El bot no está en ningún servidor</option>';
+  const want = discordStatus.guildId || config.discord.guildId;
+  if (guilds.some(g => g.id === want)) gs.value = want;
+  fillChannels();
+}
+function fillChannels() {
+  const g = guilds.find(x => x.id === $('#dc-guild').value);
+  const cs = $('#dc-channel');
+  cs.innerHTML = g?.channels.length ? g.channels.map(c => `<option value="${c.id}">🔊 ${esc(c.name)}</option>`).join('') : '<option value="">Sin canales de voz visibles</option>';
+  const want = discordStatus.channelId || config.discord.channelId;
+  if (g?.channels.some(c => c.id === want)) cs.value = want;
+}
+$('#dc-guild').addEventListener('change', fillChannels);
+
+function onDiscordStatus(s) {
+  const prev = discordStatus.state;
+  discordStatus = s || {};
+  const st = discordStatus.state;
+  const text = {
+    disconnected: 'Desconectado.',
+    connecting: 'Conectando…',
+    ready: `Conectado como ${discordStatus.user}. Elige un canal de voz.`,
+    'in-voice': `Conectado como ${discordStatus.user} · en 🔊 ${discordStatus.channelName}`,
+    error: 'No conectado'
+  }[st] || '';
+  const line = $('#dc-status');
+  line.textContent = text + (discordStatus.error ? ` — ${discordStatus.error}` : '');
+  line.className = 'status-line ' + (discordStatus.error ? 'bad' : st === 'in-voice' ? 'ok' : '');
+  $('#dc-invite-row').classList.toggle('hidden', !discordStatus.invite);
+  if (discordStatus.invite) $('#dc-invite').href = discordStatus.invite;
+  setPill('#pill-discord', st === 'in-voice' ? 'live' : st === 'ready' ? 'ok' : st === 'error' ? 'bad' : st === 'connecting' ? 'warn' : '',
+    st === 'in-voice' ? `Discord · ${discordStatus.channelName}` : 'Discord');
+  if ((st === 'ready' || st === 'in-voice') && prev !== 'ready' && prev !== 'in-voice') loadChannels().catch(() => {});
+}
+
+function renderMembers() {
+  const box = $('#dc-members');
+  if (!members.length) {
+    box.innerHTML = `<p class="muted small">${discordStatus.state === 'in-voice' ? 'No hay nadie más en el canal.' : 'El bot no está en un canal de voz.'}</p>`;
+    return;
+  }
+  box.innerHTML = members.map(m => {
+    const av = config?.avatars.find(a => a.source.type === 'discord' && a.source.userId === m.id);
+    const st = stateFor(`discord:${m.id}`);
+    return `<div class="member-row ${st.speaking ? 'speaking' : ''}" data-id="${m.id}">
+      <img src="${esc(m.avatarUrl)}" alt="">
+      <div class="who">${esc(m.name)} ${m.muted ? '🔇' : ''}<small>${av ? `Avatar: ${esc(av.name)}` : 'Sin avatar propio (en el grupo usa su foto)'}</small></div>
+      ${av ? `<button class="btn sm" data-edit="${av.id}">Editar</button>` : `<button class="btn sm" data-create="${m.id}">Crear avatar</button>`}
+    </div>`;
+  }).join('');
+  box.querySelectorAll('[data-create]').forEach(b => b.onclick = () => {
+    const m = members.find(x => x.id === b.dataset.create);
+    createAvatar({ name: m.name, source: { type: 'discord', userId: m.id }, images: { idle: m.avatarUrl } });
+  });
+  box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+    selectAvatar(b.dataset.edit);
+    renderAvatarList();
+    document.querySelector('.tab[data-tab="avatars"]').click();
+  });
+}
+
+// ======================= OBS =======================
+function fillObsSettings() {
+  $('#obs-host').value = config.obs.host;
+  $('#obs-port').value = config.obs.port;
+  $('#obs-password').placeholder = config.obs.hasPassword ? '(guardada)' : '(sin contraseña)';
+  $('#obs-autoconnect').checked = !!config.obs.autoConnect;
+  renderGroupOptions();
+}
+$('#obs-autoconnect').onchange = e => api('PUT', '/api/settings/obs', { autoConnect: e.target.checked });
+
+$('#btn-obs-connect').onclick = run(async () => {
+  const body = { host: $('#obs-host').value.trim() || '127.0.0.1', port: Number($('#obs-port').value) || 4455 };
+  const pw = $('#obs-password').value;
+  if (pw) body.password = pw;
+  await api('PUT', '/api/settings/obs', body);
+  $('#obs-password').value = '';
+  await api('POST', '/api/obs/connect');
+  toast('Conectado a OBS');
+});
+$('#btn-obs-disconnect').onclick = run(() => api('POST', '/api/obs/disconnect'));
+$('#btn-obs-group').onclick = run(async () => {
+  const r = await api('POST', '/api/obs/add-source', { kind: 'group', query: groupQuery() });
+  toast(`${r.created ? 'Añadido' : 'Actualizado'} “${r.name}” en “${r.sceneName}”`);
+});
+$('#btn-obs-refresh').onclick = run(async () => {
+  const r = await api('POST', '/api/obs/refresh');
+  toast(`${r.count} fuente(s) recargada(s)`);
+});
+
+function onObsStatus(s) {
+  obsStatus = s || {};
+  const st = obsStatus.state;
+  const line = $('#obs-status');
+  line.textContent = { connected: `Conectado (obs-websocket ${obsStatus.version}).`, connecting: 'Conectando…', disconnected: 'Desconectado.', error: '' }[st] + (obsStatus.error ? ' ' + obsStatus.error : '');
+  line.className = 'status-line ' + (obsStatus.error ? 'bad' : st === 'connected' ? 'ok' : '');
+  setPill('#pill-obs', st === 'connected' ? 'ok' : st === 'error' ? 'bad' : st === 'connecting' ? 'warn' : '', 'OBS');
+  for (const id of ['#btn-obs-group', '#btn-obs-refresh']) $(id).disabled = st !== 'connected';
+  renderObsUrls();
+}
+
+function renderObsUrls() {
+  if (!config) return;
+  const box = $('#obs-urls');
+  box.innerHTML = config.avatars.length ? config.avatars.map(a => {
+    const url = overlayUrl(`avatar=${a.id}`);
+    return `<div class="url-row"><span class="nm" title="${esc(a.name)}">${esc(a.name)}</span><input type="text" readonly class="mono grow" value="${url}">
+      <button class="btn sm" data-copy="${url}">Copiar</button>${obsStatus.state === 'connected' ? `<button class="btn sm" data-add="${a.id}">Añadir a OBS</button>` : ''}</div>`;
+  }).join('') : '<p class="muted small">Todavía no hay avatares.</p>';
+  box.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(b.dataset.copy));
+  box.querySelectorAll('[data-add]').forEach(b => b.onclick = run(async () => {
+    const r = await api('POST', '/api/obs/add-source', { kind: 'avatar', avatarId: b.dataset.add });
+    toast(`${r.created ? 'Añadida' : 'Actualizada'} “${r.name}”`);
+  }));
+  const meSel = document.querySelector('#group-options select[data-k="me"]');
+  if (meSel) {
+    const v = meSel.value;
+    meSel.innerHTML = '<option value="">No</option>' + config.avatars.filter(a => a.source.type === 'mic').map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+    meSel.value = v;
+  }
+  updateGroupUrl();
+}
+
+const group = JSON.parse(localStorage.getItem('groupOpts') || 'null') || { size: 180, gap: 12, names: true, unmapped: true, onlySpeaking: false, vertical: false, align: 'center', me: '', accent: '#23a55a' };
+function renderGroupOptions() {
+  const box = $('#group-options');
+  box.innerHTML = '<div class="fx-body" style="margin:0 0 10px"></div>';
+  const b = box.firstChild;
+  const on = () => { localStorage.setItem('groupOpts', JSON.stringify(group)); updateGroupUrl(); };
+  b.appendChild(sliderRow(group, 'size', 'Tamaño (px)', 60, 400, 10, '', on));
+  b.appendChild(sliderRow(group, 'gap', 'Separación', 0, 60, 1, '', on));
+  b.appendChild(fieldRow(group, ['names', 'Mostrar nombres', 'bool'], on));
+  b.appendChild(fieldRow(group, ['unmapped', 'Incluir sin avatar', 'bool'], on));
+  b.appendChild(fieldRow(group, ['onlySpeaking', 'Solo quien habla', 'bool'], on));
+  b.appendChild(fieldRow(group, ['vertical', 'En columna', 'bool'], on));
+  b.appendChild(fieldRow(group, ['accent', 'Color resplandor', 'color'], on));
+  for (const [k, label, opts] of [['align', 'Alinear', [['center', 'Centro'], ['left', 'Izquierda'], ['right', 'Derecha']]], ['me', 'Incluirme a mí', []]]) {
+    const row = document.createElement('label');
+    row.className = 'fx-row';
+    row.innerHTML = `<span>${label}</span><select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><output></output>`;
+    const sel = row.querySelector('select');
+    sel.addEventListener('change', () => { group[k] = sel.value; on(); });
+    b.appendChild(row);
+    if (k === 'align') sel.value = group.align;
+  }
+  renderObsUrls();
+  const meSel = document.querySelector('#group-options select[data-k="me"]');
+  if (meSel) meSel.value = group.me || '';
+}
+
+function groupQuery() {
+  const p = new URLSearchParams();
+  p.set('size', group.size);
+  p.set('gap', group.gap);
+  if (!group.names) p.set('names', '0');
+  if (!group.unmapped) p.set('unmapped', '0');
+  if (group.onlySpeaking) p.set('onlySpeaking', '1');
+  if (group.vertical) p.set('vertical', '1');
+  if (group.align !== 'center') p.set('align', group.align);
+  if (group.me) p.set('me', group.me);
+  if (group.accent !== '#23a55a') p.set('accent', group.accent);
+  return p.toString();
+}
+function updateGroupUrl() { $('#group-url').value = overlayUrl(`group=discord&${groupQuery()}`); }
+$('#btn-copy-group').onclick = () => copy($('#group-url').value);
+
+// Guardar antes de cerrar (fetch con keepalive sobrevive al cierre de la pestaña)
+window.addEventListener('beforeunload', () => saveAvatar.flush());

@@ -1,0 +1,30 @@
+.pt-avatar {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: opacity 250ms ease;
+}
+.pt-motion {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.pt-fx {
+  position: absolute;
+  /* margen para que el resplandor y los rebotes no se corten */
+  inset: 8% 8% 0 8%;
+}
+.pt-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  user-select: none;
+  pointer-events: none;
+}
+.pt-layer:not([src]) { display: none; }
+.pt-round .pt-fx { inset: 10%; }
+.pt-round .pt-layer { border-radius: 50%; object-fit: cover; object-position: center; }

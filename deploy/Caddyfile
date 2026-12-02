@@ -1,0 +1,6 @@
+# Caddy obtiene y renueva el certificado HTTPS automáticamente (gratis, con Let's Encrypt).
+# Cambia el dominio por el tuyo.
+mipngtuber.duckdns.org {
+	encode gzip
+	reverse_proxy 127.0.0.1:7480
+}

@@ -1,0 +1,202 @@
+// Renderizador del avatar: imágenes, parpadeo, expresiones y efectos animados.
+// Lo usan tanto el overlay de OBS como la vista previa del panel.
+import { DEFAULT_EFFECTS, DEFAULT_LAYOUT, fillDefaults } from './defaults.js';
+
+const views = new Set();
+let lastFrame = performance.now();
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  for (const v of views) v.update(dt, now / 1000);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+const ease = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
+const rand = (a, b) => a + Math.random() * (b - a);
+
+function hexToRgba(hex, a) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  const n = m ? parseInt(m[1], 16) : 0xffffff;
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a.toFixed(3)})`;
+}
+
+export class AvatarView {
+  constructor(parent, { round = false } = {}) {
+    this.el = document.createElement('div');
+    this.el.className = 'pt-avatar' + (round ? ' pt-round' : '');
+    this.motion = document.createElement('div');
+    this.motion.className = 'pt-motion';
+    this.fx = document.createElement('div');
+    this.fx.className = 'pt-fx';
+    this.layers = {};
+    for (const name of ['idle', 'talking', 'muted']) {
+      const img = document.createElement('img');
+      img.className = `pt-layer pt-${name}`;
+      img.draggable = false;
+      img.alt = '';
+      img.style.opacity = name === 'idle' ? '1' : '0';
+      this.layers[name] = img;
+      this.fx.appendChild(img);
+    }
+    this.motion.appendChild(this.fx);
+    this.el.appendChild(this.motion);
+    parent.appendChild(this.el);
+
+    this.state = { speaking: false, level: 0, muted: false };
+    this.expressionId = null;
+    this.p = { talk: 0, lvl: 0, avg: 0, y: 0, vy: 0, jx: 0, jy: 0, lastHop: -1, nextHop: 0.45 };
+    this.blinking = false;
+    this.nextBlink = performance.now() / 1000 + rand(2, 5);
+    this.height = 300;
+    this.ro = new ResizeObserver(([e]) => { this.height = e.contentRect.height || 300; });
+    this.ro.observe(this.el);
+    views.add(this);
+  }
+
+  destroy() {
+    views.delete(this);
+    this.ro.disconnect();
+    this.el.remove();
+  }
+
+  setAvatar(avatar) {
+    this.avatar = avatar;
+    this.fxCfg = fillDefaults(structuredClone(avatar?.effects || {}), structuredClone(DEFAULT_EFFECTS));
+    this.layout = fillDefaults(structuredClone(avatar?.layout || {}), structuredClone(DEFAULT_LAYOUT));
+    const ms = Math.max(0, this.fxCfg.transitionMs);
+    for (const img of Object.values(this.layers)) img.style.transition = `opacity ${ms}ms ease`;
+    this.applyImages();
+  }
+
+  setState(patch) {
+    const wasSpeaking = this.state.speaking;
+    Object.assign(this.state, patch);
+    if (this.state.muted) this.state.speaking = false;
+    if (!wasSpeaking && this.state.speaking) this.hop(1);
+    this.applyImages();
+  }
+
+  setExpression(id) {
+    this.expressionId = id || null;
+    this.applyImages();
+  }
+
+  images() {
+    const base = this.avatar?.images || {};
+    const expr = this.avatar?.expressions?.find(e => e.id === this.expressionId);
+    if (!expr) return base;
+    // Una expresión reemplaza reposo/hablar; sin parpadeo propio para no mezclar caras.
+    return { idle: expr.idle || base.idle, talking: expr.talking || expr.idle || base.talking, idleBlink: '', talkingBlink: '', muted: base.muted };
+  }
+
+  applyImages() {
+    const im = this.images();
+    const blink = this.blinking && this.fxCfg?.blink.enabled;
+    const idleSrc = (blink && im.idleBlink) || im.idle || im.talking || '';
+    const talkSrc = (blink && im.talkingBlink) || im.talking || idleSrc;
+    setSrc(this.layers.idle, idleSrc);
+    setSrc(this.layers.talking, talkSrc);
+    setSrc(this.layers.muted, im.muted || '');
+
+    const mutedImg = this.state.muted && im.muted;
+    const talking = this.state.speaking && talkSrc !== idleSrc;
+    this.layers.muted.style.opacity = mutedImg ? '1' : '0';
+    this.layers.talking.style.opacity = !mutedImg && talking ? '1' : '0';
+    this.layers.idle.style.opacity = !mutedImg && !talking ? '1' : '0';
+    this.el.classList.toggle('pt-empty', !idleSrc && !im.muted);
+  }
+
+  hop(strength) {
+    const b = this.fxCfg?.bounce;
+    if (!b?.enabled) return;
+    const omega = Math.sqrt(b.stiffness);
+    const v = -(b.height / 100) * this.height * omega * strength;
+    this.p.vy = Math.min(this.p.vy, v);
+    this.p.lastHop = performance.now() / 1000;
+    this.p.nextHop = rand(0.32, 0.6);
+  }
+
+  update(dt, t) {
+    if (!this.fxCfg) return;
+    const f = this.fxCfg, p = this.p, s = this.state, H = this.height;
+    const target = s.speaking ? 1 : 0;
+    p.talk = ease(p.talk, target, target > p.talk ? 22 : 7, dt);
+    p.lvl = ease(p.lvl, s.speaking ? s.level : 0, 18, dt);
+    p.avg = ease(p.avg, p.lvl, 3, dt);
+
+    // Rebotes por sílaba (picos de volumen) y rebote periódico mientras se habla.
+    if (s.speaking && f.bounce.enabled) {
+      const since = t - p.lastHop;
+      if (f.bounce.syllables && p.lvl > p.avg + 0.1 && since > 0.16) this.hop(0.55 + 0.45 * p.lvl);
+      else if (since > p.nextHop) this.hop(0.45);
+    }
+
+    // Muelle amortiguado para el desplazamiento vertical.
+    const k = f.bounce.stiffness, c = f.bounce.damping;
+    p.vy += (-k * p.y - c * p.vy) * dt;
+    p.y += p.vy * dt;
+
+    // Parpadeo
+    if (f.blink.enabled) {
+      if (!this.blinking && t >= this.nextBlink) {
+        this.blinking = true;
+        this.blinkEnd = t + f.blink.durationMs / 1000;
+        this.applyImages();
+      } else if (this.blinking && t >= this.blinkEnd) {
+        this.blinking = false;
+        // A veces doble parpadeo, como una persona real.
+        this.nextBlink = t + (Math.random() < 0.15 ? 0.18 : rand(f.blink.minMs, Math.max(f.blink.minMs, f.blink.maxMs)) / 1000);
+        this.applyImages();
+      }
+    }
+
+    let y = p.y + (this.layout.offsetY / 100) * H, x = 0, rot = 0, sx = 1, sy = 1;
+    let scale = this.layout.scale;
+
+    if (f.breathe.enabled) {
+      const b = Math.sin(t * f.breathe.speed * Math.PI * 2 * 0.5) * (f.breathe.amount / 100) * (1 - p.talk * 0.6);
+      sy *= 1 + b;
+      sx *= 1 - b * 0.4;
+    }
+    if (f.sway.enabled) rot += Math.sin(t * f.sway.speed * 2) * f.sway.degrees * p.talk;
+    if (f.squash.enabled && f.bounce.enabled) {
+      const v = p.vy / Math.max(1, H);
+      const st = Math.max(-0.12, Math.min(0.12, -v * 0.12 * f.squash.amount));
+      sy *= 1 + st;
+      sx *= 1 - st * 0.6;
+    }
+    if (f.scaleTalk.enabled) scale *= 1 + (f.scaleTalk.amount / 100) * p.talk * (0.6 + 0.4 * p.lvl);
+    if (f.shake.enabled) {
+      const amp = (f.shake.amount / 100) * H * p.talk * p.lvl;
+      p.jx = ease(p.jx, rand(-amp, amp), 30, dt);
+      p.jy = ease(p.jy, rand(-amp, amp), 30, dt);
+      x += p.jx; y += p.jy;
+    }
+    if (this.layout.flip) sx *= -1;
+
+    this.motion.style.transform =
+      `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotate(${rot.toFixed(3)}deg) scale(${(sx * scale).toFixed(4)},${(sy * scale).toFixed(4)})`;
+
+    // Filtros: brillo, oscurecer en silencio, resplandor y estado silenciado.
+    const filters = [];
+    let bright = 1;
+    if (f.dim.enabled) bright *= 1 - f.dim.amount * (1 - p.talk);
+    if (f.glow.enabled) bright *= 1 + f.glow.brightness * p.talk;
+    if (s.muted && f.muted.style === 'gray' && !this.images().muted) { filters.push('grayscale(1)'); bright *= 0.7; }
+    if (Math.abs(bright - 1) > 0.002) filters.push(`brightness(${bright.toFixed(3)})`);
+    if (f.glow.enabled && p.talk > 0.01) {
+      const r = (f.glow.size / 100) * H * (0.6 + 0.4 * p.lvl) * p.talk;
+      filters.push(`drop-shadow(0 0 ${r.toFixed(1)}px ${hexToRgba(f.glow.color, f.glow.strength * p.talk)})`);
+    }
+    this.fx.style.filter = filters.join(' ');
+    this.el.style.opacity = s.muted && f.muted.style === 'hide' ? '0' : '1';
+  }
+}
+
+function setSrc(img, src) {
+  if (img.dataset.src === src) return; // no reiniciar GIFs animados
+  img.dataset.src = src;
+  if (src) img.src = src; else img.removeAttribute('src');
+}

@@ -1,0 +1,43 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar } from '../public/shared/defaults.js';
+
+// Guarda la configuración en data/config.json (escritura atómica y con retardo).
+export class Store {
+  constructor(dataDir) {
+    this.file = path.join(dataDir, 'config.json');
+    this.timer = null;
+    let raw = {};
+    this.firstRun = false;
+    try {
+      raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+    } catch (err) {
+      if (err.code === 'ENOENT') this.firstRun = true;
+      else console.warn('[config] No se pudo leer config.json, se usan valores por defecto:', err.message);
+    }
+    this.config = fillDefaults(raw, structuredClone(DEFAULT_CONFIG));
+    this.config.avatars = (this.config.avatars || []).map(normalizeAvatar);
+  }
+
+  save() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), 250);
+  }
+
+  flush() {
+    clearTimeout(this.timer);
+    const tmp = this.file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(this.config, null, 2));
+    fs.renameSync(tmp, this.file);
+  }
+
+  // Configuración sin secretos, apta para enviar a los navegadores.
+  publicConfig() {
+    const c = structuredClone(this.config);
+    c.discord.hasToken = !!c.discord.token;
+    delete c.discord.token;
+    c.obs.hasPassword = !!c.obs.password;
+    delete c.obs.password;
+    return c;
+  }
+}

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PNGTuber Studio</title>
+  <link rel="stylesheet" href="/shared/renderer.css">
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">◉</span> PNGTuber Studio</div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="avatars">Avatares</button>
+      <button class="tab" data-tab="mic">Micrófono</button>
+      <button class="tab" data-tab="discord">Discord</button>
+      <button class="tab" data-tab="obs">OBS</button>
+      <button class="tab" data-tab="help">Ayuda</button>
+    </nav>
+    <div class="pills">
+      <span class="pill" id="pill-server" title="Conexión con el servidor local">Servidor</span>
+      <span class="pill" id="pill-mic" title="Micrófono">Mic</span>
+      <span class="pill" id="pill-discord" title="Bot de Discord">Discord</span>
+      <span class="pill local-only" id="pill-obs" title="OBS WebSocket">OBS</span>
+    </div>
+    <div class="user-box cloud-only" id="user-box">
+      <img id="user-avatar" alt="">
+      <span id="user-name"></span>
+      <a href="/auth/logout" class="btn sm ghost">Salir</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ AVATARES ============ -->
+    <section class="page active" id="page-avatars">
+      <aside class="avatar-list">
+        <div id="avatar-items"></div>
+        <button class="btn primary block" id="btn-new-avatar">+ Nuevo avatar</button>
+        <section class="samples-box">
+          <h4>Personajes de ejemplo</h4>
+          <p class="muted small">Listos para probar. Se añaden una sola vez a tu lista y después puedes editarlos.</p>
+          <div class="samples" id="samples"></div>
+        </section>
+      </aside>
+
+      <div class="editor" id="editor">
+        <div class="empty-state" id="editor-empty">
+          <h2>Crea tu primer avatar</h2>
+          <p>Sube una imagen para cuando estás callado y otra para cuando hablas. Todo lo demás es opcional.</p>
+          <button class="btn primary" id="btn-new-avatar-2">+ Nuevo avatar</button>
+        </div>
+
+        <div class="editor-grid hidden" id="editor-body">
+          <div class="col">
+            <div class="card preview-card">
+              <div class="preview checker" id="preview"></div>
+              <div class="row gap">
+                <button class="btn" id="btn-test-talk" title="Mantén pulsado para simular que hablas">🗣 Mantén para probar</button>
+                <select id="preview-bg" title="Fondo de la vista previa">
+                  <option value="checker">Fondo: cuadros</option>
+                  <option value="green">Fondo: verde</option>
+                  <option value="dark">Fondo: oscuro</option>
+                  <option value="light">Fondo: claro</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Añadir a OBS</h3>
+              <p class="muted small">En OBS: <b>Fuentes → + → Navegador</b> y pega esta URL (ancho y alto 800).</p>
+              <div class="row gap"><input type="text" readonly id="overlay-url" class="mono grow"><button class="btn" id="btn-copy-url">Copiar</button></div>
+              <p class="muted small cloud-only">Esta URL es privada: quien la tenga puede ver tu avatar en vivo.</p>
+              <div class="row gap mt"><button class="btn local-only" id="btn-send-obs">Enviar a OBS automáticamente</button><button class="btn ghost" id="btn-open-overlay">Abrir overlay</button></div>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="card">
+              <div class="row gap">
+                <label class="grow">Nombre<input type="text" id="f-name" data-path="name"></label>
+                <button class="btn" id="btn-duplicate" title="Crear una copia de este avatar">Duplicar</button>
+                <button class="btn danger" id="btn-delete" title="Eliminar este avatar">🗑 Eliminar</button>
+              </div>
+              <div class="row gap mt">
+                <label class="grow">Reacciona a
+                  <select id="f-source" data-path="source.type">
+                    <option value="mic">Mi micrófono</option>
+                    <option value="discord">Un usuario de Discord</option>
+                  </select>
+                </label>
+                <label class="grow discord-only">Usuario de Discord
+                  <select id="f-discord-user"></select>
+                </label>
+              </div>
+              <label class="discord-only mt">ID de usuario (se rellena solo al elegir arriba)
+                <input type="text" id="f-userid" data-path="source.userId" class="mono" placeholder="Ej: 123456789012345678">
+              </label>
+            </div>
+
+            <div class="card">
+              <h3>Imágenes</h3>
+              <p class="muted small">Arrastra o haz clic. PNG con transparencia, GIF animado o WEBP.</p>
+              <div class="slots" id="slots"></div>
+            </div>
+
+            <div class="card">
+              <h3>Efectos <span class="muted small">— ajustes rápidos:</span></h3>
+              <div class="row gap wrap" id="presets"></div>
+              <div id="effects" class="effects"></div>
+            </div>
+
+            <div class="card">
+              <h3>Expresiones</h3>
+              <p class="muted small">Caras alternativas que cambias con una tecla (con el panel enfocado) o por URL desde Stream Deck.</p>
+              <div id="expressions"></div>
+              <button class="btn" id="btn-add-expr">+ Añadir expresión</button>
+            </div>
+
+            <div class="card">
+              <h3>Posición</h3>
+              <div id="layout" class="effects"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MICRÓFONO ============ -->
+    <section class="page" id="page-mic">
+      <div class="narrow">
+        <div class="card">
+          <h3>Micrófono</h3>
+          <div class="row gap">
+            <label class="grow">Dispositivo<select id="mic-device"></select></label>
+            <button class="btn primary" id="btn-mic-toggle">Activar micrófono</button>
+          </div>
+          <div class="meter mt" id="meter">
+            <div class="meter-fill" id="meter-fill"></div>
+            <div class="meter-threshold" id="meter-threshold"></div>
+            <span class="meter-label" id="meter-label">—</span>
+          </div>
+          <p class="muted small">La línea blanca es el umbral: por encima, tu avatar habla. Puedes arrastrarla.</p>
+          <div class="effects" id="mic-settings"></div>
+          <div class="row gap mt">
+            <button class="btn" id="btn-mute">🔇 Silenciar avatar (M)</button>
+            <span class="muted small" id="mute-status"></span>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Importante</h3>
+          <p class="small">El micrófono se analiza en esta pestaña. <b>Déjala abierta</b> (puede estar minimizada o detrás de otras ventanas). Si la cierras, el avatar deja de reaccionar a tu voz.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DISCORD ============ -->
+    <section class="page" id="page-discord">
+      <div class="narrow">
+        <div class="card">
+          <h3>Bot de Discord</h3>
+          <p class="small muted">Un bot se une a tu canal de voz (silenciado y sin hablar) para saber quién está hablando.</p>
+          <p class="small cloud-only">Aquí no necesitas crear un bot: se usa el bot del sitio. Invítalo a tu servidor de Discord una vez con el enlace de abajo. Si acabas de invitarlo, o te uniste a un servidor nuevo, <a href="/auth/login">vuelve a iniciar sesión</a> para que aparezca en la lista.</p>
+          <div class="row gap local-only">
+            <label class="grow">Token del bot<input type="password" id="dc-token" class="mono" placeholder="Pega aquí el token" autocomplete="off"></label>
+            <button class="btn primary" id="btn-dc-connect">Conectar</button>
+            <button class="btn" id="btn-dc-disconnect">Desconectar</button>
+          </div>
+          <div class="row gap mt wrap local-only">
+            <label class="check"><input type="checkbox" id="dc-autoconnect"> Conectar al abrir la app</label>
+            <label class="check"><input type="checkbox" id="dc-autojoin"> Entrar al último canal automáticamente</label>
+          </div>
+          <p class="status-line" id="dc-status"></p>
+          <p class="small hidden" id="dc-invite-row">¿El bot no está en tu servidor? <a id="dc-invite" target="_blank" rel="noopener">Invítalo con este enlace</a>.</p>
+        </div>
+
+        <div class="card">
+          <h3>Canal de voz</h3>
+          <div class="row gap">
+            <label class="grow">Servidor<select id="dc-guild"></select></label>
+            <label class="grow">Canal<select id="dc-channel"></select></label>
+          </div>
+          <div class="row gap mt">
+            <button class="btn primary" id="btn-dc-join">Entrar al canal</button>
+            <button class="btn" id="btn-dc-leave">Salir</button>
+            <button class="btn ghost" id="btn-dc-refresh">↻ Actualizar lista</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Personas en el canal</h3>
+          <div id="dc-members" class="members"><p class="muted small">Nadie todavía.</p></div>
+        </div>
+
+        <details class="card local-only">
+          <summary><b>Cómo crear el bot (5 minutos)</b></summary>
+          <ol class="small steps">
+            <li>Entra en <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a> → <b>New Application</b>.</li>
+            <li>Menú <b>Bot</b> → <b>Reset Token</b> → copia el token y pégalo arriba. No lo compartas con nadie.</li>
+            <li>Pulsa <b>Conectar</b>. Aparecerá un enlace de invitación: ábrelo y añade el bot a tu servidor.</li>
+            <li>Elige servidor y canal de voz y pulsa <b>Entrar al canal</b>.</li>
+            <li>En la pestaña <b>Avatares</b>, crea un avatar, elige “Un usuario de Discord” y selecciona a la persona.</li>
+          </ol>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ OBS ============ -->
+    <section class="page" id="page-obs">
+      <div class="narrow">
+        <div class="card">
+          <h3>Opción A — Fuente de navegador (sin configurar nada)</h3>
+          <p class="small">En OBS: <b>Fuentes → + → Navegador</b>, pega una de estas URL, ancho/alto 800×800. El fondo ya es transparente.</p>
+          <div id="obs-urls"></div>
+          <h4>Grupo de Discord (todos los del canal)</h4>
+          <div class="effects" id="group-options"></div>
+          <div class="row gap"><input type="text" readonly id="group-url" class="mono grow"><button class="btn" id="btn-copy-group">Copiar</button></div>
+        </div>
+
+        <div class="card cloud-only">
+          <h3>Tu clave privada</h3>
+          <p class="small">Todas tus URL de OBS llevan una clave secreta (<code>key=…</code>). Si alguien la consigue (por ejemplo, porque se vio en pantalla), cámbiala: las URL viejas dejan de funcionar y tendrás que pegar las nuevas en OBS.</p>
+          <button class="btn danger" id="btn-rotate-key">Cambiar clave</button>
+        </div>
+
+        <div class="card local-only">
+          <h3>Opción B — Conexión directa (obs-websocket)</h3>
+          <p class="small muted">En OBS: <b>Herramientas → Ajustes del servidor WebSocket</b> → activar. Copia puerto y contraseña aquí. Así la app crea y recarga las fuentes por ti.</p>
+          <div class="row gap">
+            <label>Host<input type="text" id="obs-host" class="mono" style="width:140px"></label>
+            <label>Puerto<input type="number" id="obs-port" class="mono" style="width:100px"></label>
+            <label class="grow">Contraseña<input type="password" id="obs-password" autocomplete="off" placeholder="(sin cambios)"></label>
+          </div>
+          <div class="row gap mt wrap">
+            <button class="btn primary" id="btn-obs-connect">Conectar</button>
+            <button class="btn" id="btn-obs-disconnect">Desconectar</button>
+            <label class="check"><input type="checkbox" id="obs-autoconnect"> Conectar al abrir la app</label>
+          </div>
+          <p class="status-line" id="obs-status"></p>
+          <div class="row gap wrap mt">
+            <button class="btn" id="btn-obs-group">Añadir grupo de Discord a la escena</button>
+            <button class="btn" id="btn-obs-refresh">↻ Recargar overlays en OBS</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ AYUDA ============ -->
+    <section class="page" id="page-help">
+      <div class="narrow">
+        <div class="card small">
+          <h3>Atajos y trucos</h3>
+          <ul>
+            <li><b>M</b>: silenciar / activar tu avatar (con el panel enfocado).</li>
+            <li>Teclas de expresiones: las que asignes en cada avatar. Pulsa otra vez para volver a la cara normal.</li>
+            <li>Atajos globales: el navegador no puede leer teclas cuando usas otra ventana. Usa estas URL desde Stream Deck, Touch Portal o un script:
+              <ul id="trigger-help">
+                <li><code>/api/trigger/expression/&lt;avatarId&gt;/&lt;expresionId|none&gt;</code></li>
+                <li><code>/api/trigger/mute/toggle</code> (o <code>on</code> / <code>off</code>)</li>
+              </ul>
+              El ID de cada expresión aparece al pasar el ratón por su nombre.</li>
+            <li>Si el avatar parpadea entre hablar/callar con el ruido de fondo, sube el <b>umbral</b> o el <b>tiempo de retención</b>.</li>
+            <li>GIFs animados funcionan en cualquier ranura (por ejemplo, una boca animada en “Hablando”).</li>
+            <li>Parámetros del overlay de grupo: <code>size</code>, <code>gap</code>, <code>names</code>, <code>align</code>, <code>vertical</code>, <code>unmapped</code>, <code>onlySpeaking</code>, <code>me</code>, <code>accent</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="/panel.js"></script>
+</body>
+</html>

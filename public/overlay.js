@@ -1,0 +1,165 @@
+import { AvatarView } from '/shared/renderer.js';
+import { connect } from '/shared/client.js';
+import { sourceKey, DEFAULT_EFFECTS } from '/shared/defaults.js';
+
+// Parámetros de URL:
+//   ?avatar=<id>                 un avatar
+//   ?avatars=<id>,<id>           varios avatares en fila
+//   ?group=discord               todos los usuarios del canal de voz
+//     &me=<id>                   incluye tu avatar de micrófono en el grupo
+//     &size=180 &gap=12 &names=1 &align=center|left|right &vertical=1
+//     &unmapped=0                oculta a quien no tenga avatar propio
+//     &onlySpeaking=1            muestra solo a quien está hablando
+//     &accent=%2323a55a          color del resplandor para fotos de perfil
+const q = new URLSearchParams(location.search);
+const stage = document.getElementById('stage');
+const mode = q.get('group') === 'discord' ? 'group' : (q.get('avatars') ? 'multi' : 'single');
+
+let config = null;
+let members = [];
+const states = {};
+const exprs = {};
+const views = new Map(); // clave -> { view, avatar, cell }
+
+const accent = q.get('accent') || '#23a55a';
+const pfpEffects = {
+  ...structuredClone(DEFAULT_EFFECTS),
+  glow: { enabled: true, color: accent, size: 6, strength: 0.95, brightness: 0.1 },
+  dim: { enabled: true, amount: 0.35 },
+  sway: { enabled: false, degrees: 0, speed: 1 },
+  breathe: { enabled: false, amount: 0, speed: 1 },
+  blink: { enabled: false, minMs: 3000, maxMs: 6000, durationMs: 120 },
+  bounce: { enabled: true, height: 4, stiffness: 280, damping: 16, syllables: false }
+};
+
+const stateFor = key => states[key] || { speaking: false, level: 0, muted: false };
+
+function hint(text) {
+  stage.innerHTML = `<div class="hint">${text}</div>`;
+}
+
+function wanted() {
+  if (!config) return [];
+  const byId = id => config.avatars.find(a => a.id === id);
+  if (mode === 'single') {
+    const a = byId(q.get('avatar')) || (!q.get('avatar') ? config.avatars[0] : null);
+    return a ? [{ key: a.id, avatar: a }] : [];
+  }
+  if (mode === 'multi') {
+    return q.get('avatars').split(',').map(byId).filter(Boolean).map(a => ({ key: a.id, avatar: a }));
+  }
+  const list = [];
+  const me = byId(q.get('me'));
+  if (me) list.push({ key: me.id, avatar: me, name: me.name });
+  for (const m of members) {
+    const mapped = config.avatars.find(a => a.source.type === 'discord' && a.source.userId === m.id);
+    if (mapped) list.push({ key: `u:${m.id}:${mapped.id}`, avatar: mapped, name: m.name });
+    else if (q.get('unmapped') !== '0' && m.avatarUrl) {
+      list.push({
+        key: `u:${m.id}:pfp`, round: true, name: m.name,
+        avatar: { id: `pfp-${m.id}`, source: { type: 'discord', userId: m.id }, images: { idle: m.avatarUrl }, expressions: [], effects: pfpEffects, layout: { scale: 1, flip: false, offsetY: 0 } }
+      });
+    }
+  }
+  return list;
+}
+
+function render() {
+  if (!config) return;
+  const list = wanted();
+  if (mode === 'single' && !list.length) {
+    for (const v of views.values()) v.view.destroy();
+    views.clear();
+    hint(config.avatars.length ? 'Avatar no encontrado. Copia la URL desde el panel.' : 'Crea un avatar en el panel de PNGTuber Studio.');
+    return;
+  }
+  stage.querySelector('.hint')?.remove();
+
+  let container = stage;
+  if (mode !== 'single') {
+    container = stage.querySelector('.group');
+    if (!container) {
+      container = document.createElement('div');
+      container.className = 'group' + (q.get('vertical') === '1' ? ' vertical' : '');
+      const align = { left: 'flex-start', right: 'flex-end' }[q.get('align')] || 'center';
+      container.style.setProperty('--justify', align);
+      container.style.setProperty('--size', `${Number(q.get('size')) || 180}px`);
+      container.style.setProperty('--gap', `${Number(q.get('gap') ?? 12)}px`);
+      container.style.setProperty('--accent', accent);
+      stage.appendChild(container);
+    }
+  }
+
+  const keep = new Set(list.map(i => i.key));
+  for (const [k, v] of views) if (!keep.has(k)) { v.view.destroy(); v.cell?.remove(); views.delete(k); }
+
+  for (const item of list) {
+    let entry = views.get(item.key);
+    if (!entry) {
+      let parent = container, cell = null;
+      if (mode !== 'single') {
+        cell = document.createElement('div');
+        cell.className = 'member';
+        container.appendChild(cell);
+        parent = cell;
+      }
+      const view = new AvatarView(parent, { round: !!item.round });
+      if (cell && item.name && q.get('names') !== '0' && mode === 'group') {
+        const label = document.createElement('div');
+        label.className = 'name';
+        cell.appendChild(label);
+      }
+      entry = { view, cell };
+      views.set(item.key, entry);
+    }
+    entry.avatar = item.avatar;
+    entry.view.setAvatar(item.avatar);
+    entry.view.setExpression(exprs[item.avatar.id]);
+    if (entry.cell?.querySelector('.name')) entry.cell.querySelector('.name').textContent = item.name;
+    // Mantener el orden
+    if (entry.cell) container.appendChild(entry.cell);
+  }
+  applyStates();
+}
+
+function applyStates() {
+  for (const { view, avatar, cell } of views.values()) {
+    const st = stateFor(sourceKey(avatar));
+    view.setState(st);
+    if (cell) {
+      cell.classList.toggle('speaking', st.speaking);
+      if (q.get('onlySpeaking') === '1') cell.style.display = st.speaking ? '' : 'none';
+    }
+  }
+}
+
+if (mode === 'group' && q.get('onlySpeaking') !== '1') hint('Esperando a Discord…');
+
+connect(msg => {
+  switch (msg.type) {
+    case 'snapshot':
+      config = msg.config;
+      members = msg.discordMembers || [];
+      Object.assign(states, msg.states);
+      Object.assign(exprs, msg.expressions);
+      render();
+      break;
+    case 'config': config = msg.config; render(); break;
+    case 'discordMembers': members = msg.members; render(); break;
+    case 'state':
+      states[msg.source] = { speaking: msg.speaking, level: msg.level, muted: msg.muted };
+      applyStates();
+      break;
+    case 'expression':
+      exprs[msg.avatarId] = msg.expressionId;
+      for (const { view, avatar } of views.values()) if (avatar.id === msg.avatarId) view.setExpression(msg.expressionId);
+      break;
+  }
+}, (open, code) => {
+  if (!open && code === 4001) {
+    for (const v of views.values()) { v.view.destroy(); v.cell?.remove(); }
+    views.clear();
+    stage.querySelector('.group')?.remove();
+    hint('La clave de este overlay no es válida o fue cambiada. Copia la URL nueva desde el panel.');
+  }
+}, q.get('key') ? `?key=${encodeURIComponent(q.get('key'))}` : '');

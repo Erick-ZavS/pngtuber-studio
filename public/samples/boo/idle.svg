@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe6ff"/></linearGradient></defs>
+  <path d="M80 210 Q80 66 200 66 Q320 66 320 210 L320 380 Q300 352 280 380 Q260 408 240 380 Q220 352 200 380 Q180 408 160 380 Q140 352 120 380 Q100 408 80 380 Z" fill="url(#g)" stroke="#2e2230" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M80 250 Q40 262 52 296 Q74 290 82 274" fill="url(#g)" stroke="#2e2230" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M320 250 Q360 262 348 296 Q326 290 318 274" fill="url(#g)" stroke="#2e2230" stroke-width="8" stroke-linejoin="round"/>
+  <g fill="#9fb4ff" opacity=".6"><ellipse cx="128" cy="226" rx="20" ry="11"/><ellipse cx="272" cy="226" rx="20" ry="11"/></g>
+  <g fill="#2e2230"><ellipse cx="160" cy="190" rx="16" ry="22"/><ellipse cx="240" cy="190" rx="16" ry="22"/></g>
+  <g fill="#fff"><circle cx="166" cy="181" r="6"/><circle cx="246" cy="181" r="6"/></g>
+  <path d="M186 236 Q200 248 214 236" fill="none" stroke="#2e2230" stroke-width="6" stroke-linecap="round"/>
+</svg>

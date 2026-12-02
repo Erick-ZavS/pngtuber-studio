@@ -1,0 +1,11 @@
+# Dependencias
+node_modules/
+
+# Datos personales: configuración, token del bot e imágenes subidas
+data/
+data-cloud/
+.env
+
+# Configuración local del editor / herramientas
+.claude/
+*.log
