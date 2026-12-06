@@ -1,6 +1,11 @@
-# PNGTuber Studio
+# Onda Studio
 
-App local para hacer un PNGTuber que reacciona a tu voz o a la de cualquier persona de un canal de voz de Discord, y que se muestra en OBS.
+Herramientas para tu stream en OBS, todo en tu PC:
+
+- **PNGTuber**: avatares que reaccionan a tu voz o a la de cualquier persona de un canal de voz de Discord.
+- **Alertas**: seguidores, suscripciones, regalos, bits, raids y canjes de **Twitch** y **Kick**, en un lienzo de 1920×1080 donde cada alerta tiene su propio lugar.
+
+> Antes se llamaba *PNGTuber Studio*. Tus avatares y escenas siguen funcionando igual al actualizar.
 
 ## Requisitos
 
@@ -13,16 +18,22 @@ App local para hacer un PNGTuber que reacciona a tu voz o a la de cualquier pers
    ```
    git clone <URL-de-este-repositorio>
    ```
-2. **Windows:** doble clic en **`Iniciar PNGTuber Studio.bat`**. La primera vez instala lo necesario y luego abre el panel en `http://localhost:7474`.
+2. **Windows:** doble clic en **`Iniciar Onda Studio.bat`**. La primera vez instala lo necesario y luego abre el panel en `http://localhost:7474`.
 3. **macOS / Linux / terminal:** `npm install` y después `npm start`. Abre `http://localhost:7474`.
 
 > Deja abierta la pestaña del panel: ahí se analiza el micrófono. Puede estar minimizada o detrás de otras ventanas.
 
+## Actualizar
+
+El panel avisa con **⬆ Nueva versión** (arriba) cuando hay una versión nueva en GitHub. Para actualizar:
+- Si usaste git: `git pull` y vuelve a abrir la app.
+- Si descargaste el ZIP: descarga el nuevo y copia dentro tu carpeta `data/` (ahí están tus avatares y ajustes).
+
 ## Versión en internet
 
-`server-cloud.js` es la versión para varias personas: cada una entra con su cuenta de Discord, hay un bot compartido y cada usuario tiene URLs privadas para OBS. Cómo publicarla gratis: **[DEPLOY.md](DEPLOY.md)**.
+`server-cloud.js` es la versión para varias personas: cada una entra con su cuenta de Discord, hay un bot compartido y cada usuario tiene URLs privadas para OBS. Cómo publicarla gratis: **[DEPLOY.md](DEPLOY.md)**. Las alertas de Twitch/Kick solo están en la versión local.
 
-## Qué incluye
+## Qué incluye — PNGTuber
 
 **Personajes de ejemplo**
 - La primera vez que se abre la app aparecen **Michi** (un gato, reacciona a tu micrófono) y **Boo** (un fantasma, para un usuario de Discord). Ambos tienen todas sus imágenes: reposo, hablando, parpadeo y silenciado.
@@ -36,10 +47,11 @@ App local para hacer un PNGTuber que reacciona a tu voz o a la de cualquier pers
 - En OBS basta **una sola fuente Navegador**: `/overlay.html?scene=<id>`.
 
 **Avatares**
-- Imágenes de reposo, hablando, ojos cerrados (para parpadear) y silenciado. Funcionan PNG, GIF animado y WEBP.
+- Imágenes de reposo, hablando, ojos cerrados (para parpadear), **gritando** y silenciado. Funcionan PNG, GIF animado y WEBP.
 - Cada avatar reacciona a **tu micrófono** o a **un usuario de Discord**.
 - **Expresiones**: caras alternativas que se activan con una tecla o por URL (Stream Deck, Touch Portal…).
-- Vista previa en vivo y botón “Mantén para probar”.
+- Gesto **Gritando**: cuando hablas muy fuerte cambia a la imagen «Gritando», con zoom, temblor y brillo extra. El umbral de grito es la línea roja del medidor del micrófono.
+- Vista previa en vivo y botones “Mantén para probar” y “Grito”.
 
 **Efectos** (todos se pueden ajustar y combinar)
 - Resplandor suave con color configurable, y se ilumina al hablar
@@ -64,6 +76,26 @@ App local para hacer un PNGTuber que reacciona a tu voz o a la de cualquier pers
 - Opción A: fuente **Navegador** con la URL del avatar. El fondo es transparente.
 - Opción B: conexión con **obs-websocket** (OBS 28 o posterior), que crea las fuentes en la escena y las recarga por ti.
 
+## Qué incluye — Alertas
+
+- Lienzo de **1920×1080**: arrastra cada tipo de alerta al lugar donde quieres que aparezca y cambia su tamaño (o usa las posiciones rápidas).
+- Por cada alerta: texto con variables (`{user}`, `{amount}`, `{message}`, `{reward}`…), imagen o GIF propio, fuente, colores, fondo, animación de entrada y salida, duración, sonido incluido o propio (MP3/OGG/WAV), volumen y mínimo (p. ej. solo raids de 10+ espectadores).
+- Cola de alertas con pausa, saltar e historial con «Repetir».
+- En OBS: una fuente **Navegador** de 1920×1080 con `/alerts.html` (o el botón «Añadir a OBS»). Con `?types=follow,sub` puedes repartir alertas en varias fuentes.
+
+| Alerta | Twitch | Kick |
+|---|---|---|
+| Seguidor | ✅ | ❌ (Kick solo lo envía por webhook a servidores públicos) |
+| Suscripción / resuscripción | ✅ | ✅ |
+| Subs regaladas | ✅ | ✅ |
+| Bits | ✅ | — |
+| Raid / Host | ✅ | ✅ |
+| Puntos de canal | ✅ | — |
+
+**Conectar Twitch**: crea una app **Pública** en [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (URL de redirección `http://localhost`), pega su *Client ID* en Conexiones → Twitch y pulsa «Iniciar sesión con Twitch». Te dará un código para autorizar en twitch.tv/activate. No hace falta ningún secreto.
+
+**Conectar Kick**: escribe el nombre de tu canal en Conexiones → Kick. Usa el canal en tiempo real de la web de Kick (no es una API oficial, así que podría fallar si Kick lo cambia).
+
 ## Crear el bot de Discord
 
 1. Entra en https://discord.com/developers/applications → **New Application**.
@@ -81,11 +113,13 @@ App local para hacer un PNGTuber que reacciona a tu voz o a la de cualquier pers
 | Grupo de Discord | `/overlay.html?group=discord&size=180&names=1` |
 | Cambiar expresión | `/api/trigger/expression/<avatarId>/<expresionId o none>` |
 | Silenciar | `/api/trigger/mute/toggle` (o `on`, `off`) |
+| Alertas | `/alerts.html` (opcional `?types=follow,sub`, `?mute=1`) |
+| Controlar alertas | `/api/trigger/alerts/skip` (o `pause`, `resume`, `toggle`, `clear`) |
 
 Opciones del grupo: `size`, `gap`, `names=0`, `align=left|right`, `vertical=1`, `unmapped=0`, `onlySpeaking=1`, `me=<id>` y `accent=%23hex`.
 
 ## Dónde se guardan las cosas
 
-- Configuración: `data/config.json`. El token del bot se guarda aquí, así que **no compartas este archivo**.
-- Imágenes subidas: `data/uploads/`.
+- Configuración: `data/config.json`. El token del bot y la sesión de Twitch se guardan aquí, así que **no compartas este archivo**.
+- Imágenes y sonidos subidos: `data/uploads/`.
 - El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede acceder.

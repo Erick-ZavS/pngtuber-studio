@@ -11,6 +11,7 @@ export const DEFAULT_EFFECTS = {
   scaleTalk: { enabled: false, amount: 4 },      // % de zoom al hablar
   shake: { enabled: false, amount: 0.6 },        // temblor (% de la altura)
   blink: { enabled: true, minMs: 2500, maxMs: 6000, durationMs: 130 },
+  shout: { enabled: true, zoom: 6, shake: 1.2, glow: 0.6 }, // gesto «Gritando» al hablar muy fuerte
   muted: { style: 'gray' }                       // gray | hide | none
 };
 
@@ -19,9 +20,12 @@ export const DEFAULT_LAYOUT = { scale: 1, flip: false, offsetY: 0 };
 export const DEFAULT_CONFIG = {
   avatars: [],
   scenes: [],
-  mic: { deviceId: '', threshold: 0.4, holdMs: 220, gain: 1, noiseSuppression: true, autoStart: true },
+  mic: { deviceId: '', threshold: 0.4, holdMs: 220, shoutThreshold: 0.85, shoutHoldMs: 400, gain: 1, noiseSuppression: true, autoStart: true },
   discord: { token: '', guildId: '', channelId: '', autoConnect: false, autoJoin: true },
-  obs: { host: '127.0.0.1', port: 4455, password: '', autoConnect: false, width: 800, height: 800 }
+  obs: { host: '127.0.0.1', port: 4455, password: '', autoConnect: false, width: 800, height: 800 },
+  twitch: { clientId: '', auth: null, autoConnect: true },
+  kick: { channel: '', autoConnect: true },
+  alerts: null // se rellena con normalizeAlerts()
 };
 
 export function uid() {
@@ -33,7 +37,7 @@ export function newAvatar(name = 'Nuevo avatar') {
     id: uid(),
     name,
     source: { type: 'mic', userId: '' },
-    images: { idle: '', talking: '', idleBlink: '', talkingBlink: '', muted: '' },
+    images: { idle: '', talking: '', idleBlink: '', talkingBlink: '', shouting: '', muted: '' },
     expressions: [],
     effects: structuredClone(DEFAULT_EFFECTS),
     layout: structuredClone(DEFAULT_LAYOUT)
@@ -120,4 +124,115 @@ export function newScene(name = 'Escena', avatars = [], width = 1920, height = 1
 
 export function sourceKey(avatar) {
   return avatar?.source?.type === 'discord' ? `discord:${avatar.source.userId}` : 'mic';
+}
+
+// ---------------- Alertas (Twitch / Kick) ----------------
+// Lienzo fijo de 1920x1080; cada tipo de alerta tiene su propia caja (x, y, w, h) dentro de él.
+export const ALERT_CANVAS = { width: 1920, height: 1080 };
+
+// [tipo, nombre, plataformas, variable de cantidad]
+export const ALERT_TYPES = [
+  { key: 'follow', label: 'Seguidor', platforms: ['twitch'], amount: '' },
+  { key: 'sub', label: 'Suscripción', platforms: ['twitch', 'kick'], amount: 'meses' },
+  { key: 'gift', label: 'Subs regaladas', platforms: ['twitch', 'kick'], amount: 'subs' },
+  { key: 'cheer', label: 'Bits', platforms: ['twitch'], amount: 'bits' },
+  { key: 'raid', label: 'Raid / Host', platforms: ['twitch', 'kick'], amount: 'espectadores' },
+  { key: 'redeem', label: 'Puntos de canal', platforms: ['twitch'], amount: 'puntos' }
+];
+
+export const ALERT_ANIMS = ['fade', 'pop', 'zoom', 'bounce', 'slide-up', 'slide-down', 'slide-left', 'slide-right', 'none'];
+export const ALERT_SOUNDS = ['chime', 'pop', 'coin', 'fanfare', 'whoosh', 'none'];
+export const ALERT_FONTS = ['Segoe UI', 'Arial Black', 'Impact', 'Trebuchet MS', 'Verdana', 'Georgia', 'Comic Sans MS', 'Courier New'];
+
+const ALERT_PRESETS = {
+  follow: { box: [60, 60, 620, 200], layout: 'left', title: '¡{user} te sigue!', message: '', sound: 'chime', accent: '#7cf7ff', anim: ['slide-left', 'fade'], duration: 5000 },
+  sub: { box: [610, 40, 700, 370], layout: 'top', title: '¡{user} se suscribió!', message: 'Mes {amount} · {message}', sound: 'fanfare', accent: '#ffd27a', anim: ['pop', 'fade'], duration: 7000 },
+  gift: { box: [1260, 60, 600, 260], layout: 'left', title: '¡{user} regaló {amount} subs!', message: '', sound: 'coin', accent: '#ff9fdc', anim: ['slide-right', 'fade'], duration: 6000 },
+  cheer: { box: [1260, 800, 600, 240], layout: 'left', title: '¡{user} envió {amount} bits!', message: '{message}', sound: 'coin', accent: '#b98bff', anim: ['slide-up', 'fade'], duration: 6000 },
+  raid: { box: [560, 440, 800, 340], layout: 'top', title: '¡Raid de {user}!', message: 'Llegan {amount} espectadores', sound: 'fanfare', accent: '#ff7b6b', anim: ['zoom', 'zoom'], duration: 8000 },
+  redeem: { box: [60, 840, 640, 200], layout: 'left', title: '{user} canjeó {reward}', message: '{message}', sound: 'pop', accent: '#7dffa8', anim: ['slide-up', 'slide-down'], duration: 5000 }
+};
+
+export function defaultAlertType(key) {
+  const p = ALERT_PRESETS[key] || ALERT_PRESETS.follow;
+  const def = ALERT_TYPES.find(t => t.key === key) || ALERT_TYPES[0];
+  return {
+    enabled: true,
+    platforms: Object.fromEntries(def.platforms.map(pl => [pl, true])),
+    minAmount: 0,
+    x: p.box[0], y: p.box[1], w: p.box[2], h: p.box[3],
+    duration: p.duration,
+    animIn: p.anim[0], animOut: p.anim[1],
+    layout: p.layout,                  // top | left | image | text
+    image: '',                         // imagen o GIF (vacío = icono incluido)
+    title: p.title,
+    message: p.message,
+    sound: p.sound,                    // incluido, o URL de un audio subido
+    volume: 0.7,
+    style: {
+      font: 'Segoe UI', titleSize: 44, messageSize: 26,
+      color: '#ffffff', accent: p.accent,
+      bg: '#14161d', bgOpacity: 0.72, radius: 22, shadow: true, align: 'center'
+    }
+  };
+}
+
+export const DEFAULT_ALERTS = {
+  enabled: true,
+  volume: 0.8,
+  gapMs: 700,
+  types: Object.fromEntries(ALERT_TYPES.map(t => [t.key, defaultAlertType(t.key)]))
+};
+
+const pick = (v, list, def) => (list.includes(v) ? v : def);
+const color = (v, def) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : def);
+
+export function normalizeAlertType(key, t = {}) {
+  const d = defaultAlertType(key);
+  const o = fillDefaults(structuredClone(isObj(t) ? t : {}), d);
+  const W = ALERT_CANVAS.width, H = ALERT_CANVAS.height;
+  const w = num(o.w, d.w, 80, W), h = num(o.h, d.h, 60, H);
+  return {
+    enabled: !!o.enabled,
+    platforms: Object.fromEntries(Object.keys(d.platforms).map(p => [p, o.platforms[p] !== false])),
+    minAmount: num(o.minAmount, 0, 0, 1e7),
+    x: num(o.x, d.x, -w + 40, W - 40), y: num(o.y, d.y, -h + 40, H - 40), w, h,
+    duration: num(o.duration, d.duration, 1500, 60000),
+    animIn: pick(o.animIn, ALERT_ANIMS, d.animIn), animOut: pick(o.animOut, ALERT_ANIMS, d.animOut),
+    layout: pick(o.layout, ['top', 'left', 'image', 'text'], d.layout),
+    image: String(o.image || '').slice(0, 500),
+    title: String(o.title ?? '').slice(0, 200),
+    message: String(o.message ?? '').slice(0, 300),
+    sound: String(o.sound || 'none').slice(0, 500),
+    volume: num(o.volume, 0.7, 0, 1),
+    style: {
+      font: pick(o.style.font, ALERT_FONTS, 'Segoe UI'),
+      titleSize: num(o.style.titleSize, 44, 10, 160), messageSize: num(o.style.messageSize, 26, 8, 120),
+      color: color(o.style.color, '#ffffff'), accent: color(o.style.accent, d.style.accent),
+      bg: color(o.style.bg, '#14161d'), bgOpacity: num(o.style.bgOpacity, 0.72, 0, 1),
+      radius: num(o.style.radius, 22, 0, 200), shadow: o.style.shadow !== false,
+      align: pick(o.style.align, ['left', 'center', 'right'], 'center')
+    }
+  };
+}
+
+export function normalizeAlerts(a = {}) {
+  const o = isObj(a) ? a : {};
+  return {
+    enabled: o.enabled !== false,
+    volume: num(o.volume, 0.8, 0, 1),
+    gapMs: num(o.gapMs, 700, 0, 10000),
+    types: Object.fromEntries(ALERT_TYPES.map(t => [t.key, normalizeAlertType(t.key, o.types?.[t.key])]))
+  };
+}
+
+// Evento de ejemplo para el botón «Probar».
+export function sampleAlert(type, platform) {
+  const t = ALERT_TYPES.find(x => x.key === type) || ALERT_TYPES[0];
+  const amount = { follow: 0, sub: 6, gift: 5, cheer: 500, raid: 42, redeem: 1000 }[t.key];
+  return {
+    type: t.key, platform: platform || t.platforms[0], user: 'Espectador_Prueba', amount, tier: '1',
+    message: t.key === 'raid' ? '' : '¡Hola! Esto es una alerta de prueba',
+    reward: 'Hidratarse', test: true
+  };
 }

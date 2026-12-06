@@ -1,4 +1,4 @@
-# Publicar PNGTuber Studio en internet gratis
+# Publicar Onda Studio (PNGTuber) en internet gratis
 
 Esta guía sirve para un grupo pequeño (menos de 10 personas) y no tiene costo mensual.
 

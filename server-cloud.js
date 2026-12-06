@@ -1,4 +1,4 @@
-// PNGTuber Studio — versión en internet (varios usuarios, login con Discord, bot compartido).
+// Onda Studio (PNGTuber) — versión en internet (varios usuarios, login con Discord, bot compartido).
 // Configuración por variables de entorno o archivo .env (ver .env.example).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -15,6 +15,7 @@ import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene } from
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* sin .env: se usan las variables del sistema */ }
 
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const env = process.env;
 const PORT = Number(env.PORT) || 7480;
 const PUBLIC_URL = (env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -75,6 +76,8 @@ function setRoomState(userId, source, patch) {
 function publicConfig(u) {
   const c = structuredClone(u.config);
   delete c.discord.token;
+  // Las alertas y conexiones con Twitch/Kick solo existen en la versión local.
+  delete c.twitch; delete c.kick; delete c.alerts;
   return c;
 }
 
@@ -107,7 +110,8 @@ function snapshot(u) {
     expressions: Object.fromEntries(r.exprs),
     discordMembers: v?.members || [],
     discordStatus: discordStatus(u),
-    obsStatus: { state: 'disconnected' }
+    obsStatus: { state: 'disconnected' },
+    version: VERSION
   };
 }
 
@@ -311,7 +315,7 @@ app.put('/api/settings/:section', wrap(req => {
   const u = req.user;
   const s = req.params.section;
   if (!isObj(req.body)) throw new Error('Datos inválidos.');
-  const allowed = { mic: ['deviceId', 'threshold', 'holdMs', 'gain', 'noiseSuppression', 'autoStart'], obs: ['width', 'height'] }[s];
+  const allowed = { mic: ['deviceId', 'threshold', 'holdMs', 'shoutThreshold', 'shoutHoldMs', 'gain', 'noiseSuppression', 'autoStart'], obs: ['width', 'height'] }[s];
   if (!allowed) throw new Error('Sección inválida.');
   for (const k of allowed) if (k in req.body) u.config[s][k] = req.body[k];
   configChanged(u);
@@ -383,7 +387,7 @@ wss.on('connection', (ws, req) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (msg.type === 'level' && (msg.source === 'mic' || /^discord:\d{5,25}$/.test(msg.source))) {
-      const patch = { speaking: !!msg.speaking, level: Math.max(0, Math.min(1, Number(msg.level) || 0)) };
+      const patch = { speaking: !!msg.speaking, shouting: !!msg.shouting && !!msg.speaking, level: Math.max(0, Math.min(1, Number(msg.level) || 0)) };
       if (typeof msg.muted === 'boolean') patch.muted = msg.muted;
       setRoomState(u.id, msg.source, patch);
     } else if (msg.type === 'expression') {
@@ -423,7 +427,7 @@ hub.on('members', (gid, members) => {
 hub.on('voice', gid => toGuild(gid, u => ({ type: 'discordStatus', status: discordStatus(u) })));
 
 server.listen(PORT, async () => {
-  console.log(`\n  PNGTuber Studio (en internet) escuchando en el puerto ${PORT}`);
+  console.log(`\n  Onda Studio (en internet) escuchando en el puerto ${PORT}`);
   console.log(`  URL pública: ${PUBLIC_URL}`);
   if (DEV_LOGIN) console.log(`  Modo de pruebas: entra sin Discord en ${PUBLIC_URL}/auth/dev?name=tester`);
   if (ALLOWED.length) console.log(`  Acceso restringido a ${ALLOWED.length} usuario(s).`);

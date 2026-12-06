@@ -1,6 +1,6 @@
 // Personajes de ejemplo incluidos con la app (imágenes en /samples).
-const set = name => Object.fromEntries(
-  ['idle', 'talking', 'idleBlink', 'talkingBlink', 'muted'].map(k => [k, `/samples/${name}/${k}.svg`])
+const set = (name, extra = []) => Object.fromEntries(
+  ['idle', 'talking', 'idleBlink', 'talkingBlink', 'muted', ...extra].map(k => [k, `/samples/${name}/${k}.svg`])
 );
 
 export const SAMPLES = [
@@ -8,7 +8,7 @@ export const SAMPLES = [
     key: 'michi',
     name: 'Michi (ejemplo)',
     source: { type: 'mic', userId: '' },
-    images: set('michi'),
+    images: set('michi', ['shouting']),
     effects: { glow: { enabled: true, color: '#ffd27a', size: 5, strength: 0.85, brightness: 0.12 } }
   },
   {

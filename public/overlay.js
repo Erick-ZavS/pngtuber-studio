@@ -92,7 +92,7 @@ function render() {
   if (mode === 'single' && !list.length) {
     for (const v of views.values()) v.view.destroy();
     views.clear();
-    hint(config.avatars.length ? 'Avatar no encontrado. Copia la URL desde el panel.' : 'Crea un avatar en el panel de PNGTuber Studio.');
+    hint(config.avatars.length ? 'Avatar no encontrado. Copia la URL desde el panel.' : 'Crea un avatar en el panel de Onda Studio.');
     return;
   }
   stage.querySelector('.hint')?.remove();
@@ -170,7 +170,7 @@ connect(msg => {
     case 'config': config = msg.config; render(); break;
     case 'discordMembers': members = msg.members; render(); break;
     case 'state':
-      states[msg.source] = { speaking: msg.speaking, level: msg.level, muted: msg.muted };
+      states[msg.source] = { speaking: msg.speaking, shouting: !!msg.shouting, level: msg.level, muted: msg.muted };
       applyStates();
       break;
     case 'expression':

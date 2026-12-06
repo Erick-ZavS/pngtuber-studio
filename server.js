@@ -8,7 +8,9 @@ import { WebSocketServer } from 'ws';
 import { Store } from './src/store.js';
 import { DiscordBridge } from './src/discord.js';
 import { ObsBridge } from './src/obs.js';
-import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene } from './public/shared/defaults.js';
+import { TwitchBridge } from './src/twitch.js';
+import { KickBridge } from './src/kick.js';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -16,6 +18,8 @@ const DATA = process.env.PNGTUBER_DATA ? path.resolve(process.env.PNGTUBER_DATA)
 const UPLOADS = path.join(DATA, 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
 
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const VERSION = PKG.version;
 const PORT = Number(process.env.PORT) || 7474;
 const HOST = '127.0.0.1'; // solo accesible desde este PC
 const BASE_URL = `http://localhost:${PORT}`;
@@ -31,6 +35,8 @@ if (store.firstRun) {
 }
 const discord = new DiscordBridge();
 const obs = new ObsBridge();
+const twitch = new TwitchBridge();
+const kick = new KickBridge();
 
 // ---- Estado en tiempo real ----
 // fuente ('mic' | 'discord:<id>') -> { speaking, level, muted }
@@ -39,7 +45,7 @@ const expressions = new Map(); // avatarId -> expressionId
 let discordMembers = [];
 
 function setState(source, patch) {
-  const prev = states.get(source) || { speaking: false, level: 0, muted: false };
+  const prev = states.get(source) || { speaking: false, shouting: false, level: 0, muted: false };
   const next = { ...prev, ...patch };
   states.set(source, next);
   broadcast({ type: 'state', source, ...next });
@@ -60,7 +66,7 @@ const upload = multer({
     }
   }),
   limits: { fileSize: 25 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => cb(null, /^image\/(png|gif|webp|jpeg|apng|avif)$/.test(file.mimetype))
+  fileFilter: (_req, file, cb) => cb(null, /^image\/(png|gif|webp|jpeg|apng|avif)$/.test(file.mimetype) || /^audio\/(mpeg|mp3|ogg|wav|x-wav|wave|webm|aac|mp4|x-m4a)$/.test(file.mimetype))
 });
 
 const wrap = fn => async (req, res) => {
@@ -85,7 +91,7 @@ function configChanged() {
 app.get('/api/config', wrap(() => store.publicConfig()));
 
 app.post('/api/upload', upload.single('file'), (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Formato no soportado (usa PNG, GIF, WEBP o JPG).' });
+  if (!req.file) return res.status(400).json({ error: 'Formato no soportado (imágenes PNG, GIF, WEBP o JPG; sonidos MP3, OGG o WAV).' });
   res.json({ url: `/uploads/${req.file.filename}` });
 });
 
@@ -142,8 +148,9 @@ app.delete('/api/scenes/:id', wrap(req => {
 
 app.put('/api/settings/:section', wrap(req => {
   const section = req.params.section;
-  if (!['mic', 'discord', 'obs'].includes(section) || !isObj(req.body)) throw new Error('Sección inválida.');
+  if (!['mic', 'discord', 'obs', 'twitch', 'kick'].includes(section) || !isObj(req.body)) throw new Error('Sección inválida.');
   const patch = { ...req.body };
+  delete patch.auth; delete patch.login; // la sesión de Twitch solo la cambia el propio inicio de sesión
   // Los secretos solo se cambian si llegan con valor.
   if (section === 'discord' && !patch.token) delete patch.token;
   if (section === 'obs' && patch.password === undefined) delete patch.password;
@@ -191,7 +198,11 @@ app.post('/api/obs/add-source', wrap(async req => {
   const { width, height } = cfg().obs;
   let name, url;
   let w = width, h = height;
-  if (kind === 'group') {
+  if (kind === 'alerts') {
+    name = 'Onda - Alertas';
+    url = `${BASE_URL}/alerts.html`;
+    w = 1920; h = 1080;
+  } else if (kind === 'group') {
     name = 'PNGTuber - Grupo Discord';
     url = `${BASE_URL}/overlay.html?group=discord${query ? '&' + query : ''}`;
     w = Math.max(width, 1200);
@@ -211,6 +222,115 @@ app.post('/api/obs/add-source', wrap(async req => {
 }));
 app.post('/api/obs/refresh', wrap(async () => ({ count: await obs.refreshSources(BASE_URL) })));
 
+// ---- Alertas (Twitch / Kick) ----
+const alertHistory = []; // últimas alertas, la más reciente primero
+let alertsPaused = false;
+
+function pushAlert(ev, { force = false } = {}) {
+  const a = cfg().alerts;
+  const t = a.types[ev.type];
+  if (!t) return null;
+  if (!force) {
+    if (!a.enabled || !t.enabled || t.platforms[ev.platform] === false) return null;
+    if ((Number(ev.amount) || 0) < t.minAmount) return null;
+  }
+  const alert = {
+    id: uid(), at: Date.now(), type: ev.type, platform: ev.platform,
+    user: String(ev.user || '').slice(0, 60), amount: Number(ev.amount) || 0,
+    tier: String(ev.tier || ''), message: String(ev.message || '').slice(0, 500),
+    reward: String(ev.reward || '').slice(0, 100), test: !!ev.test
+  };
+  if (!alert.test) {
+    alertHistory.unshift(alert);
+    alertHistory.length = Math.min(alertHistory.length, 50);
+    broadcast({ type: 'alertHistory', history: alertHistory });
+  }
+  broadcast({ type: 'alert', alert });
+  return alert;
+}
+
+app.put('/api/alerts', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().alerts = normalizeAlerts(req.body);
+  configChanged();
+  return cfg().alerts;
+}));
+app.post('/api/alerts/test', wrap(req => {
+  const { type, platform } = req.body || {};
+  if (!ALERT_TYPES.some(t => t.key === type)) throw new Error('Tipo de alerta desconocido.');
+  return pushAlert(sampleAlert(type, platform), { force: true });
+}));
+app.post('/api/alerts/replay/:id', wrap(req => {
+  const a = alertHistory.find(x => x.id === req.params.id);
+  if (!a) throw new Error('Esa alerta ya no está en el historial.');
+  broadcast({ type: 'alert', alert: { ...a, id: uid(), replay: true } });
+}));
+function alertControl(action) {
+  if (action === 'pause') alertsPaused = true;
+  else if (action === 'resume') alertsPaused = false;
+  else if (action === 'toggle') alertsPaused = !alertsPaused;
+  else if (action !== 'skip' && action !== 'clear') throw new Error('Acción inválida.');
+  broadcast({ type: 'alertControl', action, paused: alertsPaused });
+  return { paused: alertsPaused };
+}
+app.post('/api/alerts/:action', wrap(req => alertControl(req.params.action)));
+// GET /api/trigger/alerts/<skip|pause|resume|toggle|clear> (Stream Deck, macros…)
+app.get('/api/trigger/alerts/:action', wrap(req => alertControl(req.params.action)));
+
+// ---- Twitch ----
+twitch.on('status', s => broadcast({ type: 'twitchStatus', status: s }));
+twitch.on('alert', ev => pushAlert(ev));
+twitch.on('tokens', auth => {
+  cfg().twitch.auth = auth;
+  if (auth) cfg().twitch.clientId = auth.clientId;
+  configChanged();
+});
+app.post('/api/twitch/login', wrap(async req => {
+  const clientId = String(req.body?.clientId || cfg().twitch.clientId || '').trim();
+  const device = await twitch.startLogin(clientId);
+  cfg().twitch.clientId = clientId;
+  configChanged();
+  return device;
+}));
+app.post('/api/twitch/cancel', wrap(() => twitch.cancelLogin()));
+app.post('/api/twitch/connect', wrap(() => twitch.connect(cfg().twitch.auth)));
+app.post('/api/twitch/disconnect', wrap(() => twitch.disconnect()));
+app.post('/api/twitch/logout', wrap(() => twitch.logout()));
+
+// ---- Kick ----
+kick.on('status', s => broadcast({ type: 'kickStatus', status: s }));
+kick.on('alert', ev => pushAlert(ev));
+app.post('/api/kick/connect', wrap(async req => {
+  const channel = String(req.body?.channel ?? cfg().kick.channel ?? '').trim();
+  await kick.connect(channel);
+  cfg().kick.channel = kick.slug;
+  configChanged();
+}));
+app.post('/api/kick/disconnect', wrap(() => kick.disconnect()));
+
+// ---- Versión y actualizaciones ----
+const REPO = 'Erick-ZavS/pngtuber-studio';
+let latest = { version: '', checkedAt: 0 };
+const newer = (a, b) => {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+};
+app.get('/api/version', wrap(async req => {
+  const force = req.query.force === '1';
+  if (force || Date.now() - latest.checkedAt > 6 * 3600 * 1000) {
+    try {
+      const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/package.json`, { signal: AbortSignal.timeout(5000) });
+      if (r.ok) latest = { version: (await r.json()).version || '', checkedAt: Date.now() };
+    } catch { /* sin internet: se reintenta más tarde */ }
+  }
+  return {
+    version: VERSION, latest: latest.version || null,
+    updateAvailable: !!latest.version && newer(latest.version, VERSION),
+    url: `https://github.com/${REPO}`
+  };
+}));
+
 // ---- WebSocket ----
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
@@ -228,7 +348,12 @@ function snapshot() {
     expressions: Object.fromEntries(expressions),
     discordMembers,
     discordStatus: { ...discord.status, invite: discord.inviteUrl() },
-    obsStatus: obs.status
+    obsStatus: obs.status,
+    twitchStatus: twitch.publicStatus(),
+    kickStatus: kick.status,
+    alertHistory,
+    alertsPaused,
+    version: VERSION
   };
 }
 
@@ -248,7 +373,7 @@ wss.on('connection', (ws, req) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (msg.type === 'level' && typeof msg.source === 'string') {
-      const patch = { speaking: !!msg.speaking, level: Math.max(0, Math.min(1, Number(msg.level) || 0)) };
+      const patch = { speaking: !!msg.speaking, shouting: !!msg.shouting && !!msg.speaking, level: Math.max(0, Math.min(1, Number(msg.level) || 0)) };
       if (typeof msg.muted === 'boolean') patch.muted = msg.muted;
       setState(msg.source, patch);
     } else if (msg.type === 'expression') {
@@ -265,9 +390,10 @@ discord.on('mute', (id, muted) => setState(`discord:${id}`, { muted }));
 obs.on('status', s => broadcast({ type: 'obsStatus', status: s }));
 
 server.listen(PORT, HOST, async () => {
-  console.log('\n  PNGTuber Studio en marcha');
+  console.log(`\n  Onda Studio v${VERSION} en marcha`);
   console.log(`  Panel de control:  ${BASE_URL}`);
-  console.log(`  Overlay para OBS:  ${BASE_URL}/overlay.html?avatar=<id>\n`);
+  console.log(`  Overlay PNGTuber:  ${BASE_URL}/overlay.html?avatar=<id>`);
+  console.log(`  Overlay alertas:   ${BASE_URL}/alerts.html\n`);
   if (cfg().discord.autoConnect && cfg().discord.token) {
     try {
       await discord.login(cfg().discord.token);
@@ -276,6 +402,8 @@ server.listen(PORT, HOST, async () => {
     } catch (e) { console.warn('[discord]', e.message); }
   }
   if (cfg().obs.autoConnect) obs.connect(cfg().obs).catch(e => console.warn('[obs]', e.message));
+  if (cfg().twitch.autoConnect && cfg().twitch.auth) twitch.connect(cfg().twitch.auth).catch(e => console.warn('[twitch]', e.message));
+  if (cfg().kick.autoConnect && cfg().kick.channel) kick.connect(cfg().kick.channel).catch(e => console.warn('[kick]', e.message));
 });
 
 server.on('error', err => {
@@ -287,6 +415,8 @@ server.on('error', err => {
 const shutdown = async () => {
   store.flush();
   await discord.logout().catch(() => {});
+  twitch.disconnect();
+  kick.disconnect();
   process.exit(0);
 };
 process.on('SIGINT', shutdown);

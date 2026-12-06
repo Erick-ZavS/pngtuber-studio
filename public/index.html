@@ -3,26 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PNGTuber Studio</title>
+  <title>Onda Studio</title>
   <link rel="stylesheet" href="/shared/renderer.css">
+  <link rel="stylesheet" href="/shared/alerts.css">
   <link rel="stylesheet" href="/panel.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo">◉</span> PNGTuber Studio</div>
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="avatars">Avatares</button>
-      <button class="tab" data-tab="scene">Escena</button>
-      <button class="tab" data-tab="mic">Micrófono</button>
-      <button class="tab" data-tab="discord">Discord</button>
-      <button class="tab" data-tab="obs">OBS</button>
-      <button class="tab" data-tab="help">Ayuda</button>
+    <div class="brand"><span class="logo">◉</span> Onda Studio <span class="version" id="app-version"></span></div>
+    <nav class="features" role="tablist">
+      <button class="feature active" data-feature="pngtuber">🎭 PNGTuber</button>
+      <button class="feature local-only" data-feature="alerts">🔔 Alertas</button>
+      <button class="feature" data-feature="connections">🔌 Conexiones</button>
+      <button class="feature" data-feature="help">❔ Ayuda</button>
     </nav>
+    <a class="update-badge hidden" id="update-badge" target="_blank" rel="noopener">Nueva versión disponible</a>
     <div class="pills">
       <span class="pill" id="pill-server" title="Conexión con el servidor local">Servidor</span>
       <span class="pill" id="pill-mic" title="Micrófono">Mic</span>
       <span class="pill" id="pill-discord" title="Bot de Discord">Discord</span>
       <span class="pill local-only" id="pill-obs" title="OBS WebSocket">OBS</span>
+      <span class="pill local-only" id="pill-twitch" title="Twitch">Twitch</span>
+      <span class="pill local-only" id="pill-kick" title="Kick">Kick</span>
     </div>
     <div class="user-box cloud-only" id="user-box">
       <img id="user-avatar" alt="">
@@ -30,6 +32,18 @@
       <a href="/auth/logout" class="btn sm ghost">Salir</a>
     </div>
   </header>
+  <nav class="subtabs" role="tablist">
+    <button class="tab active" data-feature="pngtuber" data-tab="avatars">Avatares</button>
+    <button class="tab" data-feature="pngtuber" data-tab="scene">Escena</button>
+    <button class="tab" data-feature="pngtuber" data-tab="mic">Micrófono</button>
+    <button class="tab" data-feature="alerts" data-tab="alerts">Editor de alertas</button>
+    <button class="tab" data-feature="alerts" data-tab="alert-history">Historial</button>
+    <button class="tab" data-feature="connections" data-tab="discord">Discord</button>
+    <button class="tab" data-feature="connections" data-tab="obs">OBS</button>
+    <button class="tab local-only" data-feature="connections" data-tab="twitch">Twitch</button>
+    <button class="tab local-only" data-feature="connections" data-tab="kick">Kick</button>
+    <button class="tab" data-feature="help" data-tab="help">Atajos y trucos</button>
+  </nav>
 
   <main>
     <!-- ============ AVATARES ============ -->
@@ -57,6 +71,7 @@
               <div class="preview checker" id="preview"></div>
               <div class="row gap">
                 <button class="btn" id="btn-test-talk" title="Mantén pulsado para simular que hablas">🗣 Mantén para probar</button>
+                <button class="btn" id="btn-test-shout" title="Mantén pulsado para simular un grito">😱 Grito</button>
                 <select id="preview-bg" title="Fondo de la vista previa">
                   <option value="checker">Fondo: cuadros</option>
                   <option value="green">Fondo: verde</option>
@@ -221,9 +236,10 @@
           <div class="meter mt" id="meter">
             <div class="meter-fill" id="meter-fill"></div>
             <div class="meter-threshold" id="meter-threshold"></div>
+            <div class="meter-threshold shout" id="meter-shout"></div>
             <span class="meter-label" id="meter-label">—</span>
           </div>
-          <p class="muted small">La línea blanca es el umbral: por encima, tu avatar habla. Puedes arrastrarla.</p>
+          <p class="muted small">La línea blanca es el umbral: por encima, tu avatar habla. La línea roja es el umbral de grito: por encima se activa el gesto «Gritando». Puedes arrastrar ambas.</p>
           <div class="effects" id="mic-settings"></div>
           <div class="row gap mt">
             <button class="btn" id="btn-mute">🔇 Silenciar avatar (M)</button>
@@ -328,6 +344,117 @@
       </div>
     </section>
 
+    <!-- ============ ALERTAS ============ -->
+    <section class="page" id="page-alerts">
+      <div class="alerts-layout">
+        <div class="alerts-main">
+          <div class="card">
+            <div class="row gap wrap alerts-toolbar">
+              <label class="check"><input type="checkbox" id="al-enabled"> Alertas activadas</label>
+              <label class="inline">Volumen <input type="range" id="al-volume" min="0" max="1" step="0.05" style="width:110px"></label>
+              <label class="inline">Pausa entre alertas <input type="number" id="al-gap" min="0" max="10000" step="100" style="width:80px"> ms</label>
+              <label class="check" title="Las alertas siempre suenan en OBS; esto es solo para oírlas también en el panel"><input type="checkbox" id="al-panel-sound"> Oír en el panel</label>
+              <span class="grow"></span>
+              <button class="btn sm" id="al-pause">⏸ Pausar</button>
+              <button class="btn sm" id="al-skip">⏭ Saltar</button>
+            </div>
+            <div class="al-canvas-wrap mt" id="al-canvas-wrap">
+              <div class="al-stage al-editor" id="al-editor"></div>
+              <div class="al-stage" id="al-live"></div>
+            </div>
+            <p class="small muted">Lienzo de 1920×1080. Arrastra cada alerta a donde quieras que aparezca y cambia su tamaño desde la esquina. Las de la lista que están apagadas no se muestran.</p>
+            <div class="row gap wrap">
+              <input type="text" readonly id="al-url" class="mono grow">
+              <button class="btn" id="al-copy">Copiar URL</button>
+              <button class="btn" id="al-open">Abrir</button>
+              <button class="btn primary" id="al-obs">Añadir a OBS</button>
+            </div>
+            <p class="small muted">En OBS: fuente de <b>Navegador</b> de <b>1920×1080</b>. Para oír los sonidos dentro de OBS activa «Controlar audio mediante OBS» en la fuente.</p>
+          </div>
+        </div>
+        <aside class="alerts-side">
+          <div class="al-types" id="al-types"></div>
+          <div class="card" id="al-type-editor"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="page" id="page-alert-history">
+      <div class="narrow">
+        <div class="card">
+          <div class="row gap"><h3 class="grow">Últimas alertas</h3><span class="muted small">Se guardan mientras la app está abierta</span></div>
+          <div id="al-history"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TWITCH ============ -->
+    <section class="page" id="page-twitch">
+      <div class="narrow">
+        <div class="card">
+          <h3>Twitch</h3>
+          <p class="small muted">Recibe seguidores, suscripciones, regalos, bits, raids y canjes de puntos para las alertas. Inicias sesión con tu cuenta de Twitch; no hace falta ninguna contraseña aquí.</p>
+          <div id="tw-account" class="hidden">
+            <p>Conectado como <b id="tw-login"></b></p>
+          </div>
+          <div class="row gap wrap" id="tw-setup">
+            <label class="grow">Client ID de tu aplicación de Twitch<input type="text" id="tw-client" class="mono" autocomplete="off" spellcheck="false" placeholder="p. ej. abcd1234…"></label>
+            <button class="btn primary" id="tw-login-btn">Iniciar sesión con Twitch</button>
+          </div>
+          <div class="device-box hidden" id="tw-device">
+            <p>1. Abre <a id="tw-device-link" target="_blank" rel="noopener"></a> (ya con sesión en tu cuenta de Twitch)</p>
+            <p>2. Escribe este código: <b class="device-code" id="tw-device-code"></b></p>
+            <p class="small muted">3. Autoriza la app. Esta página se actualiza sola.</p>
+            <button class="btn sm" id="tw-cancel">Cancelar</button>
+          </div>
+          <div class="row gap wrap mt">
+            <button class="btn" id="tw-connect">Conectar</button>
+            <button class="btn" id="tw-disconnect">Desconectar</button>
+            <button class="btn ghost danger" id="tw-logout">Cerrar sesión</button>
+            <label class="check"><input type="checkbox" id="tw-auto"> Conectar al abrir la app</label>
+          </div>
+          <p class="status-line" id="tw-status"></p>
+        </div>
+        <details class="card" id="tw-help">
+          <summary><b>Cómo conseguir el Client ID (una sola vez, 2 minutos)</b></summary>
+          <ol class="steps small">
+            <li>Entra en <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> con tu cuenta y pulsa <b>Registrar tu aplicación</b> (activa la verificación en dos pasos si te lo pide).</li>
+            <li>Nombre: el que quieras (p. ej. <code>Onda Studio de TuNombre</code>). URL de redirección OAuth: <code>http://localhost</code>. Categoría: <b>Broadcaster Suite</b>.</li>
+            <li>Tipo de cliente: <b>Público</b>. Esto es importante.</li>
+            <li>Crea la app, ábrela con <b>Administrar</b> y copia el <b>ID de cliente</b> aquí arriba. No necesitas el «secreto».</li>
+          </ol>
+          <p class="small muted">Las subs, bits y puntos de canal solo existen en canales afiliados o partner; si tu canal no lo es, esas alertas simplemente no llegarán.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ KICK ============ -->
+    <section class="page" id="page-kick">
+      <div class="narrow">
+        <div class="card">
+          <h3>Kick</h3>
+          <p class="small muted">Escribe el nombre de tu canal (el de <code>kick.com/tucanal</code>). No necesitas iniciar sesión.</p>
+          <div class="row gap wrap">
+            <label class="grow">Canal<input type="text" id="kk-channel" class="mono" autocomplete="off" spellcheck="false" placeholder="tucanal"></label>
+            <button class="btn primary" id="kk-connect">Conectar</button>
+            <button class="btn" id="kk-disconnect">Desconectar</button>
+          </div>
+          <label class="check mt"><input type="checkbox" id="kk-auto"> Conectar al abrir la app</label>
+          <p class="status-line" id="kk-status"></p>
+        </div>
+        <div class="card small">
+          <h3>Qué alertas llegan desde Kick</h3>
+          <ul>
+            <li>✅ Suscripciones y resuscripciones</li>
+            <li>✅ Suscripciones regaladas</li>
+            <li>✅ Hosts (equivalente a los raids)</li>
+            <li>❌ Seguidores y KICKs: Kick solo los envía a servidores con una dirección pública en internet (webhooks), así que una app local no puede recibirlos.</li>
+          </ul>
+          <p class="muted">Se usa el mismo canal en tiempo real que la web de Kick. No es una API oficial: si Kick lo cambia, esta conexión podría dejar de funcionar hasta una actualización.</p>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ AYUDA ============ -->
     <section class="page" id="page-help">
       <div class="narrow">
@@ -340,8 +467,11 @@
               <ul id="trigger-help">
                 <li><code>/api/trigger/expression/&lt;avatarId&gt;/&lt;expresionId|none&gt;</code></li>
                 <li><code>/api/trigger/mute/toggle</code> (o <code>on</code> / <code>off</code>)</li>
+                <li class="local-only"><code>/api/trigger/alerts/skip</code> (o <code>pause</code> / <code>resume</code> / <code>toggle</code> / <code>clear</code>)</li>
               </ul>
               El ID de cada expresión aparece al pasar el ratón por su nombre.</li>
+            <li><b>Gritando</b>: sube una imagen en la ranura «Gritando» y ajusta la línea roja del medidor (pestaña Micrófono). Solo funciona con tu micrófono; Discord no informa del volumen.</li>
+            <li>Overlay de alertas: <code>alerts.html?types=follow,sub</code> muestra solo esos tipos (útil para tener alertas en fuentes distintas); <code>?mute=1</code> las muestra sin sonido.</li>
             <li>Si el avatar parpadea entre hablar/callar con el ruido de fondo, sube el <b>umbral</b> o el <b>tiempo de retención</b>.</li>
             <li>GIFs animados funcionan en cualquier ranura (por ejemplo, una boca animada en “Hablando”).</li>
             <li>Parámetros del overlay de grupo: <code>size</code>, <code>gap</code>, <code>names</code>, <code>align</code>, <code>vertical</code>, <code>unmapped</code>, <code>onlySpeaking</code>, <code>me</code>, <code>accent</code>.</li>

@@ -1,12 +1,16 @@
 {
-  "name": "pngtuber-studio",
-  "version": "1.0.0",
-  "description": "PNGTuber local con micrófono, Discord (canal de voz) y overlay para OBS",
+  "name": "onda-studio",
+  "version": "2.0.0",
+  "description": "Onda Studio: PNGTuber con micrófono y Discord, y alertas de Twitch y Kick para OBS",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "start:cloud": "node server-cloud.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Erick-ZavS/pngtuber-studio.git"
   },
   "license": "MIT",
   "engines": {

@@ -1,7 +1,7 @@
 # Servicio de systemd: arranca la app al encender el servidor y la reinicia si se cae.
 # Copiar a /etc/systemd/system/pngtuber.service
 [Unit]
-Description=PNGTuber Studio (en internet)
+Description=Onda Studio - PNGTuber (en internet)
 After=network-online.target
 Wants=network-online.target
 

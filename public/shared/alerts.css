@@ -1,0 +1,27 @@
+/* Alertas: el lienzo mide 1920x1080 en coordenadas CSS y se escala desde fuera. */
+.al-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; pointer-events: none; }
+.al-box { position: absolute; display: flex; box-sizing: border-box; }
+.al-card { position: relative; flex: 1; display: flex; align-items: center; gap: 4%; padding: 3.5% 5%; box-sizing: border-box; min-width: 0; min-height: 0; overflow: hidden; }
+.al-top .al-card { flex-direction: column; justify-content: center; gap: 3%; }
+.al-left .al-card { flex-direction: row; }
+.al-media { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; min-height: 0; }
+.al-media img, .al-media svg { max-width: 100%; max-height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+.al-top .al-media { flex: 1 1 55%; width: 100%; }
+.al-left .al-media { height: 100%; aspect-ratio: 1; max-width: 38%; }
+.al-icon svg { width: 100%; height: 100%; }
+.al-image .al-card { padding: 0; align-items: flex-end; }
+.al-image .al-media { position: absolute; inset: 0; }
+.al-image .al-media img { width: 100%; height: 100%; object-fit: contain; }
+.al-image .al-icon svg { width: 60%; height: 60%; }
+.al-image .al-text { position: relative; width: 100%; padding: 3% 5%; flex: 0 1 auto; max-height: 50%; }
+.al-text { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: .25em; overflow: hidden; line-height: 1.15; }
+.al-top .al-text { flex: 0 1 auto; width: 100%; }
+.al-text .al-title { font-weight: 800; }
+.al-text .al-msg { opacity: .92; font-weight: 500; }
+.al-align-left .al-text { text-align: left; }
+.al-align-center .al-text { text-align: center; }
+.al-align-right .al-text { text-align: right; }
+.al-hl { font-weight: 900; }
+/* solo se parte una palabra si ni siquiera reduciendo el texto cabe */
+.al-text.al-wrap-any { overflow-wrap: anywhere; }
+.al-platform { position: absolute; top: 8px; right: 10px; font: 700 13px/1 system-ui, sans-serif; padding: 5px 9px; border-radius: 999px; text-shadow: none; letter-spacing: .02em; opacity: .95; }

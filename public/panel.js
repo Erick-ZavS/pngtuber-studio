@@ -3,6 +3,7 @@ import { connect } from '/shared/client.js';
 import { sourceKey, DEFAULT_EFFECTS, uid } from '/shared/defaults.js';
 import { SAMPLES } from '/shared/samples.js';
 import { SceneView } from '/shared/scene.js';
+import { createAlertsUi } from '/panel-alerts.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -66,17 +67,36 @@ let obsStatus = {};
 let selectedId = localStorage.getItem('selectedAvatar');
 let draft = null; // copia editable del avatar seleccionado
 
-const stateFor = key => states[key] || { speaking: false, level: 0, muted: false };
+const stateFor = key => states[key] || { speaking: false, shouting: false, level: 0, muted: false };
 
 // ======================= pestañas =======================
+const alertsUi = createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected: () => obsStatus.state === 'connected' });
+
+// Dos niveles: arriba la función (PNGTuber, Alertas, Conexiones, Ayuda) y debajo sus pestañas.
+const lastTab = JSON.parse(localStorage.getItem('lastTabs') || '{}');
+function showFeature(feature) {
+  document.querySelectorAll('.feature').forEach(b => b.classList.toggle('active', b.dataset.feature === feature));
+  document.querySelectorAll('.subtabs .tab').forEach(b => b.classList.toggle('in-feature', b.dataset.feature === feature));
+}
 document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+  showFeature(btn.dataset.feature);
+  lastTab[btn.dataset.feature] = btn.dataset.tab;
+  localStorage.setItem('lastTabs', JSON.stringify(lastTab));
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${btn.dataset.tab}`));
   if (btn.dataset.tab === 'obs') renderObsUrls();
+  if (btn.dataset.tab === 'alerts') requestAnimationFrame(() => alertsUi.fit());
 }));
+document.querySelectorAll('.feature').forEach(btn => btn.addEventListener('click', () => {
+  const tabs = [...document.querySelectorAll(`.subtabs .tab[data-feature="${btn.dataset.feature}"]`)].filter(t => !(document.body.classList.contains('cloud') && t.classList.contains('local-only')));
+  const want = tabs.find(t => t.dataset.tab === lastTab[btn.dataset.feature]) || tabs[0];
+  want?.click();
+}));
+showFeature('pngtuber');
 
 // ======================= WebSocket =======================
 const ws = connect(msg => {
+  alertsUi.onMessage(msg);
   switch (msg.type) {
     case 'snapshot':
       mode = msg.mode || 'local';
@@ -87,6 +107,7 @@ const ws = connect(msg => {
         $('#user-avatar').src = msg.user.avatar || '';
       }
       renderTriggerHelp();
+      checkVersion(msg.version);
       states = msg.states || {};
       exprs = msg.expressions || {};
       members = msg.discordMembers || [];
@@ -99,7 +120,7 @@ const ws = connect(msg => {
       break;
     case 'config': onConfig(msg.config, false); break;
     case 'state':
-      states[msg.source] = { speaking: msg.speaking, level: msg.level, muted: msg.muted };
+      states[msg.source] = { speaking: msg.speaking, shouting: !!msg.shouting, level: msg.level, muted: msg.muted };
       if (msg.source === 'mic' && mic.muted !== !!msg.muted) { mic.muted = !!msg.muted; updateMuteUi(); }
       onLiveState(msg.source);
       break;
@@ -122,6 +143,7 @@ function renderTriggerHelp() {
   $('#trigger-help').innerHTML = `
     <li><code>${esc(b)}/expression/&lt;avatarId&gt;/&lt;expresionId|none&gt;</code></li>
     <li><code>${esc(b)}/mute/toggle</code> (o <code>on</code> / <code>off</code>)</li>
+    ${mode === 'cloud' ? '' : `<li><code>${esc(b)}/alerts/skip</code> (o <code>pause</code> / <code>resume</code> / <code>toggle</code> / <code>clear</code>)</li>`}
     ${mode === 'cloud' ? '<li>Estas URL llevan tu clave privada: no las compartas.</li>' : ''}`;
 }
 
@@ -135,6 +157,25 @@ $('#btn-rotate-key').onclick = run(async () => {
   renderSceneMeta();
   toast('Clave cambiada. Pega las URL nuevas en OBS.');
 });
+
+// Versión instalada y aviso de actualización (consulta GitHub una vez cada pocas horas).
+let versionChecked = false;
+async function checkVersion(v) {
+  if (v) $('#app-version').textContent = `v${v}`;
+  if (versionChecked || mode === 'cloud') return;
+  versionChecked = true;
+  try {
+    const r = await api('GET', '/api/version');
+    $('#app-version').textContent = `v${r.version}`;
+    if (r.updateAvailable) {
+      const b = $('#update-badge');
+      b.textContent = `⬆ Nueva versión ${r.latest}`;
+      b.title = 'Descarga la versión nueva desde GitHub (o usa git pull si clonaste el repositorio)';
+      b.href = r.url;
+      b.classList.remove('hidden');
+    }
+  } catch { /* sin conexión */ }
+}
 
 function setPill(sel, cls, text) {
   const p = $(sel);
@@ -334,6 +375,7 @@ const SLOTS = [
   ['talking', 'Hablando', 'boca abierta'],
   ['idleBlink', 'Reposo', 'ojos cerrados'],
   ['talkingBlink', 'Hablando', 'ojos cerrados'],
+  ['shouting', 'Gritando', 'voz muy fuerte'],
   ['muted', 'Silenciado', 'opcional']
 ];
 
@@ -385,6 +427,7 @@ const FX = [
   { key: 'breathe', label: 'Respiración', desc: 'movimiento leve en reposo', fields: [['amount', 'Cantidad', 0, 4, 0.1, '%'], ['speed', 'Velocidad', 0.2, 3, 0.05]] },
   { key: 'scaleTalk', label: 'Zoom al hablar', desc: 'crece un poco con la voz', fields: [['amount', 'Cantidad', 0, 20, 0.5, '%']] },
   { key: 'shake', label: 'Temblor', desc: 'vibra con el volumen (para gritos)', fields: [['amount', 'Cantidad', 0, 3, 0.1, '%']] },
+  { key: 'shout', label: 'Gritando', desc: 'al hablar muy fuerte: usa la imagen «Gritando» y se intensifica', fields: [['zoom', 'Zoom extra', 0, 20, 0.5, '%'], ['shake', 'Temblor', 0, 4, 0.1, '%'], ['glow', 'Brillo extra', 0, 1.5, 0.05]] },
   { key: 'blink', label: 'Parpadeo', desc: 'usa las imágenes de ojos cerrados', fields: [['minMs', 'Cada (mín) ms', 800, 8000, 100], ['maxMs', 'Cada (máx) ms', 1000, 12000, 100], ['durationMs', 'Duración ms', 60, 400, 10]] }
 ];
 
@@ -540,12 +583,14 @@ function testStart(e) {
   e.preventDefault();
   if (!draft) return;
   testTalk.active = true;
-  testBtn.setPointerCapture?.(e.pointerId);
+  e.currentTarget.setPointerCapture?.(e.pointerId);
   const src = sourceKey(draft);
+  // El grito solo existe para avatares de micrófono (Discord solo dice si alguien habla).
+  const shouting = e.currentTarget.id === 'btn-test-shout' && src === 'mic';
   const pulse = () => {
-    const level = 0.45 + Math.random() * 0.55;
-    preview.setState({ speaking: true, level, muted: false });
-    ws.send({ type: 'level', source: src, speaking: true, level });
+    const level = shouting ? 0.85 + Math.random() * 0.15 : 0.45 + Math.random() * 0.55;
+    preview.setState({ speaking: true, shouting, level, muted: false });
+    ws.send({ type: 'level', source: src, speaking: true, shouting, level });
   };
   pulse();
   testTalk.timer = setInterval(pulse, 140);
@@ -554,12 +599,14 @@ function testEnd() {
   if (!testTalk.active) return;
   testTalk.active = false;
   clearInterval(testTalk.timer);
-  preview.setState({ speaking: false, level: 0 });
-  if (draft) ws.send({ type: 'level', source: sourceKey(draft), speaking: false, level: 0 });
+  preview.setState({ speaking: false, shouting: false, level: 0 });
+  if (draft) ws.send({ type: 'level', source: sourceKey(draft), speaking: false, shouting: false, level: 0 });
 }
-testBtn.addEventListener('pointerdown', testStart);
-testBtn.addEventListener('pointerup', testEnd);
-testBtn.addEventListener('pointercancel', testEnd);
+for (const b of [testBtn, $('#btn-test-shout')]) {
+  b.addEventListener('pointerdown', testStart);
+  b.addEventListener('pointerup', testEnd);
+  b.addEventListener('pointercancel', testEnd);
+}
 
 $('#btn-copy-url').onclick = () => copy($('#overlay-url').value);
 $('#btn-open-overlay').onclick = () => window.open($('#overlay-url').value, '_blank');
@@ -571,7 +618,7 @@ $('#btn-send-obs').onclick = run(async () => {
 });
 
 // ======================= micrófono =======================
-const mic = { ctx: null, stream: null, running: false, level: 0, speaking: false, holdUntil: 0, lastSend: 0, muted: false };
+const mic = { ctx: null, stream: null, running: false, level: 0, speaking: false, shouting: false, shoutUntil: 0, holdUntil: 0, lastSend: 0, muted: false };
 const saveMic = debounce(() => api('PUT', '/api/settings/mic', config.mic).catch(e => toast(e.message, true)), 300);
 
 async function listDevices() {
@@ -616,7 +663,7 @@ async function stopMic() {
   if (!mic.running) return;
   mic.stream?.getTracks().forEach(t => t.stop());
   await mic.ctx?.close().catch(() => {});
-  Object.assign(mic, { ctx: null, stream: null, running: false, level: 0, speaking: false });
+  Object.assign(mic, { ctx: null, stream: null, running: false, level: 0, speaking: false, shouting: false });
   ws.send({ type: 'level', source: 'mic', speaking: false, level: 0, muted: mic.muted });
   updateMicUi();
 }
@@ -628,21 +675,25 @@ function onMicLevel(rms) {
   mic.level = norm > mic.level ? norm : mic.level * 0.8 + norm * 0.2;
   const now = performance.now();
   if (norm >= c.threshold) mic.holdUntil = now + c.holdMs;
+  if (norm >= c.shoutThreshold) mic.shoutUntil = now + c.shoutHoldMs;
   const speaking = !mic.muted && now < mic.holdUntil;
-  const changedState = speaking !== mic.speaking;
+  const shouting = speaking && now < mic.shoutUntil;
+  const changedState = speaking !== mic.speaking || shouting !== mic.shouting;
   mic.speaking = speaking;
+  mic.shouting = shouting;
   // Enviamos cambios al instante y el nivel ~30 veces por segundo mientras se habla.
   if (changedState || (speaking && now - mic.lastSend > 33)) {
     mic.lastSend = now;
     const level = speaking ? Math.min(1, Math.max(0, (mic.level - c.threshold) / Math.max(0.05, 1 - c.threshold)) * 0.8 + 0.2) : 0;
-    ws.send({ type: 'level', source: 'mic', speaking, level, muted: mic.muted });
+    ws.send({ type: 'level', source: 'mic', speaking, shouting, level, muted: mic.muted });
   }
 }
 
 function drawMeter() {
   $('#meter-fill').style.width = `${(mic.level * 100).toFixed(1)}%`;
   $('#meter').classList.toggle('speaking', mic.speaking);
-  $('#meter-label').textContent = mic.running ? (mic.muted ? 'silenciado' : mic.speaking ? 'hablando' : 'callado') : 'apagado';
+  $('#meter').classList.toggle('shouting', mic.shouting);
+  $('#meter-label').textContent = mic.running ? (mic.muted ? 'silenciado' : mic.shouting ? '¡gritando!' : mic.speaking ? 'hablando' : 'callado') : 'apagado';
   requestAnimationFrame(drawMeter);
 }
 requestAnimationFrame(drawMeter);
@@ -675,7 +726,10 @@ $('#mic-device').addEventListener('change', run(async e => {
   if (mic.running) await startMic();
 }));
 
-function setThresholdUi() { $('#meter-threshold').style.left = `${config.mic.threshold * 100}%`; }
+function setThresholdUi() {
+  $('#meter-threshold').style.left = `${config.mic.threshold * 100}%`;
+  $('#meter-shout').style.left = `${config.mic.shoutThreshold * 100}%`;
+}
 
 function fillMicSettings() {
   const box = $('#mic-settings');
@@ -684,6 +738,8 @@ function fillMicSettings() {
   const onChange = () => { setThresholdUi(); saveMic(); };
   b.appendChild(sliderRow(config.mic, 'threshold', 'Umbral', 0.02, 0.98, 0.01, '', onChange));
   b.appendChild(sliderRow(config.mic, 'holdMs', 'Retención (ms)', 50, 800, 10, '', onChange));
+  b.appendChild(sliderRow(config.mic, 'shoutThreshold', 'Umbral de grito', 0.3, 1, 0.01, '', onChange));
+  b.appendChild(sliderRow(config.mic, 'shoutHoldMs', 'Retención grito (ms)', 100, 1500, 20, '', onChange));
   b.appendChild(sliderRow(config.mic, 'gain', 'Ganancia', 0.5, 4, 0.1, '×', onChange));
   b.appendChild(fieldRow(config.mic, ['noiseSuppression', 'Supresión de ruido', 'bool'], () => { saveMic(); if (mic.running) startMic().catch(e => toast(e.message, true)); }));
   b.appendChild(fieldRow(config.mic, ['autoStart', 'Activar al abrir', 'bool'], saveMic));
@@ -694,9 +750,14 @@ function fillMicSettings() {
 const meter = $('#meter');
 meter.addEventListener('pointerdown', e => {
   meter.setPointerCapture(e.pointerId);
+  // Se mueve la línea más cercana al clic: la blanca (hablar) o la roja (gritar).
+  const r0 = meter.getBoundingClientRect();
+  const x0 = (e.clientX - r0.left) / r0.width;
+  const field = Math.abs(x0 - config.mic.shoutThreshold) < Math.abs(x0 - config.mic.threshold) ? 'shoutThreshold' : 'threshold';
   const move = ev => {
     const r = meter.getBoundingClientRect();
-    config.mic.threshold = Math.round(Math.min(0.98, Math.max(0.02, (ev.clientX - r.left) / r.width)) * 100) / 100;
+    const v = Math.round(Math.min(field === 'threshold' ? 0.98 : 1, Math.max(field === 'threshold' ? 0.02 : 0.3, (ev.clientX - r.left) / r.width)) * 100) / 100;
+    config.mic[field] = v;
     setThresholdUi();
     fillMicSettings();
     saveMic();

@@ -31,7 +31,7 @@ export class AvatarView {
     this.fx = document.createElement('div');
     this.fx.className = 'pt-fx';
     this.layers = {};
-    for (const name of ['idle', 'talking', 'muted']) {
+    for (const name of ['idle', 'talking', 'shouting', 'muted']) {
       const img = document.createElement('img');
       img.className = `pt-layer pt-${name}`;
       img.draggable = false;
@@ -44,9 +44,9 @@ export class AvatarView {
     this.el.appendChild(this.motion);
     parent.appendChild(this.el);
 
-    this.state = { speaking: false, level: 0, muted: false };
+    this.state = { speaking: false, shouting: false, level: 0, muted: false };
     this.expressionId = null;
-    this.p = { talk: 0, lvl: 0, avg: 0, y: 0, vy: 0, jx: 0, jy: 0, lastHop: -1, nextHop: 0.45 };
+    this.p = { talk: 0, shout: 0, lvl: 0, avg: 0, y: 0, vy: 0, jx: 0, jy: 0, lastHop: -1, nextHop: 0.45 };
     this.blinking = false;
     this.nextBlink = performance.now() / 1000 + rand(2, 5);
     this.height = 300;
@@ -71,11 +71,18 @@ export class AvatarView {
   }
 
   setState(patch) {
-    const wasSpeaking = this.state.speaking;
+    const wasSpeaking = this.state.speaking, wasShouting = this.isShouting();
     Object.assign(this.state, patch);
     if (this.state.muted) this.state.speaking = false;
+    if (!this.state.speaking) this.state.shouting = false;
     if (!wasSpeaking && this.state.speaking) this.hop(1);
+    else if (!wasShouting && this.isShouting()) this.hop(1.3);
     this.applyImages();
+  }
+
+  // Gesto «Gritando»: solo llega desde el micrófono cuando la voz supera el umbral de grito.
+  isShouting() {
+    return !!(this.state.speaking && this.state.shouting && this.fxCfg?.shout?.enabled);
   }
 
   setExpression(id) {
@@ -88,7 +95,7 @@ export class AvatarView {
     const expr = this.avatar?.expressions?.find(e => e.id === this.expressionId);
     if (!expr) return base;
     // Una expresión reemplaza reposo/hablar; sin parpadeo propio para no mezclar caras.
-    return { idle: expr.idle || base.idle, talking: expr.talking || expr.idle || base.talking, idleBlink: '', talkingBlink: '', muted: base.muted };
+    return { idle: expr.idle || base.idle, talking: expr.talking || expr.idle || base.talking, idleBlink: '', talkingBlink: '', shouting: base.shouting, muted: base.muted };
   }
 
   applyImages() {
@@ -98,13 +105,16 @@ export class AvatarView {
     const talkSrc = (blink && im.talkingBlink) || im.talking || idleSrc;
     setSrc(this.layers.idle, idleSrc);
     setSrc(this.layers.talking, talkSrc);
+    setSrc(this.layers.shouting, im.shouting || '');
     setSrc(this.layers.muted, im.muted || '');
 
     const mutedImg = this.state.muted && im.muted;
-    const talking = this.state.speaking && talkSrc !== idleSrc;
+    const shouting = !mutedImg && this.isShouting() && !!im.shouting;
+    const talking = !shouting && this.state.speaking && talkSrc !== idleSrc;
     this.layers.muted.style.opacity = mutedImg ? '1' : '0';
+    this.layers.shouting.style.opacity = shouting ? '1' : '0';
     this.layers.talking.style.opacity = !mutedImg && talking ? '1' : '0';
-    this.layers.idle.style.opacity = !mutedImg && !talking ? '1' : '0';
+    this.layers.idle.style.opacity = !mutedImg && !talking && !shouting ? '1' : '0';
     this.el.classList.toggle('pt-empty', !idleSrc && !im.muted);
   }
 
@@ -123,6 +133,9 @@ export class AvatarView {
     const f = this.fxCfg, p = this.p, s = this.state, H = this.height;
     const target = s.speaking ? 1 : 0;
     p.talk = ease(p.talk, target, target > p.talk ? 22 : 7, dt);
+    const shoutTarget = this.isShouting() ? 1 : 0;
+    p.shout = ease(p.shout, shoutTarget, shoutTarget > p.shout ? 18 : 5, dt);
+    const sh = f.shout.enabled ? p.shout : 0;
     p.lvl = ease(p.lvl, s.speaking ? s.level : 0, 18, dt);
     p.avg = ease(p.avg, p.lvl, 3, dt);
 
@@ -168,8 +181,10 @@ export class AvatarView {
       sx *= 1 - st * 0.6;
     }
     if (f.scaleTalk.enabled) scale *= 1 + (f.scaleTalk.amount / 100) * p.talk * (0.6 + 0.4 * p.lvl);
-    if (f.shake.enabled) {
-      const amp = (f.shake.amount / 100) * H * p.talk * p.lvl;
+    scale *= 1 + (f.shout.zoom / 100) * sh;
+    const shakePct = (f.shake.enabled ? f.shake.amount * p.lvl : 0) + f.shout.shake * sh;
+    if (shakePct > 0.001) {
+      const amp = (shakePct / 100) * H * p.talk;
       p.jx = ease(p.jx, rand(-amp, amp), 30, dt);
       p.jy = ease(p.jy, rand(-amp, amp), 30, dt);
       x += p.jx; y += p.jy;
@@ -183,12 +198,12 @@ export class AvatarView {
     const filters = [];
     let bright = 1;
     if (f.dim.enabled) bright *= 1 - f.dim.amount * (1 - p.talk);
-    if (f.glow.enabled) bright *= 1 + f.glow.brightness * p.talk;
+    if (f.glow.enabled) bright *= 1 + f.glow.brightness * p.talk * (1 + f.shout.glow * sh);
     if (s.muted && f.muted.style === 'gray' && !this.images().muted) { filters.push('grayscale(1)'); bright *= 0.7; }
     if (Math.abs(bright - 1) > 0.002) filters.push(`brightness(${bright.toFixed(3)})`);
     if (f.glow.enabled && p.talk > 0.01) {
-      const r = (f.glow.size / 100) * H * (0.6 + 0.4 * p.lvl) * p.talk;
-      filters.push(`drop-shadow(0 0 ${r.toFixed(1)}px ${hexToRgba(f.glow.color, f.glow.strength * p.talk)})`);
+      const r = (f.glow.size / 100) * H * (0.6 + 0.4 * p.lvl) * p.talk * (1 + f.shout.glow * sh);
+      filters.push(`drop-shadow(0 0 ${r.toFixed(1)}px ${hexToRgba(f.glow.color, Math.min(1, f.glow.strength * p.talk * (1 + 0.5 * f.shout.glow * sh)))})`);
     }
     this.fx.style.filter = filters.join(' ');
     this.el.style.opacity = s.muted && f.muted.style === 'hide' ? '0' : '1';

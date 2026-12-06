@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <ellipse cx="200" cy="408" rx="120" ry="70" fill="#f2a65a" stroke="#2e2230" stroke-width="8"/>
+  <path d="M78 190 L84 52 L170 122 Z" fill="#f2a65a" stroke="#2e2230" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M322 190 L316 52 L230 122 Z" fill="#f2a65a" stroke="#2e2230" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M96 160 L96 84 L148 128 Z" fill="#ff9fb0"/>
+  <path d="M304 160 L304 84 L252 128 Z" fill="#ff9fb0"/>
+  <ellipse cx="200" cy="228" rx="152" ry="128" fill="#f2a65a" stroke="#2e2230" stroke-width="8"/>
+  <path d="M170 104 Q178 130 186 104 M214 104 Q222 130 230 104" fill="none" stroke="#d9823a" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="200" cy="296" rx="70" ry="50" fill="#fde7cf"/>
+  <g fill="#ff6f8a" opacity=".75"><ellipse cx="108" cy="258" rx="26" ry="15"/><ellipse cx="292" cy="258" rx="26" ry="15"/></g>
+  <g fill="none" stroke="#2e2230" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M126 200 L166 220 L126 240"/><path d="M274 200 L234 220 L274 240"/></g>
+  <g stroke="#2e2230" stroke-width="6" stroke-linecap="round"><path d="M120 168 L168 186"/><path d="M280 168 L232 186"/></g>
+  <path d="M191 246 L209 246 L200 256 Z" fill="#e0607a" stroke="#2e2230" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M160 262 Q200 254 240 262 Q246 342 200 346 Q154 342 160 262 Z" fill="#7a2335" stroke="#2e2230" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M172 268 L228 268 L226 278 L174 278 Z" fill="#fff"/>
+  <path d="M176 324 Q200 302 224 324 Q218 342 200 342 Q182 342 176 324 Z" fill="#ff7b8f"/>
+  <g stroke="#2e2230" stroke-width="4" stroke-linecap="round" opacity=".7"><path d="M60 250 L112 256"/><path d="M62 276 L112 270"/><path d="M340 250 L288 256"/><path d="M338 276 L288 270"/></g>
+  <g stroke="#ff5a5a" stroke-width="7" stroke-linecap="round"><path d="M40 120 L64 140"/><path d="M30 170 L60 176"/><path d="M360 120 L336 140"/><path d="M370 170 L340 176"/></g>
+</svg>

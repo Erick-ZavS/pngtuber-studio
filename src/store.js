@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene } from '../public/shared/defaults.js';
+import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, normalizeAlerts } from '../public/shared/defaults.js';
 
 // Guarda la configuración en data/config.json (escritura atómica y con retardo).
 export class Store {
@@ -18,6 +18,7 @@ export class Store {
     this.config = fillDefaults(raw, structuredClone(DEFAULT_CONFIG));
     this.config.avatars = (this.config.avatars || []).map(normalizeAvatar);
     this.config.scenes = (this.config.scenes || []).map(normalizeScene);
+    this.config.alerts = normalizeAlerts(this.config.alerts);
   }
 
   save() {
@@ -39,6 +40,9 @@ export class Store {
     delete c.discord.token;
     c.obs.hasPassword = !!c.obs.password;
     delete c.obs.password;
+    const t = c.twitch.auth;
+    c.twitch.login = t?.login || '';
+    delete c.twitch.auth;
     return c;
   }
 }
