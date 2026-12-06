@@ -22,13 +22,14 @@ export function iconSvg(type, color) {
 }
 
 // Valores que se pueden usar en los textos: {user} {amount} {message} {tier} {reward} {platform}
-// (también {months}, {bits}, {viewers} y {count} como sinónimos de {amount}).
+// (también {months}, {bits}, {viewers} y {count} como sinónimos de {amount}, y {currency}: «bits» o «KICKs»).
 export function templateValues(alert) {
   const amount = alert.amount ? String(alert.amount) : '';
   return {
     user: alert.user || '', amount, months: amount, bits: amount, viewers: amount, count: amount,
     message: alert.message || '', tier: alert.tier || '', reward: alert.reward || '',
-    platform: PLATFORM[alert.platform]?.label || alert.platform || ''
+    platform: PLATFORM[alert.platform]?.label || alert.platform || '',
+    currency: alert.platform === 'kick' ? 'KICKs' : 'bits'
   };
 }
 

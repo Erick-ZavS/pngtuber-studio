@@ -9,3 +9,5 @@ data-cloud/
 # Configuración local del editor / herramientas
 .claude/
 *.log
+.dev.vars
+.wrangler/

@@ -11,7 +11,7 @@ const ANIM_LABELS = {
 };
 const SOUND_LABELS = { chime: 'Campanita', pop: 'Pop', coin: 'Moneda', fanfare: 'Fanfarria', whoosh: 'Whoosh', none: 'Sin sonido' };
 const LAYOUTS = { top: 'Imagen arriba', left: 'Imagen a la izquierda', image: 'Solo imagen (texto encima)', text: 'Solo texto' };
-const VARS = ['user', 'amount', 'message', 'reward', 'tier', 'platform'];
+const VARS = ['user', 'amount', 'currency', 'message', 'reward', 'tier', 'platform'];
 
 export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected }) {
   let config = null;      // configuración completa (pública) del servidor
@@ -347,7 +347,7 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
   // ---------------- historial ----------------
   const DESC = {
     follow: a => 'te sigue', sub: a => `se suscribió${a.amount > 1 ? ` (mes ${a.amount})` : ''}`,
-    gift: a => `regaló ${a.amount} sub${a.amount === 1 ? '' : 's'}`, cheer: a => `envió ${a.amount} bits`,
+    gift: a => `regaló ${a.amount} sub${a.amount === 1 ? '' : 's'}`, cheer: a => `envió ${a.amount} ${a.platform === 'kick' ? 'KICKs' : 'bits'}`,
     raid: a => `raid/host con ${a.amount} espectadores`, redeem: a => `canjeó ${a.reward || 'una recompensa'}`
   };
   function renderHistory() {
@@ -425,8 +425,32 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
     line.className = 'status-line ' + (s.state === 'connected' ? 'ok' : s.state === 'error' ? 'bad' : '');
     setPill('#pill-kick', { connected: 'ok', connecting: 'warn', error: 'bad' }[s.state] || '');
   }
+  function onKickRelay(s) {
+    if (!s) return;
+    const line = $('#kk-relay-status');
+    const ev = s.events?.length ? ` Eventos: ${s.events.length} de 6.` : '';
+    line.textContent = {
+      off: config?.kick?.relayUrl ? 'Se conectará al conectar tu canal de Kick.' : 'Sin receptor: no llegarán seguidores ni KICKs.',
+      connecting: s.error || 'Conectando con el receptor…',
+      connected: `Conectado al receptor: llegan seguidores, KICKs y canjes.${ev}${s.error ? ' ' + s.error : ''}`,
+      error: s.error
+    }[s.state] || s.state;
+    line.className = 'status-line ' + (s.state === 'connected' && !s.error ? 'ok' : s.state === 'error' ? 'bad' : '');
+  }
+  $('#kk-relay-save').onclick = run(async () => {
+    const relayUrl = $('#kk-relay-url').value.trim();
+    const relayKey = $('#kk-relay-key').value;
+    if (relayUrl && !relayKey && !config.kick?.hasRelayKey) { toast('Falta la clave del receptor.', true); return; }
+    const r = await api('POST', '/api/kick/relay', { relayUrl, relayKey });
+    $('#kk-relay-url').value = r.relayUrl;
+    $('#kk-relay-key').value = '';
+    toast(r.relayUrl ? 'Receptor guardado' : 'Receptor quitado');
+  });
+
   function fillKick(first) {
     if (first) $('#kk-channel').value = config.kick?.channel || '';
+    if (first) $('#kk-relay-url').value = config.kick?.relayUrl || '';
+    $('#kk-relay-key').placeholder = config.kick?.hasRelayKey ? '(guardada)' : 'clave';
     $('#kk-auto').checked = config.kick?.autoConnect !== false;
   }
   $('#kk-connect').onclick = run(async () => {
@@ -470,6 +494,7 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
         setPaused(msg.alertsPaused);
         onTwitch(msg.twitchStatus);
         onKick(msg.kickStatus);
+        onKickRelay(msg.kickRelayStatus);
         break;
       case 'config': onConfig(msg.config, false); break;
       case 'alert':
@@ -483,6 +508,7 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
       case 'alertHistory': history = msg.history; renderHistory(); break;
       case 'twitchStatus': onTwitch(msg.status); break;
       case 'kickStatus': onKick(msg.status); break;
+      case 'kickRelayStatus': onKickRelay(msg.status); break;
     }
   }
 

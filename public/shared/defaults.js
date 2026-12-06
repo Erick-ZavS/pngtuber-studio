@@ -24,7 +24,7 @@ export const DEFAULT_CONFIG = {
   discord: { token: '', guildId: '', channelId: '', autoConnect: false, autoJoin: true },
   obs: { host: '127.0.0.1', port: 4455, password: '', autoConnect: false, width: 800, height: 800 },
   twitch: { clientId: '', auth: null, autoConnect: true },
-  kick: { channel: '', autoConnect: true },
+  kick: { channel: '', autoConnect: true, relayUrl: '', relayKey: '' },
   alerts: null // se rellena con normalizeAlerts()
 };
 
@@ -132,12 +132,12 @@ export const ALERT_CANVAS = { width: 1920, height: 1080 };
 
 // [tipo, nombre, plataformas, variable de cantidad]
 export const ALERT_TYPES = [
-  { key: 'follow', label: 'Seguidor', platforms: ['twitch'], amount: '' },
+  { key: 'follow', label: 'Seguidor', platforms: ['twitch', 'kick'], amount: '' },
   { key: 'sub', label: 'Suscripción', platforms: ['twitch', 'kick'], amount: 'meses' },
   { key: 'gift', label: 'Subs regaladas', platforms: ['twitch', 'kick'], amount: 'subs' },
-  { key: 'cheer', label: 'Bits', platforms: ['twitch'], amount: 'bits' },
+  { key: 'cheer', label: 'Bits / KICKs', platforms: ['twitch', 'kick'], amount: 'bits o KICKs' },
   { key: 'raid', label: 'Raid / Host', platforms: ['twitch', 'kick'], amount: 'espectadores' },
-  { key: 'redeem', label: 'Puntos de canal', platforms: ['twitch'], amount: 'puntos' }
+  { key: 'redeem', label: 'Puntos de canal', platforms: ['twitch', 'kick'], amount: 'puntos' }
 ];
 
 export const ALERT_ANIMS = ['fade', 'pop', 'zoom', 'bounce', 'slide-up', 'slide-down', 'slide-left', 'slide-right', 'none'];
@@ -148,7 +148,7 @@ const ALERT_PRESETS = {
   follow: { box: [60, 60, 620, 200], layout: 'left', title: '¡{user} te sigue!', message: '', sound: 'chime', accent: '#7cf7ff', anim: ['slide-left', 'fade'], duration: 5000 },
   sub: { box: [610, 40, 700, 370], layout: 'top', title: '¡{user} se suscribió!', message: 'Mes {amount} · {message}', sound: 'fanfare', accent: '#ffd27a', anim: ['pop', 'fade'], duration: 7000 },
   gift: { box: [1260, 60, 600, 260], layout: 'left', title: '¡{user} regaló {amount} subs!', message: '', sound: 'coin', accent: '#ff9fdc', anim: ['slide-right', 'fade'], duration: 6000 },
-  cheer: { box: [1260, 800, 600, 240], layout: 'left', title: '¡{user} envió {amount} bits!', message: '{message}', sound: 'coin', accent: '#b98bff', anim: ['slide-up', 'fade'], duration: 6000 },
+  cheer: { box: [1260, 800, 600, 240], layout: 'left', title: '¡{user} envió {amount} {currency}!', message: '{message}', sound: 'coin', accent: '#b98bff', anim: ['slide-up', 'fade'], duration: 6000 },
   raid: { box: [560, 440, 800, 340], layout: 'top', title: '¡Raid de {user}!', message: 'Llegan {amount} espectadores', sound: 'fanfare', accent: '#ff7b6b', anim: ['zoom', 'zoom'], duration: 8000 },
   redeem: { box: [60, 840, 640, 200], layout: 'left', title: '{user} canjeó {reward}', message: '{message}', sound: 'pop', accent: '#7dffa8', anim: ['slide-up', 'slide-down'], duration: 5000 }
 };

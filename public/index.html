@@ -420,7 +420,7 @@
           <ol class="steps small">
             <li>Entra en <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> con tu cuenta y pulsa <b>Registrar tu aplicación</b> (activa la verificación en dos pasos si te lo pide).</li>
             <li>Nombre: el que quieras (p. ej. <code>Onda Studio de TuNombre</code>). URL de redirección OAuth: <code>http://localhost</code>. Categoría: <b>Broadcaster Suite</b>.</li>
-            <li>Tipo de cliente: <b>Público</b>. Esto es importante.</li>
+            <li>Tipo de cliente: <b>Público</b>. Esto es importante: con «Confidencial» la sesión caduca a las ~4 horas y tendrías que volver a iniciar sesión. Si tu app ya es Confidencial y Twitch no te deja cambiarlo, crea otra app.</li>
             <li>Crea la app, ábrela con <b>Administrar</b> y copia el <b>ID de cliente</b> aquí arriba. No necesitas el «secreto».</li>
           </ol>
           <p class="small muted">Las subs, bits y puntos de canal solo existen en canales afiliados o partner; si tu canal no lo es, esas alertas simplemente no llegarán.</p>
@@ -442,15 +442,27 @@
           <label class="check mt"><input type="checkbox" id="kk-auto"> Conectar al abrir la app</label>
           <p class="status-line" id="kk-status"></p>
         </div>
+        <div class="card">
+          <h3>Seguidores y KICKs (receptor en internet)</h3>
+          <p class="small muted">Kick solo envía seguidores, KICKs y canjes de recompensas a una dirección pública. Para eso está el <b>receptor de Onda Studio</b>: un pequeño servicio gratuito en Cloudflare. Quien lo instaló te da su URL y su clave; si eres tú, sigue la guía <code>relay/README.md</code>.</p>
+          <div class="row gap wrap">
+            <label class="grow">URL del receptor<input type="text" id="kk-relay-url" class="mono" autocomplete="off" spellcheck="false" placeholder="https://onda-relay.tunombre.workers.dev"></label>
+            <label>Clave<input type="password" id="kk-relay-key" autocomplete="off" placeholder="(sin cambios)" style="width:180px"></label>
+            <button class="btn" id="kk-relay-save">Guardar</button>
+          </div>
+          <p class="status-line" id="kk-relay-status"></p>
+        </div>
         <div class="card small">
           <h3>Qué alertas llegan desde Kick</h3>
-          <ul>
-            <li>✅ Suscripciones y resuscripciones</li>
-            <li>✅ Suscripciones regaladas</li>
-            <li>✅ Hosts (equivalente a los raids)</li>
-            <li>❌ Seguidores y KICKs: Kick solo los envía a servidores con una dirección pública en internet (webhooks), así que una app local no puede recibirlos.</li>
-          </ul>
-          <p class="muted">Se usa el mismo canal en tiempo real que la web de Kick. No es una API oficial: si Kick lo cambia, esta conexión podría dejar de funcionar hasta una actualización.</p>
+          <table class="kick-table">
+            <tr><th></th><th>Solo con el canal</th><th>Con el receptor</th></tr>
+            <tr><td>Suscripciones y regalos</td><td>✅ (no oficial)</td><td>✅ oficial</td></tr>
+            <tr><td>Hosts (como raids)</td><td>✅ (no oficial)</td><td>✅ (no oficial)</td></tr>
+            <tr><td>Seguidores</td><td>❌</td><td>✅</td></tr>
+            <tr><td>KICKs</td><td>❌</td><td>✅</td></tr>
+            <tr><td>Canjes de recompensas</td><td>❌</td><td>✅</td></tr>
+          </table>
+          <p class="muted">Sin receptor se usa el canal en tiempo real de la web de Kick, que no es una API oficial y podría dejar de funcionar si Kick lo cambia. Con el receptor, las subs y regalos llegan por la vía oficial y no se repiten.</p>
         </div>
       </div>
     </section>

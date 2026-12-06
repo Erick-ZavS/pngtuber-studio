@@ -1,0 +1,15 @@
+# Receptor de webhooks de Kick para Onda Studio (Cloudflare Workers, plan gratuito).
+name = "onda-relay"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[[durable_objects.bindings]]
+name = "CHANNELS"
+class_name = "Channel"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Channel"]
+
+[observability]
+enabled = true

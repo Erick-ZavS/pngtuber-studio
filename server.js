@@ -10,6 +10,7 @@ import { DiscordBridge } from './src/discord.js';
 import { ObsBridge } from './src/obs.js';
 import { TwitchBridge } from './src/twitch.js';
 import { KickBridge } from './src/kick.js';
+import { KickRelay } from './src/kick-relay.js';
 import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
@@ -37,6 +38,7 @@ const discord = new DiscordBridge();
 const obs = new ObsBridge();
 const twitch = new TwitchBridge();
 const kick = new KickBridge();
+const kickRelay = new KickRelay();
 
 // ---- Estado en tiempo real ----
 // fuente ('mic' | 'discord:<id>') -> { speaking, level, muted }
@@ -154,6 +156,11 @@ app.put('/api/settings/:section', wrap(req => {
   // Los secretos solo se cambian si llegan con valor.
   if (section === 'discord' && !patch.token) delete patch.token;
   if (section === 'obs' && patch.password === undefined) delete patch.password;
+  if (section === 'kick') {
+    if (!patch.relayKey) delete patch.relayKey;
+    if ('relayUrl' in patch) patch.relayUrl = patch.relayUrl ? KickRelay.normalizeUrl(patch.relayUrl) : '';
+  }
+  delete patch.hasRelayKey;
   delete patch.hasToken; delete patch.hasPassword;
   Object.assign(cfg()[section], patch);
   configChanged();
@@ -299,14 +306,42 @@ app.post('/api/twitch/logout', wrap(() => twitch.logout()));
 
 // ---- Kick ----
 kick.on('status', s => broadcast({ type: 'kickStatus', status: s }));
-kick.on('alert', ev => pushAlert(ev));
+// Si el receptor oficial está conectado, las subs y regalos llegan por él: se ignoran los del canal no oficial.
+kick.on('alert', ev => {
+  if (kickRelay.connected && (ev.type === 'sub' || ev.type === 'gift')) return;
+  pushAlert(ev);
+});
+kickRelay.on('status', s => broadcast({ type: 'kickRelayStatus', status: s }));
+kickRelay.on('alert', ev => pushAlert(ev));
+function connectKickRelay() {
+  const k = cfg().kick;
+  if (k.relayUrl && k.relayKey && kick.slug) kickRelay.connect({ url: k.relayUrl, key: k.relayKey, channel: kick.slug });
+  else kickRelay.disconnect();
+}
 app.post('/api/kick/connect', wrap(async req => {
   const channel = String(req.body?.channel ?? cfg().kick.channel ?? '').trim();
-  await kick.connect(channel);
-  cfg().kick.channel = kick.slug;
-  configChanged();
+  try {
+    await kick.connect(channel);
+  } finally {
+    if (kick.slug) {
+      cfg().kick.channel = kick.slug;
+      configChanged();
+      connectKickRelay();
+    }
+  }
 }));
-app.post('/api/kick/disconnect', wrap(() => kick.disconnect()));
+app.post('/api/kick/disconnect', wrap(() => { kick.disconnect(); kickRelay.disconnect(); }));
+// Guardar la URL y la clave del receptor (relay/) y reconectar.
+app.post('/api/kick/relay', wrap(req => {
+  const { relayUrl, relayKey } = req.body || {};
+  const k = cfg().kick;
+  k.relayUrl = relayUrl ? KickRelay.normalizeUrl(relayUrl) : '';
+  if (relayKey) k.relayKey = String(relayKey).slice(0, 200);
+  if (!k.relayUrl) k.relayKey = '';
+  configChanged();
+  connectKickRelay();
+  return { relayUrl: k.relayUrl, hasRelayKey: !!k.relayKey };
+}));
 
 // ---- Versión y actualizaciones ----
 const REPO = 'Erick-ZavS/pngtuber-studio';
@@ -351,6 +386,7 @@ function snapshot() {
     obsStatus: obs.status,
     twitchStatus: twitch.publicStatus(),
     kickStatus: kick.status,
+    kickRelayStatus: kickRelay.status,
     alertHistory,
     alertsPaused,
     version: VERSION
@@ -403,7 +439,7 @@ server.listen(PORT, HOST, async () => {
   }
   if (cfg().obs.autoConnect) obs.connect(cfg().obs).catch(e => console.warn('[obs]', e.message));
   if (cfg().twitch.autoConnect && cfg().twitch.auth) twitch.connect(cfg().twitch.auth).catch(e => console.warn('[twitch]', e.message));
-  if (cfg().kick.autoConnect && cfg().kick.channel) kick.connect(cfg().kick.channel).catch(e => console.warn('[kick]', e.message));
+  if (cfg().kick.autoConnect && cfg().kick.channel) kick.connect(cfg().kick.channel).catch(e => console.warn('[kick]', e.message)).finally(connectKickRelay);
 });
 
 server.on('error', err => {
@@ -417,6 +453,7 @@ const shutdown = async () => {
   await discord.logout().catch(() => {});
   twitch.disconnect();
   kick.disconnect();
+  kickRelay.disconnect();
   process.exit(0);
 };
 process.on('SIGINT', shutdown);

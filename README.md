@@ -85,16 +85,18 @@ El panel avisa con **⬆ Nueva versión** (arriba) cuando hay una versión nueva
 
 | Alerta | Twitch | Kick |
 |---|---|---|
-| Seguidor | ✅ | ❌ (Kick solo lo envía por webhook a servidores públicos) |
+| Seguidor | ✅ | ✅ con el receptor |
 | Suscripción / resuscripción | ✅ | ✅ |
 | Subs regaladas | ✅ | ✅ |
-| Bits | ✅ | — |
+| Bits / KICKs | ✅ | ✅ con el receptor |
 | Raid / Host | ✅ | ✅ |
-| Puntos de canal | ✅ | — |
+| Puntos de canal | ✅ | ✅ con el receptor |
 
-**Conectar Twitch**: crea una app **Pública** en [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (URL de redirección `http://localhost`), pega su *Client ID* en Conexiones → Twitch y pulsa «Iniciar sesión con Twitch». Te dará un código para autorizar en twitch.tv/activate. No hace falta ningún secreto.
+**Conectar Twitch**: crea una app de tipo **Público** (no «Confidencial»: con ese tipo la sesión caduca a las pocas horas) en [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (URL de redirección `http://localhost`), pega su *Client ID* en Conexiones → Twitch y pulsa «Iniciar sesión con Twitch». Te dará un código para autorizar en twitch.tv/activate. No hace falta ningún secreto.
 
-**Conectar Kick**: escribe el nombre de tu canal en Conexiones → Kick. Usa el canal en tiempo real de la web de Kick (no es una API oficial, así que podría fallar si Kick lo cambia).
+**Conectar Kick**: escribe el nombre de tu canal en Conexiones → Kick. Sin nada más llegan subs, regalos y hosts por el canal en tiempo real de la web de Kick (no oficial).
+
+**Seguidores, KICKs y canjes de Kick**: Kick solo los envía a una dirección pública. Para eso está el **receptor gratuito en Cloudflare** de la carpeta [`relay/`](relay/README.md): lo instala una persona y sus amigos solo pegan la URL y la clave.
 
 ## Crear el bot de Discord
 

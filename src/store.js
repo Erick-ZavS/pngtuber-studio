@@ -43,6 +43,8 @@ export class Store {
     const t = c.twitch.auth;
     c.twitch.login = t?.login || '';
     delete c.twitch.auth;
+    c.kick.hasRelayKey = !!c.kick.relayKey;
+    delete c.kick.relayKey;
     return c;
   }
 }
