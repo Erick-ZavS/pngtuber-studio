@@ -23,12 +23,5 @@
     "multer": "^2.5.0",
     "obs-websocket-js": "^5.0.8",
     "ws": "^8.23.1"
-  },
-  "devDependencies": {
-    "wrangler": "^4.171.0"
-  },
-  "allowScripts": {
-    "esbuild@0.28.2": true,
-    "workerd@1.20261201.1": true
   }
 }
