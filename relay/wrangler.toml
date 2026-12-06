@@ -2,6 +2,10 @@
 name = "onda-relay"
 main = "src/index.js"
 compatibility_date = "2026-06-01"
+# URL pública en <nombre>.<subdominio>.workers.dev (la que se pega en Kick y en Onda Studio).
+workers_dev = true
+# No hacen falta URLs de vista previa por versión.
+preview_urls = false
 
 [[durable_objects.bindings]]
 name = "CHANNELS"
