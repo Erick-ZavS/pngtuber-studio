@@ -1,22 +1,42 @@
 // Panel: editor de alertas, historial y conexiones con Twitch y Kick (solo versión local).
-import { ALERT_TYPES, ALERT_ANIMS, ALERT_SOUNDS, ALERT_FONTS, ALERT_CANVAS, defaultAlertType, sampleAlert } from '/shared/defaults.js';
-import { AlertPlayer, buildAlert, fitText, iconSvg, playSound, PLATFORM, alertTypeLabel } from '/shared/alert-view.js';
+import {
+  ALERT_TYPES, ALERT_ANIMS, ALERT_SOUNDS, ALERT_FONTS, ALERT_CANVAS, ALERT_THEMES, ALERT_EFFECTS, ALERT_TEXT_ANIMS, ALERT_ICONS,
+  MAX_VARIANTS, defaultAlertType, sampleAlert, sampleAmount
+} from '/shared/defaults.js';
+import { AlertPlayer, buildAlert, fitText, iconSvg, iconName, playSound, playMusic, PLATFORM, alertTypeLabel } from '/shared/alert-view.js';
 
 const $ = s => document.querySelector(s);
 const W = ALERT_CANVAS.width, H = ALERT_CANVAS.height;
 
 const ANIM_LABELS = {
-  fade: 'Fundido', pop: 'Pop', zoom: 'Zoom', bounce: 'Rebote', 'slide-up': 'Deslizar (abajo)', 'slide-down': 'Deslizar (arriba)',
-  'slide-left': 'Deslizar (izquierda)', 'slide-right': 'Deslizar (derecha)', none: 'Ninguna'
+  'from-right': 'Desde la derecha', 'from-left': 'Desde la izquierda', rise: 'Subir suave', drop: 'Bajar suave',
+  soft: 'Aparición suave', blur: 'Desenfoque', pop: 'Pop', zoom: 'Zoom (impacto)', slam: 'Golpe (gigante → normal)', flip: 'Voltear', bounce: 'Rebote', none: 'Ninguna'
 };
-const SOUND_LABELS = { chime: 'Campanita', pop: 'Pop', coin: 'Moneda', fanfare: 'Fanfarria', whoosh: 'Whoosh', none: 'Sin sonido' };
-const LAYOUTS = { top: 'Imagen arriba', left: 'Imagen a la izquierda', image: 'Solo imagen (texto encima)', text: 'Solo texto' };
+const SOUND_LABELS = {
+  legendary: '👑 Legendario', supernova: '🌟 Supernova', epic: '💥 Épico (explosión + fanfarria)', tada: '🎺 Ta-dá', cash: '💰 Caja registradora', coins: '🪙 Cascada de monedas',
+  levelup: '⬆️ Subir de nivel', magic: '✨ Magia', bell: '🔔 Campanas', airhorn: '📯 Bocina', boom: '💣 Explosión', rocket: '🚀 Cohete',
+  chime: 'Campanita', pop: 'Pop', coin: 'Moneda', fanfare: 'Fanfarria', whoosh: 'Whoosh', sparkle: 'Brillo', none: 'Sin sonido'
+};
+const LAYOUTS = { left: 'Icono / GIF a la izquierda', top: 'Icono / GIF arriba', image: 'Solo GIF (texto encima)', text: 'Solo texto' };
+const THEME_LABELS = { glass: 'Cristal', banner: 'Banda compacta', neon: 'Neón', minimal: 'Mínimo (sin fondo)', classic: 'Clásico' };
+const EFFECT_LABELS = {
+  none: 'Ninguno', sparkles: 'Destellos', confetti: 'Confeti', coins: 'Lluvia de monedas', hearts: 'Corazones',
+  fireworks: 'Fuegos artificiales', explosion: 'Explosión (toda la pantalla)', mega: '🔥 Mega explosión', supernova: '🌟 Supernova (3 explosiones + rayos)', legendary: '👑 Legendario (todo + arcoíris)'
+};
+const TEXT_LABELS = { rise: 'Líneas que suben', letters: 'Letra a letra', wave: 'Letra a letra + ola', none: 'Sin animación' };
+const ICON_LABELS = {
+  auto: 'Automático', heart: 'Corazón', star: 'Estrella', gift: 'Regalo', coin: 'Moneda (gira)', gem: 'Diamante',
+  rocket: 'Cohete', crown: 'Corona', sparkle: 'Destello', trophy: 'Trofeo'
+};
 const VARS = ['user', 'amount', 'currency', 'message', 'reward', 'tier', 'platform'];
+const MEDIA_ACCEPT = 'image/png,image/gif,image/webp,image/jpeg,image/apng,image/avif,video/webm,video/mp4';
+const isVideo = url => /\.(webm|mp4)(\?|#|$)/i.test(url);
 
 export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected }) {
   let config = null;      // configuración completa (pública) del servidor
   let draft = null;       // copia editable de config.alerts
   let sel = localStorage.getItem('alertType') || 'follow';
+  const varSel = {};      // variante elegida de cada tipo
   let paused = false;
   let history = [];
   let scale = 0.5;
@@ -31,6 +51,10 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
     sound: soundInPanel,
     onChange: playing => wrap.classList.toggle('playing', playing)
   });
+
+  const vIndex = key => Math.min(varSel[key] || 0, draft.types[key].variants.length - 1);
+  const curVar = key => draft.types[key].variants[vIndex(key)];
+  const sampleFor = (key, i) => sampleAlert(key, undefined, sampleAmount(key, draft.types[key], i));
 
   // ---------------- guardar ----------------
   let lastSave = Promise.resolve();
@@ -57,15 +81,17 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
     editorStage.innerHTML = '';
     for (const def of ALERT_TYPES) {
       const t = draft.types[def.key];
+      const i = def.key === sel ? vIndex(def.key) : 0;
+      const v = t.variants[i];
       const slot = document.createElement('div');
       slot.className = 'al-slot' + (def.key === sel ? ' sel' : '') + (t.enabled ? '' : ' off');
       slot.dataset.type = def.key;
-      place(slot, t);
-      const preview = buildAlert(t, sampleAlert(def.key));
+      place(slot, v);
+      const preview = buildAlert(v, sampleFor(def.key, i));
       slot.appendChild(preview);
       const name = document.createElement('span');
       name.className = 'al-name';
-      name.textContent = def.label;
+      name.textContent = def.label + (i > 0 ? ` · desde ${v.from}` : '');
       slot.appendChild(name);
       const handle = document.createElement('div');
       handle.className = 'al-resize';
@@ -79,21 +105,21 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
     if (s) editorStage.appendChild(s);
   }
 
-  function place(el, t) {
-    Object.assign(el.style, { left: `${t.x}px`, top: `${t.y}px`, width: `${t.w}px`, height: `${t.h}px` });
+  function place(el, v) {
+    Object.assign(el.style, { left: `${v.x}px`, top: `${v.y}px`, width: `${v.w}px`, height: `${v.h}px` });
   }
 
   const SNAP = 14;
-  function snap(v, size, max) {
-    for (const target of [0, (max - size) / 2, max - size]) if (Math.abs(v - target) < SNAP) return Math.round(target);
-    return Math.round(v);
+  function snap(val, size, max) {
+    for (const target of [0, (max - size) / 2, max - size]) if (Math.abs(val - target) < SNAP) return Math.round(target);
+    return Math.round(val);
   }
 
   function startDrag(e, key, slot, resizing) {
     e.preventDefault();
     if (sel !== key) { select(key); slot = editorStage.querySelector(`.al-slot[data-type="${key}"]`); }
-    const t = draft.types[key];
-    const start = { x: e.clientX, y: e.clientY, tx: t.x, ty: t.y, tw: t.w, th: t.h };
+    const v = curVar(key);
+    const start = { x: e.clientX, y: e.clientY, tx: v.x, ty: v.y, tw: v.w, th: v.h };
     try { slot.setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ }
     let moved = false;
     slot.onpointermove = ev => {
@@ -101,13 +127,13 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
       if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
       moved = true;
       if (resizing) {
-        t.w = Math.round(Math.max(80, Math.min(W, start.tw + dx)));
-        t.h = Math.round(Math.max(60, Math.min(H, start.th + dy)));
+        v.w = Math.round(Math.max(80, Math.min(W, start.tw + dx)));
+        v.h = Math.round(Math.max(60, Math.min(H, start.th + dy)));
       } else {
-        t.x = ev.altKey ? Math.round(start.tx + dx) : snap(start.tx + dx, t.w, W);
-        t.y = ev.altKey ? Math.round(start.ty + dy) : snap(start.ty + dy, t.h, H);
+        v.x = ev.altKey ? Math.round(start.tx + dx) : snap(start.tx + dx, v.w, W);
+        v.y = ev.altKey ? Math.round(start.ty + dy) : snap(start.ty + dy, v.h, H);
       }
-      place(slot, t);
+      place(slot, v);
       fillPos();
     };
     slot.onpointerup = () => {
@@ -120,9 +146,11 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
   function renderTypes() {
     $('#al-types').innerHTML = ALERT_TYPES.map(def => {
       const t = draft.types[def.key];
+      const v = t.variants[0];
+      const n = t.variants.length;
       return `<button class="al-type ${def.key === sel ? 'sel' : ''} ${t.enabled ? '' : 'off'}" data-type="${def.key}">
-        ${iconSvg(def.key, t.style.accent)}<b>${esc(def.label)}</b>
-        <span class="plats">${def.platforms.map(p => PLATFORM[p].label).join(' · ')}</span></button>`;
+        ${iconSvg(iconName(v, { type: def.key, platform: 'kick' }), v.style.accent, v.style.accent2, 'kick')}<b>${esc(def.label)}</b>
+        <span class="plats">${n > 1 ? `${n} variantes` : def.platforms.map(p => PLATFORM[p].label).join(' · ')}</span></button>`;
     }).join('');
   }
   $('#al-types').addEventListener('click', e => {
@@ -130,8 +158,9 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
     if (b) select(b.dataset.type);
   });
 
-  function select(key) {
+  function select(key, variant) {
     sel = key;
+    if (variant !== undefined) varSel[key] = variant;
     localStorage.setItem('alertType', key);
     renderTypes();
     renderCanvas();
@@ -140,27 +169,48 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
 
   // ---------------- formulario del tipo seleccionado ----------------
   const opt = (map, cur) => Object.entries(map).map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  const labels = (list, map) => Object.fromEntries(list.map(k => [k, map[k] || k]));
+
+  function variantChips(def, t, vi) {
+    if (!def.amount) return '';
+    const chips = t.variants.map((v, i) => `<button class="al-var ${i === vi ? 'sel' : ''}" data-var="${i}" title="${esc(v.name || '')}">
+      ${i === 0 ? 'Base' : `Desde ${v.from.toLocaleString('es')}`}${v.effect !== 'none' ? ' ✨' : ''}</button>`).join('');
+    const add = t.variants.length < MAX_VARIANTS ? '<button class="al-var add" id="al-var-add" title="Otra variante para cantidades mayores">+ Variante</button>' : '';
+    return `<div class="al-vars">${chips}${add}</div>
+      <p class="muted small" style="margin:0">Cada variante se usa desde su cantidad hasta la siguiente. Así 1 KICK puede ser un aviso pequeño y 1000 una explosión.</p>`;
+  }
 
   function renderForm() {
     const def = ALERT_TYPES.find(d => d.key === sel);
     const t = draft.types[sel];
-    const st = t.style;
-    const custom = !ALERT_SOUNDS.includes(t.sound);
+    const vi = vIndex(sel);
+    const v = t.variants[vi];
+    const st = v.style;
+    const custom = !ALERT_SOUNDS.includes(v.sound);
     const box = $('#al-type-editor');
+    const media = v.image
+      ? (isVideo(v.image) ? `<video src="${esc(v.image)}" muted autoplay loop playsinline class="al-thumb"></video>` : `<img src="${esc(v.image)}" alt="" class="al-thumb">`)
+      : '';
     box.innerHTML = `
       <div class="al-form">
         <div class="row gap" style="align-items:center">
           <h3 class="grow" style="margin:0">${esc(def.label)}</h3>
-          <label class="check"><input type="checkbox" data-k="enabled" ${t.enabled ? 'checked' : ''}> Activada</label>
-        </div>
-        <div class="row gap wrap" style="align-items:center">
-          ${def.platforms.length > 1 ? `<select id="al-test-platform">${def.platforms.map(p => `<option value="${p}">${PLATFORM[p].label}</option>`).join('')}</select>` : ''}
-          <button class="btn primary sm" id="al-test">▶ Probar</button>
-          <span class="muted small">se ve aquí y en OBS</span>
+          <label class="check"><input type="checkbox" data-t="enabled" ${t.enabled ? 'checked' : ''}> Activada</label>
         </div>
         <div class="row gap wrap">
           ${def.platforms.map(p => `<label class="check"><input type="checkbox" data-plat="${p}" ${t.platforms[p] ? 'checked' : ''}> ${PLATFORM[p].label}</label>`).join('')}
-          ${def.amount ? `<label class="inline">Mínimo de ${esc(def.amount)} <input type="number" data-k="minAmount" min="0" value="${t.minAmount}" style="width:80px"></label>` : ''}
+          ${def.amount ? `<label class="inline">Ignorar menos de <input type="number" data-t="minAmount" min="0" value="${t.minAmount}" style="width:80px"> ${esc(def.amount)}</label>` : ''}
+        </div>
+        ${variantChips(def, t, vi)}
+        ${vi > 0 ? `<div class="row gap" style="align-items:end">
+          <label style="width:130px">Desde (${esc(def.amount)})<input type="number" data-k="from" min="1" value="${v.from}"></label>
+          <label class="grow">Nombre (opcional)<input type="text" data-k="name" value="${esc(v.name)}" maxlength="40"></label>
+          <button class="btn sm ghost danger" id="al-var-del" title="Borrar esta variante">Borrar</button>
+        </div>` : ''}
+        <div class="row gap wrap" style="align-items:center">
+          ${def.platforms.length > 1 ? `<select id="al-test-platform">${def.platforms.map(p => `<option value="${p}">${PLATFORM[p].label}</option>`).join('')}</select>` : ''}
+          <button class="btn primary sm" id="al-test">▶ Probar${def.amount ? ` (${sampleAmount(sel, t, vi).toLocaleString('es')})` : ''}</button>
+          <span class="muted small">se ve aquí y en OBS</span>
         </div>
 
         <h4>Posición y tamaño</h4>
@@ -173,126 +223,188 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
         </div>
 
         <h4>Texto</h4>
-        <label>Título<input type="text" data-k="title" value="${esc(t.title)}" maxlength="200"></label>
-        <label>Mensaje<input type="text" data-k="message" value="${esc(t.message)}" maxlength="300"></label>
-        <div class="vars">Variables (clic para insertar): ${VARS.map(v => `<code data-var="${v}">{${v}}</code>`).join(' ')}</div>
+        <label>Título<input type="text" data-k="title" value="${esc(v.title)}" maxlength="200"></label>
+        <label>Mensaje<input type="text" data-k="message" value="${esc(v.message)}" maxlength="300"></label>
+        <div class="vars">Variables (clic para insertar): ${VARS.map(x => `<code data-insert="${x}">{${x}}</code>`).join(' ')}</div>
 
-        <h4>Imagen</h4>
-        <div class="row gap" style="align-items:center">
-          <label class="grow">Diseño<select data-k="layout">${opt(LAYOUTS, t.layout)}</select></label>
-          <div class="al-img-slot">${t.image ? `<img src="${esc(t.image)}" alt="" style="width:46px;height:46px;object-fit:contain;border-radius:6px;background:#0004">` : ''}</div>
-          <button class="btn sm" id="al-img-up">${t.image ? 'Cambiar' : 'Subir imagen / GIF'}</button>
-          ${t.image ? '<button class="btn sm ghost danger" id="al-img-clear">Quitar</button>' : ''}
-          <input type="file" id="al-img-file" accept="image/png,image/gif,image/webp,image/jpeg,image/apng,image/avif" hidden>
+        <h4>Icono, GIF o vídeo</h4>
+        <div class="two">
+          <label>Diseño<select data-k="layout">${opt(LAYOUTS, v.layout)}</select></label>
+          <label>Icono animado<select data-k="icon" ${v.image ? 'disabled title="Se usa tu GIF"' : ''}>${opt(labels(ALERT_ICONS, ICON_LABELS), v.icon)}</select></label>
         </div>
+        <div class="row gap" style="align-items:center">
+          <div class="al-img-slot">${media}</div>
+          <button class="btn sm" id="al-img-up">${v.image ? 'Cambiar' : 'Subir GIF / imagen / vídeo'}</button>
+          ${v.image ? '<button class="btn sm ghost danger" id="al-img-clear">Quitar</button>' : ''}
+          <input type="file" id="al-img-file" accept="${MEDIA_ACCEPT}" hidden>
+        </div>
+        <p class="muted small" style="margin:0">GIF, PNG, WebP animado o vídeo WebM/MP4 (los WebM pueden tener fondo transparente). Empieza desde el principio en cada alerta.</p>
 
         <h4>Estilo</h4>
         <div class="two">
+          <label>Tema<select data-s="theme">${opt(labels(ALERT_THEMES, THEME_LABELS), st.theme)}</select></label>
           <label>Fuente<select data-s="font">${opt(Object.fromEntries(ALERT_FONTS.map(f => [f, f])), st.font)}</select></label>
-          <label>Alineación<select data-s="align">${opt({ left: 'Izquierda', center: 'Centro', right: 'Derecha' }, st.align)}</select></label>
           <label>Tamaño del título<input type="number" data-s="titleSize" min="10" max="160" value="${st.titleSize}"></label>
           <label>Tamaño del mensaje<input type="number" data-s="messageSize" min="8" max="120" value="${st.messageSize}"></label>
+          <label>Alineación<select data-s="align">${opt({ left: 'Izquierda', center: 'Centro', right: 'Derecha' }, st.align)}</select></label>
+          <label>Animación del texto<select data-k="textAnim">${opt(labels(ALERT_TEXT_ANIMS, TEXT_LABELS), v.textAnim)}</select></label>
         </div>
         <div class="row gap wrap">
           <label class="inline">Texto <input type="color" data-s="color" value="${st.color}"></label>
-          <label class="inline">Destacado <input type="color" data-s="accent" value="${st.accent}"></label>
+          <label class="inline">Color 1 <input type="color" data-s="accent" value="${st.accent}"></label>
+          <label class="inline">Color 2 <input type="color" data-s="accent2" value="${st.accent2}"></label>
           <label class="inline">Fondo <input type="color" data-s="bg" value="${st.bg}"></label>
-          <label class="check"><input type="checkbox" data-s="shadow" ${st.shadow ? 'checked' : ''}> Sombra</label>
+        </div>
+        <div class="row gap wrap">
+          <label class="check"><input type="checkbox" data-s="shadow" ${st.shadow ? 'checked' : ''}> Sombra y brillo</label>
+          <label class="check"><input type="checkbox" data-s="progress" ${st.progress ? 'checked' : ''}> Barra de tiempo</label>
+          <label class="check" title="Círculo de luz de color detrás del icono"><input type="checkbox" data-s="halo" ${st.halo ? 'checked' : ''}> Brillo detrás del icono</label>
         </div>
         <div class="two">
           <label>Opacidad del fondo<input type="range" data-s="bgOpacity" min="0" max="1" step="0.05" value="${st.bgOpacity}"></label>
           <label>Bordes redondeados<input type="range" data-s="radius" min="0" max="120" step="1" value="${st.radius}"></label>
         </div>
 
-        <h4>Animación y duración</h4>
+        <h4>Animación y efectos</h4>
         <div class="two">
-          <label>Entrada<select data-k="animIn">${opt(Object.fromEntries(ALERT_ANIMS.map(a => [a, ANIM_LABELS[a]])), t.animIn)}</select></label>
-          <label>Salida<select data-k="animOut">${opt(Object.fromEntries(ALERT_ANIMS.map(a => [a, ANIM_LABELS[a]])), t.animOut)}</select></label>
+          <label>Entrada<select data-k="animIn">${opt(labels(ALERT_ANIMS, ANIM_LABELS), v.animIn)}</select></label>
+          <label>Salida<select data-k="animOut">${opt(labels(ALERT_ANIMS, ANIM_LABELS), v.animOut)}</select></label>
+          <label>Efecto en pantalla<select data-k="effect">${opt(labels(ALERT_EFFECTS, EFFECT_LABELS), v.effect)}</select></label>
+          <label>Intensidad<input type="range" data-k="intensity" min="0.2" max="2" step="0.1" value="${v.intensity}" ${v.effect === 'none' ? 'disabled' : ''}></label>
         </div>
-        <label>Duración: <span id="al-dur-out">${(t.duration / 1000).toFixed(1)} s</span><input type="range" data-k="duration" min="1500" max="30000" step="500" value="${t.duration}"></label>
+        <label>Duración: <span id="al-dur-out">${(v.duration / 1000).toFixed(1)} s</span><input type="range" data-k="duration" min="1500" max="30000" step="500" value="${v.duration}"></label>
 
         <h4>Sonido</h4>
         <div class="row gap" style="align-items:center">
-          <select class="grow" id="al-sound">${opt({ ...SOUND_LABELS, ...(custom ? { custom: 'Archivo propio' } : {}) }, custom ? 'custom' : t.sound)}</select>
+          <select class="grow" id="al-sound">${opt({ ...SOUND_LABELS, ...(custom ? { custom: 'Archivo propio' } : {}) }, custom ? 'custom' : v.sound)}</select>
           <button class="btn sm" id="al-sound-up">Subir audio</button>
           <button class="btn sm" id="al-sound-play" title="Escuchar">🔊</button>
           <input type="file" id="al-sound-file" accept="audio/*" hidden>
         </div>
-        <label>Volumen<input type="range" data-k="volume" min="0" max="1" step="0.05" value="${t.volume}"></label>
+        <label>Volumen<input type="range" data-k="volume" min="0" max="1" step="0.05" value="${v.volume}"></label>
 
-        <div class="row gap mt"><span class="grow"></span><button class="btn sm ghost danger" id="al-reset">Restablecer esta alerta</button></div>
+        <h4>Música durante la alerta</h4>
+        <div class="row gap" style="align-items:center">
+          <span class="grow muted small">${v.music ? `🎵 ${esc(decodeURIComponent(v.music.split('/').pop()))}` : 'Sin música. Suena mientras dura la alerta (se repite si es corta) y se apaga con un fundido.'}</span>
+          <button class="btn sm" id="al-music-up">${v.music ? 'Cambiar' : 'Subir música'}</button>
+          ${v.music ? '<button class="btn sm" id="al-music-play" title="Escuchar unos segundos">▶</button><button class="btn sm ghost danger" id="al-music-clear">Quitar</button>' : ''}
+          <input type="file" id="al-music-file" accept="audio/*" hidden>
+        </div>
+        ${v.music ? `<label>Volumen de la música<input type="range" data-k="musicVolume" min="0" max="1" step="0.05" value="${v.musicVolume}"></label>` : ''}
+
+        <div class="row gap mt wrap"><span class="grow"></span>
+          <button class="btn sm ghost danger" id="al-reset-all" title="Todas las alertas vuelven al diseño incluido">Restablecer todas</button>
+          <button class="btn sm ghost danger" id="al-reset">Restablecer «${esc(def.label)}»</button>
+        </div>
       </div>`;
     fillPos();
-    bindForm(box.firstElementChild, t); // el formulario se recrea: así los eventos no se duplican
+    bindForm(box.firstElementChild, t, v, vi); // el formulario se recrea: así los eventos no se duplican
   }
 
   function fillPos() {
-    const t = draft?.types[sel];
-    if (!t) return;
+    if (!draft?.types[sel]) return;
+    const v = curVar(sel);
     for (const k of ['x', 'y', 'w', 'h']) {
       const i = document.querySelector(`#al-type-editor [data-pos="${k}"]`);
-      if (i && document.activeElement !== i) i.value = t[k];
+      if (i && document.activeElement !== i) i.value = v[k];
     }
   }
 
-  function bindForm(box, t) {
+  function bindForm(box, t, v, vi) {
     box.addEventListener('focusin', e => { if (e.target.matches('input[type=text]')) lastField = e.target; });
     box.addEventListener('input', e => {
       const el = e.target;
       const val = el.type === 'checkbox' ? el.checked : el.type === 'number' || el.type === 'range' ? Number(el.value) : el.value;
-      if (el.dataset.k) {
-        t[el.dataset.k] = val;
-        if (el.dataset.k === 'duration') $('#al-dur-out').textContent = `${(val / 1000).toFixed(1)} s`;
-        changed({ types: el.dataset.k === 'enabled' });
+      if (el.dataset.t) {
+        t[el.dataset.t] = val;
+        changed({ types: el.dataset.t === 'enabled' });
+      } else if (el.dataset.k) {
+        const k = el.dataset.k;
+        if (k === 'from' && !(val >= 1)) return;
+        v[k] = val;
+        if (k === 'duration') $('#al-dur-out').textContent = `${(val / 1000).toFixed(1)} s`;
+        changed({ types: k === 'icon' && vi === 0 });
+        if (k === 'effect') box.querySelector('[data-k="intensity"]').disabled = val === 'none';
       } else if (el.dataset.s) {
-        t.style[el.dataset.s] = val;
-        changed({ types: el.dataset.s === 'accent' });
+        v.style[el.dataset.s] = val;
+        changed({ types: vi === 0 && (el.dataset.s === 'accent' || el.dataset.s === 'accent2') });
       } else if (el.dataset.plat) {
         t.platforms[el.dataset.plat] = val;
         changed();
       } else if (el.dataset.pos) {
         if (!Number.isFinite(val)) return;
-        t[el.dataset.pos] = Math.round(val);
+        v[el.dataset.pos] = Math.round(val);
         changed();
       }
+    });
+    // Al terminar de escribir el umbral, reordenar las variantes por cantidad.
+    box.querySelector('[data-k="from"]')?.addEventListener('change', () => {
+      const cur = v;
+      const rest = t.variants.slice(1).sort((a, b) => a.from - b.from);
+      t.variants = [t.variants[0], ...rest];
+      varSel[sel] = t.variants.indexOf(cur);
+      changed({ types: true });
+      renderForm();
+    });
+    box.querySelector('.al-vars')?.addEventListener('click', e => {
+      const b = e.target.closest('.al-var');
+      if (!b) return;
+      if (b.id === 'al-var-add') {
+        const last = t.variants[t.variants.length - 1];
+        const copyV = structuredClone(v);
+        copyV.from = Math.max(2, last.from * 10 || 10);
+        copyV.name = '';
+        t.variants.push(copyV);
+        select(sel, t.variants.length - 1);
+        changed({ types: true });
+        toast(`Variante creada: desde ${copyV.from}. Cambia la cantidad, la posición y el efecto.`);
+        return;
+      }
+      select(sel, Number(b.dataset.var));
+    });
+    box.querySelector('#al-var-del')?.addEventListener('click', () => {
+      if (!confirm(`¿Borrar la variante «desde ${v.from}»?`)) return;
+      t.variants.splice(vi, 1);
+      select(sel, Math.max(0, vi - 1));
+      changed({ types: true });
     });
     box.querySelector('#al-pos').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
       const m = 40, r = Number(b.dataset.r), c = Number(b.dataset.c);
-      t.x = Math.round([m, (W - t.w) / 2, W - t.w - m][c]);
-      t.y = Math.round([m, (H - t.h) / 2, H - t.h - m][r]);
+      v.x = Math.round([m, (W - v.w) / 2, W - v.w - m][c]);
+      v.y = Math.round([m, (H - v.h) / 2, H - v.h - m][r]);
       fillPos();
       changed();
     });
     box.querySelector('.vars').addEventListener('click', e => {
-      const v = e.target.dataset?.var;
-      if (!v) return;
-      const field = lastField && box.contains(lastField) ? lastField : box.querySelector('[data-k="title"]');
+      const x = e.target.dataset?.insert;
+      if (!x) return;
+      const field = lastField && box.contains(lastField) && lastField.dataset.k !== 'name' ? lastField : box.querySelector('[data-k="title"]');
       const pos = field.selectionStart ?? field.value.length;
-      field.value = field.value.slice(0, pos) + `{${v}}` + field.value.slice(field.selectionEnd ?? pos);
+      field.value = field.value.slice(0, pos) + `{${x}}` + field.value.slice(field.selectionEnd ?? pos);
       field.focus();
-      field.setSelectionRange(pos + v.length + 2, pos + v.length + 2);
+      field.setSelectionRange(pos + x.length + 2, pos + x.length + 2);
       field.dispatchEvent(new Event('input', { bubbles: true }));
     });
     box.querySelector('#al-test').onclick = run(async () => {
       save.flush();
       await lastSave;
-      await api('POST', '/api/alerts/test', { type: sel, platform: box.querySelector('#al-test-platform')?.value });
+      await api('POST', '/api/alerts/test', { type: sel, platform: box.querySelector('#al-test-platform')?.value, amount: sampleAmount(sel, t, vi) });
     });
     const imgFile = box.querySelector('#al-img-file');
     box.querySelector('#al-img-up').onclick = () => imgFile.click();
     imgFile.onchange = run(async () => {
       if (!imgFile.files[0]) return;
-      t.image = await uploadFile(imgFile.files[0]);
-      if (t.layout === 'text') t.layout = 'left';
+      v.image = await uploadFile(imgFile.files[0]);
+      if (v.layout === 'text') v.layout = 'left';
       changed();
       renderForm();
     });
-    box.querySelector('#al-img-clear')?.addEventListener('click', () => { t.image = ''; changed(); renderForm(); });
+    box.querySelector('#al-img-clear')?.addEventListener('click', () => { v.image = ''; changed(); renderForm(); });
     box.querySelector('#al-sound').onchange = e => {
       if (e.target.value === 'custom') return;
-      t.sound = e.target.value;
+      v.sound = e.target.value;
       changed({ canvas: false });
       renderForm();
     };
@@ -300,15 +412,36 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
     box.querySelector('#al-sound-up').onclick = () => sFile.click();
     sFile.onchange = run(async () => {
       if (!sFile.files[0]) return;
-      t.sound = await uploadFile(sFile.files[0]);
+      v.sound = await uploadFile(sFile.files[0]);
       changed({ canvas: false });
       renderForm();
       toast('Sonido subido');
     });
-    box.querySelector('#al-sound-play').onclick = () => playSound(t.sound, t.volume * draft.volume);
+    box.querySelector('#al-sound-play').onclick = () => playSound(v.sound, v.volume * draft.volume);
+    const mFile = box.querySelector('#al-music-file');
+    box.querySelector('#al-music-up').onclick = () => mFile.click();
+    mFile.onchange = run(async () => {
+      if (!mFile.files[0]) return;
+      v.music = await uploadFile(mFile.files[0]);
+      changed({ canvas: false });
+      renderForm();
+      toast('Música subida');
+    });
+    box.querySelector('#al-music-clear')?.addEventListener('click', () => { v.music = ''; changed({ canvas: false }); renderForm(); });
+    box.querySelector('#al-music-play')?.addEventListener('click', () => {
+      const m = playMusic(v.music, v.musicVolume * draft.volume);
+      setTimeout(() => m.stop(), 5000);
+    });
     box.querySelector('#al-reset').onclick = () => {
-      if (!confirm(`¿Restablecer la alerta «${alertTypeLabel(sel)}» a sus valores iniciales?`)) return;
+      if (!confirm(`¿Restablecer la alerta «${alertTypeLabel(sel)}» (todas sus variantes) al diseño incluido?`)) return;
       draft.types[sel] = defaultAlertType(sel);
+      varSel[sel] = 0;
+      changed({ types: true });
+      renderForm();
+    };
+    box.querySelector('#al-reset-all').onclick = () => {
+      if (!confirm('¿Restablecer TODAS las alertas al diseño incluido? Se pierden tus textos, posiciones y GIF.')) return;
+      for (const def of ALERT_TYPES) { draft.types[def.key] = defaultAlertType(def.key); varSel[def.key] = 0; }
       changed({ types: true });
       renderForm();
     };

@@ -249,3 +249,9 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .device-box { margin-top: 12px; padding: 12px; border-radius: 8px; background: #9146ff1a; border: 1px solid #9146ff55; }
 .device-box p { margin: 4px 0; }
 .device-code { font: 700 22px ui-monospace, Consolas, monospace; letter-spacing: .12em; color: #fff; background: #0005; padding: 2px 10px; border-radius: 6px; }
+.al-vars { display: flex; flex-wrap: wrap; gap: 6px; }
+.al-var { padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.al-var.sel { border-color: var(--accent); background: #7c6cff33; }
+.al-var.add { border-style: dashed; color: var(--muted); }
+.al-thumb { width: 46px; height: 46px; object-fit: contain; border-radius: 6px; background: #0004; display: block; }
+.al-type svg { overflow: visible; }

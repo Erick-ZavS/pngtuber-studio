@@ -79,7 +79,14 @@ El panel avisa con **⬆ Nueva versión** (arriba) cuando hay una versión nueva
 ## Qué incluye — Alertas
 
 - Lienzo de **1920×1080**: arrastra cada tipo de alerta al lugar donde quieres que aparezca y cambia su tamaño (o usa las posiciones rápidas).
-- Por cada alerta: texto con variables (`{user}`, `{amount}`, `{message}`, `{reward}`…), imagen o GIF propio, fuente, colores, fondo, animación de entrada y salida, duración, sonido incluido o propio (MP3/OGG/WAV), volumen y mínimo (p. ej. solo raids de 10+ espectadores).
+- **Variantes por cantidad**: cada alerta puede cambiar según el monto. Por ejemplo, de 1 a 99 KICKs un aviso pequeño que entra desde la derecha con una moneda girando; desde 1000, una explosión en el centro que llena la pantalla de confeti y monedas.
+- Bits / KICKs incluye 6 niveles: aviso pequeño (1+), tarjeta con monedas (100+) y, sin cuadro, solo GIF, letras y efectos: explosión (1000+), **Tormenta dorada** (2000+), **Supernova** con tres explosiones, rayos de luz y temblor (5000+) y **Legendario** con espirales de arcoíris y oleadas de explosiones (10000+).
+- Temas elegantes (**Cristal**, **Banda compacta**, **Neón**, **Mínimo**, **Clásico**), fuentes de Google Fonts, dos colores por alerta, brillo que cruza la tarjeta y barra de tiempo.
+- Animaciones suaves de entrada y salida (desde la derecha/izquierda, subir, desenfoque, zoom…), texto que aparece línea a línea o letra a letra e iconos animados incluidos (corazón que late, moneda que gira, regalo que se agita, cohete…).
+- Efectos de pantalla completa: destellos, confeti, lluvia de monedas, corazones, fuegos artificiales y explosión, con intensidad ajustable.
+- **GIF en todas las alertas** (también PNG, WebP animado y vídeo WebM/MP4 con transparencia). El GIF empieza desde el primer fotograma en cada alerta.
+- Efectos de sonido llamativos incluidos (épico, ta-dá, caja registradora, cascada de monedas, subir de nivel, magia, campanas, bocina, explosión, cohete) y **música propia** que suena mientras dura la alerta, con fundido de entrada y salida.
+- Por cada variante: texto con variables (`{user}`, `{amount}`, `{message}`, `{reward}`…), posición, tamaño, sonido incluido o propio (MP3/OGG/WAV), volumen y duración. Por alerta: mínimo para ignorar montos pequeños.
 - Cola de alertas con pausa, saltar e historial con «Repetir».
 - En OBS: una fuente **Navegador** de 1920×1080 con `/alerts.html` (o el botón «Añadir a OBS»). Con `?types=follow,sub` puedes repartir alertas en varias fuentes.
 

@@ -1,30 +1,52 @@
 // Dibuja y reproduce alertas (Twitch / Kick) dentro de un lienzo de 1920x1080.
 // Lo usan el overlay de OBS (alerts.html) y la vista previa del panel.
-import { ALERT_CANVAS, ALERT_TYPES } from './defaults.js';
+import { ALERT_CANVAS, ALERT_TYPES, pickVariant } from './defaults.js';
+import { runEffect } from './alert-fx.js';
+import { playSound, playMusic } from './alert-sfx.js';
+
+export { playSound, playMusic };
 
 export const PLATFORM = {
   twitch: { label: 'Twitch', color: '#9146ff' },
   kick: { label: 'Kick', color: '#53fc18' }
 };
 
-// Iconos incluidos para cuando la alerta no tiene imagen propia.
+// ---------------- iconos incluidos (SVG con degradados; se animan con CSS) ----------------
+// a = color destacado, b = segundo color, g = id único del degradado
 const ICONS = {
-  follow: '<path d="M32 56 C10 40 4 28 8 18 C12 8 26 6 32 17 C38 6 52 8 56 18 C60 28 54 40 32 56Z"/>',
-  sub: '<path d="M32 4 L40 23 L60 24 L44 37 L50 58 L32 46 L14 58 L20 37 L4 24 L24 23Z"/>',
-  gift: '<path d="M8 26 H56 V36 H8Z M12 36 H52 V58 H12Z"/><path d="M29 26 V58 H35 V26Z" fill="#0004"/><path d="M32 25 C24 8 10 12 16 22 C19 26 32 25 32 25 C32 25 45 26 48 22 C54 12 40 8 32 25Z"/>',
-  cheer: '<path d="M32 4 L54 24 L32 60 L10 24Z"/><path d="M10 24 H54 L32 60Z" fill="#0003"/>',
-  raid: '<path d="M32 4 C44 14 48 28 44 44 L20 44 C16 28 20 14 32 4Z"/><circle cx="32" cy="24" r="6" fill="#0005"/><path d="M20 38 L10 52 L22 48Z M44 38 L54 52 L42 48Z M26 46 H38 L32 60Z"/>',
-  redeem: '<circle cx="32" cy="32" r="26"/><path d="M32 14 L36 28 L50 32 L36 36 L32 50 L28 36 L14 32 L28 28Z" fill="#0005"/>'
+  heart: (g) => `<path fill="url(#${g})" d="M32 57C11 42 4 30 7 19 10 8 25 5 32 16 39 5 54 8 57 19 60 30 53 42 32 57Z"/><path fill="#fff" opacity=".45" d="M17 15c-5 2-7 7-6 12 1-5 4-9 9-10z"/>`,
+  star: (g) => `<path fill="url(#${g})" d="M32 3l8.6 18.4 20.1 2.4-14.8 13.8 3.9 19.9L32 47.6 14.2 57.5l3.9-19.9L3.3 23.8l20.1-2.4z"/><path fill="#fff" opacity=".4" d="M32 10l5.5 12-5.5 8-5.5-8z"/>`,
+  gift: (g, a, b) => `<rect x="6" y="24" width="52" height="11" rx="3" fill="url(#${g})"/><rect x="10" y="34" width="44" height="25" rx="3" fill="url(#${g})"/><rect x="28" y="24" width="8" height="35" fill="${b}" opacity=".9"/><path fill="${b}" d="M32 24c-6-14-18-14-18-6 0 5 9 6 18 6zm0 0c6-14 18-14 18-6 0 5-9 6-18 6z"/><rect x="10" y="34" width="44" height="4" fill="#000" opacity=".15"/>`,
+  coin: (g, a, b, label) => `<circle cx="32" cy="32" r="28" fill="url(#${g})"/><circle cx="32" cy="32" r="21.5" fill="none" stroke="#7a5200" stroke-opacity=".45" stroke-width="2.5"/><text x="32" y="42" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="28" fill="#7a5200" fill-opacity=".75">${label}</text><path fill="#fff" opacity=".5" d="M14 22a21 21 0 0 1 14-11 25 25 0 0 0-10 13z"/>`,
+  gem: (g, a, b) => `<path fill="url(#${g})" d="M18 8h28l14 16-28 34L4 24z"/><path fill="#fff" opacity=".35" d="M18 8h28l-6 16H24zM4 24h20l8 34z"/><path fill="#000" opacity=".15" d="M60 24H40l-8 34z"/>`,
+  rocket: (g, a, b) => `<path fill="${b}" d="M24 46c-4 6-4 12-4 14 4-1 9-3 12-8zm16 0c4 6 4 12 4 14-4-1-9-3-12-8z"/><path fill="url(#${g})" d="M32 3c12 9 15 24 11 43H21C17 27 20 12 32 3z"/><circle cx="32" cy="24" r="6" fill="#fff" opacity=".85"/><circle cx="32" cy="24" r="3.5" fill="${b}"/><path fill="#ffb347" d="M26 47h12l-6 14z"/>`,
+  crown: (g, a, b) => `<path fill="url(#${g})" d="M6 20l14 12 12-22 12 22 14-12-6 32H12z"/><rect x="12" y="50" width="40" height="7" rx="2" fill="url(#${g})"/><circle cx="32" cy="38" r="4.5" fill="${b}"/><circle cx="19" cy="41" r="3" fill="#fff" opacity=".7"/><circle cx="45" cy="41" r="3" fill="#fff" opacity=".7"/>`,
+  sparkle: (g, a, b) => `<path fill="url(#${g})" d="M28 4c2 14 6 20 20 22-14 2-18 8-20 22-2-14-6-20-20-22 14-2 18-8 20-22z"/><path fill="${b}" d="M50 36c1 7 3 10 10 11-7 1-9 4-10 11-1-7-3-10-10-11 7-1 9-4 10-11z"/>`,
+  trophy: (g, a, b) => `<path fill="none" stroke="url(#${g})" stroke-width="5" d="M16 14H6c0 12 6 18 14 18M48 14h10c0 12-6 18-14 18"/><path fill="url(#${g})" d="M14 6h36v14c0 12-8 20-18 20S14 32 14 20z"/><rect x="28" y="38" width="8" height="10" fill="url(#${g})"/><rect x="18" y="48" width="28" height="9" rx="2" fill="${b}"/>`
 };
+const TYPE_ICON = { follow: 'heart', sub: 'star', gift: 'gift', cheer: 'coin', raid: 'rocket', redeem: 'sparkle' };
+let gradSeq = 0;
 
-export function iconSvg(type, color) {
-  return `<svg viewBox="0 0 64 64" fill="${color}" xmlns="http://www.w3.org/2000/svg">${ICONS[type] || ICONS.follow}</svg>`;
+export function iconName(v, alert) {
+  if (v?.icon && v.icon !== 'auto') return v.icon;
+  if (alert?.type === 'cheer' && alert.platform === 'twitch') return 'gem';
+  return TYPE_ICON[alert?.type] || 'star';
 }
 
+export function iconSvg(name, a, b = '#ffffff', platform) {
+  const draw = ICONS[name] || ICONS[TYPE_ICON[name]] || ICONS.star;
+  const g = `alg${++gradSeq}`;
+  const gold = name === 'coin' || name === 'trophy' || name === 'crown';
+  const c1 = gold ? '#ffe680' : lighten(a, 0.35), c2 = gold ? '#e0a100' : a;
+  const label = platform === 'twitch' ? 'B' : 'K';
+  return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>${draw(g, a, b, label)}</svg>`;
+}
+
+// ---------------- textos ----------------
 // Valores que se pueden usar en los textos: {user} {amount} {message} {tier} {reward} {platform}
 // (también {months}, {bits}, {viewers} y {count} como sinónimos de {amount}, y {currency}: «bits» o «KICKs»).
 export function templateValues(alert) {
-  const amount = alert.amount ? String(alert.amount) : '';
+  const amount = alert.amount ? Number(alert.amount).toLocaleString('es') : '';
   return {
     user: alert.user || '', amount, months: amount, bits: amount, viewers: amount, count: amount,
     message: alert.message || '', tier: alert.tier || '', reward: alert.reward || '',
@@ -36,7 +58,7 @@ export function templateValues(alert) {
 const HIGHLIGHT = new Set(['user', 'amount', 'months', 'bits', 'viewers', 'count', 'reward']);
 
 // Convierte una plantilla en nodos DOM (sin innerHTML: el texto viene de espectadores).
-export function fillTemplate(tpl, alert, accent) {
+export function fillTemplate(tpl, alert) {
   const vals = templateValues(alert);
   const frag = document.createDocumentFragment();
   const parts = String(tpl || '').split(/(\{[a-z]+\})/g);
@@ -50,7 +72,6 @@ export function fillTemplate(tpl, alert, accent) {
       if (HIGHLIGHT.has(m[1])) {
         const s = document.createElement('span');
         s.className = 'al-hl';
-        s.style.color = accent;
         s.textContent = v;
         frag.appendChild(s);
       } else frag.appendChild(document.createTextNode(v));
@@ -65,43 +86,99 @@ export function fillTemplate(tpl, alert, accent) {
   return { frag, empty: !text.replace(/[\s·|,:\-–—]+/g, '') };
 }
 
-function rgba(hex, a) {
-  const n = parseInt(String(hex).slice(1), 16) || 0;
-  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+// Parte el texto en letras (para animarlas una a una). Cada palabra queda junta para que no se corte.
+function splitLetters(root) {
+  let i = 0;
+  const walk = node => {
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType === 1) { walk(child); continue; }
+      if (child.nodeType !== 3) continue;
+      const frag = document.createDocumentFragment();
+      for (const piece of child.textContent.split(/(\s+)/)) {
+        if (!piece) continue;
+        if (/^\s+$/.test(piece)) { frag.appendChild(document.createTextNode(' ')); continue; }
+        const word = document.createElement('span');
+        word.className = 'al-word';
+        for (const ch of piece) {
+          const s = document.createElement('span');
+          s.className = 'al-ch';
+          s.style.setProperty('--i', Math.min(i++, 60));
+          s.textContent = ch;
+          word.appendChild(s);
+        }
+        frag.appendChild(word);
+      }
+      child.replaceWith(frag);
+    }
+  };
+  walk(root);
 }
 
-// Crea el elemento de una alerta, posicionado en coordenadas del lienzo.
-export function buildAlert(t, alert) {
-  const st = t.style;
-  const el = document.createElement('div');
-  el.className = `al-box al-${t.layout} al-align-${st.align}`;
-  Object.assign(el.style, { left: `${t.x}px`, top: `${t.y}px`, width: `${t.w}px`, height: `${t.h}px` });
+// ---------------- colores ----------------
+function rgb(hex) {
+  const n = parseInt(String(hex).slice(1), 16) || 0;
+  return [n >> 16 & 255, n >> 8 & 255, n & 255];
+}
+export function rgba(hex, a) {
+  const [r, g, b] = rgb(hex);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function lighten(hex, k) {
+  const [r, g, b] = rgb(hex).map(c => Math.round(c + (255 - c) * k));
+  return `rgb(${r},${g},${b})`;
+}
 
+const isVideo = url => /\.(webm|mp4)(\?|#|$)/i.test(url);
+const fresh = url => (/^(data|blob):/.test(url) ? url : `${url}${url.includes('?') ? '&' : '?'}play=${Date.now().toString(36)}`);
+
+// ---------------- construir una alerta ----------------
+// v: variante (caja, textos y estilo). live = true en la reproducción (los GIF/vídeos empiezan desde el principio).
+export function buildAlert(v, alert, { live = false } = {}) {
+  const st = v.style;
+  const el = document.createElement('div');
+  el.className = `al-box al-${v.layout} al-theme-${st.theme} al-align-${st.align} al-text-${v.textAnim}${st.shadow ? ' al-shadow' : ''}${st.halo ? ' al-halo' : ''} al-fx-${v.effect}`;
+  Object.assign(el.style, { left: `${v.x}px`, top: `${v.y}px`, width: `${v.w}px`, height: `${v.h}px` });
+  const vars = {
+    '--acc': st.accent, '--acc2': st.accent2, '--acc-15': rgba(st.accent, 0.15), '--acc-30': rgba(st.accent, 0.3),
+    '--acc-55': rgba(st.accent, 0.55), '--acc2-30': rgba(st.accent2, 0.3),
+    '--bg1': rgba(st.bg, st.bgOpacity), '--bg2': rgba(st.bg, st.bgOpacity * 0.72),
+    '--radius': `${st.radius}px`, '--dur': `${v.duration}ms`
+  };
+  for (const [k, val] of Object.entries(vars)) el.style.setProperty(k, val);
+
+  if (v.effect === 'supernova' || v.effect === 'legendary') {
+    const rays = document.createElement('div'); // rayos de luz girando detrás del texto
+    rays.className = 'al-rays';
+    el.appendChild(rays);
+  }
   const card = document.createElement('div');
   card.className = 'al-card';
-  card.style.fontFamily = `'${st.font}', system-ui, sans-serif`;
+  card.style.fontFamily = `'${st.font}', 'Segoe UI', system-ui, sans-serif`;
   card.style.color = st.color;
-  card.style.borderRadius = `${st.radius}px`;
-  if (st.bgOpacity > 0) {
-    card.style.background = rgba(st.bg, st.bgOpacity);
-    card.style.border = `3px solid ${rgba(st.accent, 0.55)}`;
-  }
-  if (st.shadow) {
-    card.style.boxShadow = st.bgOpacity > 0 ? `0 0 34px ${rgba(st.accent, 0.35)}, 0 10px 30px rgba(0,0,0,.35)` : 'none';
-    card.style.textShadow = '0 2px 6px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.9)';
-  }
+  if (st.bgOpacity <= 0) card.classList.add('al-nobg');
 
-  if (t.layout !== 'text') {
+  if (v.layout !== 'text') {
     const media = document.createElement('div');
     media.className = 'al-media';
-    if (t.image) {
-      const img = document.createElement('img');
-      img.src = t.image;
-      img.alt = '';
-      media.appendChild(img);
+    if (v.image) {
+      let m;
+      if (isVideo(v.image)) {
+        m = document.createElement('video');
+        Object.assign(m, { muted: true, loop: true, autoplay: true, playsInline: true });
+        m.src = v.image;
+      } else {
+        m = document.createElement('img');
+        m.alt = '';
+        m.src = live ? fresh(v.image) : v.image;
+      }
+      media.appendChild(m);
     } else {
-      media.innerHTML = iconSvg(alert.type, st.accent);
-      media.classList.add('al-icon');
+      const name = iconName(v, alert);
+      media.classList.add('al-icon', `al-ico-${name}`);
+      const spin = document.createElement('div');
+      spin.className = 'al-ico';
+      spin.innerHTML = iconSvg(name, st.accent, st.accent2, alert.platform);
+      media.appendChild(spin);
     }
     card.appendChild(media);
   }
@@ -111,9 +188,10 @@ export function buildAlert(t, alert) {
   const title = document.createElement('div');
   title.className = 'al-title';
   title.style.fontSize = `calc(${st.titleSize}px * var(--fit, 1))`;
-  title.appendChild(fillTemplate(t.title, alert, st.accent).frag);
+  title.appendChild(fillTemplate(v.title, alert).frag);
+  if (v.textAnim === 'letters' || v.textAnim === 'wave') splitLetters(title);
   text.appendChild(title);
-  const msg = fillTemplate(t.message, alert, st.accent);
+  const msg = fillTemplate(v.message, alert);
   if (!msg.empty) {
     const m = document.createElement('div');
     m.className = 'al-msg';
@@ -121,18 +199,39 @@ export function buildAlert(t, alert) {
     m.appendChild(msg.frag);
     text.appendChild(m);
   }
+  card.appendChild(text);
+
   const p = PLATFORM[alert.platform];
   if (p) {
     const tag = document.createElement('span');
     tag.className = 'al-platform';
     tag.textContent = p.label;
-    tag.style.background = p.color;
-    tag.style.color = alert.platform === 'kick' ? '#0b0b0b' : '#fff';
+    tag.style.setProperty('--pc', p.color);
     card.appendChild(tag);
   }
-  card.appendChild(text);
+  if (st.theme !== 'minimal') {
+    const shine = document.createElement('div');
+    shine.className = 'al-shine';
+    card.appendChild(shine);
+  }
+  if (st.progress && st.theme !== 'minimal') {
+    const bar = document.createElement('div');
+    bar.className = 'al-progress';
+    card.appendChild(bar);
+  }
   el.appendChild(card);
   return el;
+}
+
+// Espera (como mucho un momento) a que la imagen/GIF esté lista para que se vea desde el primer fotograma.
+function mediaReady(el) {
+  const m = el.querySelector('.al-media img, .al-media video');
+  if (!m) return Promise.resolve();
+  const ready = m.tagName === 'VIDEO'
+    ? new Promise(r => { if (m.readyState >= 2) r(); else m.addEventListener('loadeddata', r, { once: true }); m.addEventListener('error', r, { once: true }); })
+        .then(() => { m.currentTime = 0; return m.play?.().catch(() => {}); })
+    : (m.decode?.() || Promise.resolve()).catch(() => {});
+  return Promise.race([ready, new Promise(r => setTimeout(r, 1500))]);
 }
 
 // Reduce el texto si no cabe en la caja.
@@ -148,90 +247,31 @@ export function fitText(el) {
   if (text.scrollWidth > text.clientWidth + 1) text.classList.add('al-wrap-any');
 }
 
-const OFF = 60;
+// ---------------- animaciones de entrada / salida (la salida es la entrada al revés) ----------------
 const ANIMS = {
-  fade: [{ opacity: 0 }, { opacity: 1 }],
-  pop: [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.06)', offset: 0.7 }, { opacity: 1, transform: 'scale(1)' }],
-  zoom: [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)' }],
-  bounce: [{ opacity: 0, transform: 'translateY(-120px)' }, { opacity: 1, transform: 'translateY(18px)', offset: 0.55 }, { transform: 'translateY(-8px)', offset: 0.8 }, { opacity: 1, transform: 'translateY(0)' }],
-  'slide-up': [{ opacity: 0, transform: `translateY(${OFF * 2}px)` }, { opacity: 1, transform: 'translateY(0)' }],
-  'slide-down': [{ opacity: 0, transform: `translateY(-${OFF * 2}px)` }, { opacity: 1, transform: 'translateY(0)' }],
-  'slide-left': [{ opacity: 0, transform: `translateX(-${OFF * 3}px)` }, { opacity: 1, transform: 'translateX(0)' }],
-  'slide-right': [{ opacity: 0, transform: `translateX(${OFF * 3}px)` }, { opacity: 1, transform: 'translateX(0)' }],
+  'from-right': [{ opacity: 0, transform: 'translateX(320px)', filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0)', offset: 0.6 }, { opacity: 1, transform: 'translateX(0)', filter: 'blur(0)' }],
+  'from-left': [{ opacity: 0, transform: 'translateX(-320px)', filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0)', offset: 0.6 }, { opacity: 1, transform: 'translateX(0)', filter: 'blur(0)' }],
+  rise: [{ opacity: 0, transform: 'translateY(90px) scale(.97)', filter: 'blur(6px)' }, { opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0)' }],
+  drop: [{ opacity: 0, transform: 'translateY(-90px) scale(.97)', filter: 'blur(6px)' }, { opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0)' }],
+  soft: [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }],
+  blur: [{ opacity: 0, transform: 'scale(1.08)', filter: 'blur(26px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }],
+  pop: [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.07)', offset: 0.55 }, { transform: 'scale(.98)', offset: 0.8 }, { opacity: 1, transform: 'scale(1)' }],
+  slam: [{ opacity: 0, transform: 'scale(3.2)', filter: 'blur(10px)' }, { opacity: 1, transform: 'scale(.9)', filter: 'blur(0)', offset: 0.45 }, { transform: 'scale(1.05)', filter: 'blur(0)', offset: 0.7 }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }],
+  zoom: [{ opacity: 0, transform: 'scale(2.4)', filter: 'blur(14px)' }, { opacity: 1, transform: 'scale(.97)', filter: 'blur(0)', offset: 0.65 }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }],
+  flip: [{ opacity: 0, transform: 'perspective(1400px) rotateX(-80deg)', transformOrigin: '50% 0' }, { opacity: 1, transform: 'perspective(1400px) rotateX(0)', transformOrigin: '50% 0' }],
+  bounce: [{ opacity: 0, transform: 'translateY(-140px)' }, { opacity: 1, transform: 'translateY(16px)', offset: 0.55 }, { transform: 'translateY(-6px)', offset: 0.8 }, { opacity: 1, transform: 'translateY(0)' }],
   none: [{ opacity: 1 }, { opacity: 1 }]
 };
+const IN_MS = { slam: 1000, 'from-right': 950, 'from-left': 950, zoom: 900, pop: 750, flip: 800, bounce: 900, blur: 900 };
 
 function animate(el, name, out) {
-  const frames = ANIMS[name] || ANIMS.fade;
-  const dur = name === 'none' ? 1 : out ? 450 : 650;
+  const frames = ANIMS[name] || ANIMS.soft;
+  const dur = name === 'none' ? 1 : out ? 600 : IN_MS[name] || 800;
   const a = el.animate(out ? [...frames].reverse() : frames, {
-    duration: dur, easing: out ? 'cubic-bezier(.5,0,.75,0)' : 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards'
+    duration: dur, easing: out ? 'cubic-bezier(.55,0,.75,.2)' : 'cubic-bezier(.16,1,.3,1)', fill: 'forwards'
   });
   // Si la página está oculta las animaciones se congelan: no dejar la cola bloqueada.
   return Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, dur + 250))]);
-}
-
-// ---------------- sonidos ----------------
-let audioCtx = null;
-function ctx() {
-  audioCtx ??= new AudioContext();
-  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-  return audioCtx;
-}
-
-// Notas: [frecuencia, inicio (s), duración (s), tipo de onda]
-const SYNTHS = {
-  chime: [[880, 0, 0.5, 'sine'], [1318.5, 0.12, 0.7, 'sine']],
-  pop: [[600, 0, 0.12, 'triangle'], [900, 0.05, 0.12, 'triangle']],
-  coin: [[987.8, 0, 0.09, 'square'], [1318.5, 0.08, 0.4, 'square']],
-  fanfare: [[523.3, 0, 0.16, 'sawtooth'], [659.3, 0.15, 0.16, 'sawtooth'], [784, 0.3, 0.16, 'sawtooth'], [1046.5, 0.45, 0.6, 'sawtooth']],
-  whoosh: null
-};
-
-export function playSound(sound, volume) {
-  if (!sound || sound === 'none' || volume <= 0) return;
-  try {
-    if (sound in SYNTHS) {
-      const c = ctx();
-      const master = c.createGain();
-      master.gain.value = volume * 0.35;
-      master.connect(c.destination);
-      const t0 = c.currentTime + 0.02;
-      if (sound === 'whoosh') {
-        const len = c.sampleRate * 0.7;
-        const buf = c.createBuffer(1, len, c.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
-        const src = c.createBufferSource();
-        src.buffer = buf;
-        const f = c.createBiquadFilter();
-        f.type = 'bandpass';
-        f.Q.value = 1.2;
-        f.frequency.setValueAtTime(300, t0);
-        f.frequency.exponentialRampToValueAtTime(3000, t0 + 0.6);
-        src.connect(f).connect(master);
-        src.start(t0);
-        return;
-      }
-      for (const [freq, at, dur, type] of SYNTHS[sound]) {
-        const o = c.createOscillator();
-        const g = c.createGain();
-        o.type = type;
-        o.frequency.value = freq;
-        g.gain.setValueAtTime(0, t0 + at);
-        g.gain.linearRampToValueAtTime(type === 'sine' ? 1 : 0.45, t0 + at + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + at + dur);
-        o.connect(g).connect(master);
-        o.start(t0 + at);
-        o.stop(t0 + at + dur + 0.05);
-      }
-      return;
-    }
-    const a = new Audio(sound);
-    a.volume = Math.max(0, Math.min(1, volume));
-    a.play().catch(() => {});
-    return a;
-  } catch { /* sin audio disponible */ }
 }
 
 // ---------------- cola de alertas ----------------
@@ -272,19 +312,33 @@ export class AlertPlayer {
     const alert = this.queue.shift();
     const cfg = this.getConfig();
     const t = cfg?.types?.[alert.type];
-    if (!t) { this.next(); return; }
+    if (!t?.variants?.length) { this.next(); return; }
+    const v = pickVariant(t, alert.amount);
     let skipped = false, wake;
     const sleep = ms => new Promise(r => { wake = r; setTimeout(r, ms); });
     this.current = { skip: () => { skipped = true; wake?.(); } };
     this.onChange(true);
 
-    const el = buildAlert(t, alert);
+    const el = buildAlert(v, alert, { live: true });
+    el.style.visibility = 'hidden';
     this.stage.appendChild(el);
     fitText(el);
-    const audio = this.sound() ? playSound(t.sound, t.volume * (cfg.volume ?? 1)) : null;
-    await animate(el, t.animIn, false);
-    if (!skipped) await sleep(t.duration);
-    await animate(el, t.animOut, true);
+    await mediaReady(el);
+    el.style.visibility = '';
+    el.classList.add('al-play');
+    const fx = runEffect(this.stage, v.effect, {
+      box: { x: v.x, y: v.y, w: v.w, h: v.h }, colors: [v.style.accent, v.style.accent2],
+      intensity: v.intensity, duration: v.duration, coins: iconName(v, alert) === 'coin'
+    });
+    const withSound = this.sound();
+    const audio = withSound ? playSound(v.sound, v.volume * (cfg.volume ?? 1)) : null;
+    const music = withSound ? playMusic(v.music, v.musicVolume * (cfg.volume ?? 1)) : null;
+    await animate(el, v.animIn, false);
+    if (!skipped) await sleep(v.duration);
+    fx.stop();
+    el.classList.add('al-leaving');
+    music?.stop();
+    await animate(el, v.animOut, true);
     audio?.pause?.();
     el.remove();
     this.onChange(false);

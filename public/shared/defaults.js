@@ -127,7 +127,9 @@ export function sourceKey(avatar) {
 }
 
 // ---------------- Alertas (Twitch / Kick) ----------------
-// Lienzo fijo de 1920x1080; cada tipo de alerta tiene su propia caja (x, y, w, h) dentro de él.
+// Lienzo fijo de 1920x1080. Cada tipo de alerta tiene una o varias «variantes» según la cantidad
+// (p. ej. 1 KICK → aviso pequeño a la derecha; 1000 KICKs → explosión en el centro). Cada variante
+// tiene su propia caja (x, y, w, h), diseño, animación, efecto, imagen/GIF y sonido.
 export const ALERT_CANVAS = { width: 1920, height: 1080 };
 
 // [tipo, nombre, plataformas, variable de cantidad]
@@ -140,40 +142,93 @@ export const ALERT_TYPES = [
   { key: 'redeem', label: 'Puntos de canal', platforms: ['twitch', 'kick'], amount: 'puntos' }
 ];
 
-export const ALERT_ANIMS = ['fade', 'pop', 'zoom', 'bounce', 'slide-up', 'slide-down', 'slide-left', 'slide-right', 'none'];
-export const ALERT_SOUNDS = ['chime', 'pop', 'coin', 'fanfare', 'whoosh', 'none'];
-export const ALERT_FONTS = ['Segoe UI', 'Arial Black', 'Impact', 'Trebuchet MS', 'Verdana', 'Georgia', 'Comic Sans MS', 'Courier New'];
+export const ALERT_ANIMS = ['from-right', 'from-left', 'rise', 'drop', 'soft', 'blur', 'pop', 'zoom', 'slam', 'flip', 'bounce', 'none'];
+// Nombres antiguos (v2.1) → nuevos
+const OLD_ANIMS = { fade: 'soft', 'slide-up': 'rise', 'slide-down': 'drop', 'slide-left': 'from-left', 'slide-right': 'from-right' };
+export const ALERT_SOUNDS = ['legendary', 'supernova', 'epic', 'tada', 'cash', 'coins', 'levelup', 'magic', 'bell', 'airhorn', 'boom', 'rocket', 'chime', 'pop', 'coin', 'fanfare', 'whoosh', 'sparkle', 'none'];
+export const ALERT_THEMES = ['glass', 'banner', 'neon', 'minimal', 'classic'];
+export const ALERT_EFFECTS = ['none', 'sparkles', 'confetti', 'coins', 'hearts', 'fireworks', 'explosion', 'mega', 'supernova', 'legendary'];
+export const ALERT_TEXT_ANIMS = ['rise', 'letters', 'wave', 'none'];
+export const ALERT_ICONS = ['auto', 'heart', 'star', 'gift', 'coin', 'gem', 'rocket', 'crown', 'sparkle', 'trophy'];
+// Fuentes de Google Fonts (se cargan por internet; si no hay, se usa una del sistema) y del sistema.
+export const ALERT_FONTS = ['Poppins', 'Montserrat', 'Outfit', 'Bebas Neue', 'Playfair Display', 'Baloo 2', 'Segoe UI', 'Arial Black', 'Impact', 'Trebuchet MS', 'Georgia', 'Courier New'];
+export const MAX_VARIANTS = 6;
+
+// Variante: [x, y, w, h], diseño, tema, animación entrada/salida, icono, efecto, sonido, color, duración, textos
+const V = (box, o) => ({
+  name: '', from: 0,
+  x: box[0], y: box[1], w: box[2], h: box[3],
+  duration: 6000, animIn: 'soft', animOut: 'soft',
+  layout: 'left', image: '', icon: 'auto',
+  title: '', message: '',
+  effect: 'none', intensity: 1, textAnim: 'rise',
+  sound: 'chime', volume: 0.7,
+  music: '', musicVolume: 0.5,
+  ...o,
+  style: {
+    theme: 'glass', font: 'Poppins', titleSize: 40, messageSize: 24,
+    color: '#ffffff', accent: '#7cf7ff', accent2: '#b98bff',
+    bg: '#10121a', bgOpacity: 0.78, radius: 22, shadow: true, align: 'left', progress: true, halo: false,
+    ...o.style
+  }
+});
 
 const ALERT_PRESETS = {
-  follow: { box: [60, 60, 620, 200], layout: 'left', title: '¡{user} te sigue!', message: '', sound: 'chime', accent: '#7cf7ff', anim: ['slide-left', 'fade'], duration: 5000 },
-  sub: { box: [610, 40, 700, 370], layout: 'top', title: '¡{user} se suscribió!', message: 'Mes {amount} · {message}', sound: 'fanfare', accent: '#ffd27a', anim: ['pop', 'fade'], duration: 7000 },
-  gift: { box: [1260, 60, 600, 260], layout: 'left', title: '¡{user} regaló {amount} subs!', message: '', sound: 'coin', accent: '#ff9fdc', anim: ['slide-right', 'fade'], duration: 6000 },
-  cheer: { box: [1260, 800, 600, 240], layout: 'left', title: '¡{user} envió {amount} {currency}!', message: '{message}', sound: 'coin', accent: '#b98bff', anim: ['slide-up', 'fade'], duration: 6000 },
-  raid: { box: [560, 440, 800, 340], layout: 'top', title: '¡Raid de {user}!', message: 'Llegan {amount} espectadores', sound: 'fanfare', accent: '#ff7b6b', anim: ['zoom', 'zoom'], duration: 8000 },
-  redeem: { box: [60, 840, 640, 200], layout: 'left', title: '{user} canjeó {reward}', message: '{message}', sound: 'pop', accent: '#7dffa8', anim: ['slide-up', 'slide-down'], duration: 5000 }
+  follow: [
+    V([40, 40, 560, 130], { animIn: 'from-left', animOut: 'from-left', duration: 5000, title: '{user}', message: 'te acaba de seguir', icon: 'heart', effect: 'sparkles', intensity: 0.6, sound: 'magic',
+      style: { theme: 'banner', titleSize: 38, messageSize: 22, accent: '#ff7aa8', accent2: '#ffb36b' } })
+  ],
+  sub: [
+    V([610, 40, 700, 300], { layout: 'top', animIn: 'drop', animOut: 'soft', duration: 7000, title: '¡{user} se suscribió!', message: 'Mes {amount} · {message}', icon: 'star', effect: 'sparkles', sound: 'tada',
+      style: { theme: 'minimal', titleSize: 44, messageSize: 26, accent: '#ffd27a', accent2: '#ff9f5a', align: 'center' } }),
+    V([460, 220, 1000, 480], { name: 'Aniversario', from: 12, layout: 'top', animIn: 'pop', animOut: 'blur', duration: 9000, title: '¡{user} cumple {amount} meses!', message: '{message}', icon: 'crown', effect: 'confetti', intensity: 1.2, sound: 'epic', textAnim: 'letters',
+      style: { theme: 'minimal', titleSize: 60, messageSize: 30, accent: '#ffd27a', accent2: '#ff7ab6', align: 'center', font: 'Montserrat' } })
+  ],
+  gift: [
+    V([1340, 220, 540, 140], { animIn: 'from-right', animOut: 'from-right', duration: 6000, title: '{user}', message: 'regaló {amount} subs', icon: 'gift', effect: 'sparkles', intensity: 0.7, sound: 'levelup',
+      style: { theme: 'banner', titleSize: 36, messageSize: 22, accent: '#ff9fdc', accent2: '#b98bff' } }),
+    V([560, 60, 800, 330], { name: 'Lluvia de subs', from: 5, layout: 'top', animIn: 'pop', animOut: 'soft', duration: 8000, title: '¡{user} regaló {amount} subs!', message: '¡Gracias por tanto cariño!', icon: 'gift', effect: 'confetti', sound: 'tada',
+      style: { titleSize: 46, messageSize: 26, accent: '#ff9fdc', accent2: '#ffd27a', align: 'center' } }),
+    V([410, 240, 1100, 520], { name: 'Mega regalo', from: 20, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 10000, title: '¡{user} regaló {amount} subs!', message: '¡Esto es una locura!', icon: 'gift', effect: 'explosion', intensity: 1.3, sound: 'epic', textAnim: 'letters',
+      style: { titleSize: 66, messageSize: 32, accent: '#ff9fdc', accent2: '#ffd27a', align: 'center', font: 'Montserrat' } })
+  ],
+  cheer: [
+    V([1400, 300, 480, 124], { animIn: 'from-right', animOut: 'from-right', duration: 5000, title: '{user}', message: 'envió {amount} {currency}', icon: 'auto', effect: 'sparkles', intensity: 0.5, sound: 'cash',
+      style: { theme: 'banner', titleSize: 34, messageSize: 22, accent: '#ffd23f', accent2: '#53fc18' } }),
+    V([1240, 260, 640, 210], { name: 'Buen apoyo', from: 100, animIn: 'from-right', animOut: 'from-right', duration: 7000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'coins', intensity: 0.7, sound: 'coins',
+      style: { titleSize: 38, messageSize: 24, accent: '#ffd23f', accent2: '#53fc18' } }),
+    V([410, 250, 1100, 500], { name: 'Lluvia de oro', from: 1000, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 11000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'explosion', intensity: 1.5, sound: 'epic', textAnim: 'letters',
+      style: { theme: 'minimal', titleSize: 72, messageSize: 30, accent: '#ffd23f', accent2: '#ff7ab6', align: 'center', font: 'Montserrat' } }),
+    V([360, 200, 1200, 600], { name: 'Tormenta dorada', from: 2000, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 12000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'mega', intensity: 1.5, sound: 'epic', textAnim: 'wave',
+      style: { theme: 'minimal', titleSize: 80, messageSize: 32, accent: '#ffd23f', accent2: '#ff9f1c', align: 'center', font: 'Montserrat' } }),
+    V([310, 170, 1300, 660], { name: 'Supernova', from: 5000, layout: 'top', animIn: 'slam', animOut: 'blur', duration: 14000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'supernova', intensity: 1.5, sound: 'supernova', textAnim: 'wave',
+      style: { theme: 'minimal', titleSize: 88, messageSize: 34, accent: '#ffd23f', accent2: '#ff4fd8', align: 'center', font: 'Montserrat' } }),
+    V([260, 140, 1400, 720], { name: 'Legendario', from: 10000, layout: 'top', animIn: 'slam', animOut: 'blur', duration: 16000, title: '¡{user} envió {amount} {currency}!', message: '¡LEGENDARIO! {message}', icon: 'auto', effect: 'legendary', intensity: 1.6, sound: 'legendary', textAnim: 'wave',
+      style: { theme: 'minimal', titleSize: 96, messageSize: 36, accent: '#ffe066', accent2: '#7cf7ff', align: 'center', font: 'Montserrat' } })
+  ],
+  raid: [
+    V([510, 300, 900, 380], { layout: 'top', animIn: 'rise', animOut: 'blur', duration: 8000, title: '¡Raid de {user}!', message: 'Llegan {amount} espectadores', icon: 'rocket', effect: 'fireworks', intensity: 0.8, sound: 'airhorn',
+      style: { titleSize: 54, messageSize: 28, accent: '#ff7b6b', accent2: '#ffd27a', align: 'center', font: 'Montserrat' } }),
+    V([410, 250, 1100, 500], { name: 'Gran raid', from: 50, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 10000, title: '¡Raid de {user}!', message: '¡Llegan {amount} espectadores!', icon: 'rocket', effect: 'explosion', intensity: 1.2, sound: 'epic', textAnim: 'letters',
+      style: { titleSize: 70, messageSize: 32, accent: '#ff7b6b', accent2: '#ffd27a', align: 'center', font: 'Montserrat' } })
+  ],
+  redeem: [
+    V([40, 900, 600, 130], { animIn: 'from-left', animOut: 'from-left', duration: 5000, title: '{user} canjeó {reward}', message: '{message}', icon: 'sparkle', effect: 'none', sound: 'bell',
+      style: { theme: 'banner', titleSize: 32, messageSize: 22, accent: '#7dffa8', accent2: '#7cf7ff' } })
+  ]
 };
 
+export function defaultAlertVariants(key) {
+  return structuredClone(ALERT_PRESETS[key] || ALERT_PRESETS.follow);
+}
+
 export function defaultAlertType(key) {
-  const p = ALERT_PRESETS[key] || ALERT_PRESETS.follow;
   const def = ALERT_TYPES.find(t => t.key === key) || ALERT_TYPES[0];
   return {
     enabled: true,
     platforms: Object.fromEntries(def.platforms.map(pl => [pl, true])),
     minAmount: 0,
-    x: p.box[0], y: p.box[1], w: p.box[2], h: p.box[3],
-    duration: p.duration,
-    animIn: p.anim[0], animOut: p.anim[1],
-    layout: p.layout,                  // top | left | image | text
-    image: '',                         // imagen o GIF (vacío = icono incluido)
-    title: p.title,
-    message: p.message,
-    sound: p.sound,                    // incluido, o URL de un audio subido
-    volume: 0.7,
-    style: {
-      font: 'Segoe UI', titleSize: 44, messageSize: 26,
-      color: '#ffffff', accent: p.accent,
-      bg: '#14161d', bgOpacity: 0.72, radius: 22, shadow: true, align: 'center'
-    }
+    variants: defaultAlertVariants(def.key)
   };
 }
 
@@ -187,32 +242,69 @@ export const DEFAULT_ALERTS = {
 const pick = (v, list, def) => (list.includes(v) ? v : def);
 const color = (v, def) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : def);
 
-export function normalizeAlertType(key, t = {}) {
-  const d = defaultAlertType(key);
-  const o = fillDefaults(structuredClone(isObj(t) ? t : {}), d);
+export function normalizeAlertVariant(v, d, isBase) {
+  const o = fillDefaults(structuredClone(isObj(v) ? v : {}), d);
   const W = ALERT_CANVAS.width, H = ALERT_CANVAS.height;
   const w = num(o.w, d.w, 80, W), h = num(o.h, d.h, 60, H);
+  const anim = a => OLD_ANIMS[a] || a;
   return {
-    enabled: !!o.enabled,
-    platforms: Object.fromEntries(Object.keys(d.platforms).map(p => [p, o.platforms[p] !== false])),
-    minAmount: num(o.minAmount, 0, 0, 1e7),
+    name: String(o.name || '').slice(0, 40),
+    from: isBase ? 0 : num(o.from, 1, 1, 1e7),
     x: num(o.x, d.x, -w + 40, W - 40), y: num(o.y, d.y, -h + 40, H - 40), w, h,
     duration: num(o.duration, d.duration, 1500, 60000),
-    animIn: pick(o.animIn, ALERT_ANIMS, d.animIn), animOut: pick(o.animOut, ALERT_ANIMS, d.animOut),
+    animIn: pick(anim(o.animIn), ALERT_ANIMS, d.animIn), animOut: pick(anim(o.animOut), ALERT_ANIMS, d.animOut),
     layout: pick(o.layout, ['top', 'left', 'image', 'text'], d.layout),
     image: String(o.image || '').slice(0, 500),
+    icon: pick(o.icon, ALERT_ICONS, 'auto'),
     title: String(o.title ?? '').slice(0, 200),
     message: String(o.message ?? '').slice(0, 300),
+    effect: pick(o.effect, ALERT_EFFECTS, 'none'),
+    intensity: num(o.intensity, 1, 0.2, 2),
+    textAnim: pick(o.textAnim, ALERT_TEXT_ANIMS, 'rise'),
     sound: String(o.sound || 'none').slice(0, 500),
     volume: num(o.volume, 0.7, 0, 1),
+    music: String(o.music || '').slice(0, 500),
+    musicVolume: num(o.musicVolume, 0.5, 0, 1),
     style: {
-      font: pick(o.style.font, ALERT_FONTS, 'Segoe UI'),
-      titleSize: num(o.style.titleSize, 44, 10, 160), messageSize: num(o.style.messageSize, 26, 8, 120),
-      color: color(o.style.color, '#ffffff'), accent: color(o.style.accent, d.style.accent),
-      bg: color(o.style.bg, '#14161d'), bgOpacity: num(o.style.bgOpacity, 0.72, 0, 1),
+      theme: pick(o.style.theme, ALERT_THEMES, d.style.theme),
+      font: pick(o.style.font, ALERT_FONTS, d.style.font),
+      titleSize: num(o.style.titleSize, 40, 10, 160), messageSize: num(o.style.messageSize, 24, 8, 120),
+      color: color(o.style.color, '#ffffff'), accent: color(o.style.accent, d.style.accent), accent2: color(o.style.accent2, d.style.accent2),
+      bg: color(o.style.bg, '#10121a'), bgOpacity: num(o.style.bgOpacity, 0.78, 0, 1),
       radius: num(o.style.radius, 22, 0, 200), shadow: o.style.shadow !== false,
-      align: pick(o.style.align, ['left', 'center', 'right'], 'center')
+      align: pick(o.style.align, ['left', 'center', 'right'], d.style.align),
+      progress: o.style.progress !== false,
+      halo: o.style.halo === true
     }
+  };
+}
+
+// Valores iniciales de la versión 2.1 (para reconocer alertas que nunca se tocaron).
+const OLD_BOXES = { follow: '60,60,620,200', sub: '610,40,700,370', gift: '1260,60,600,260', cheer: '1260,800,600,240', raid: '560,440,800,340', redeem: '60,840,640,200' };
+
+// Convierte una alerta de la v2.1 (un solo diseño) al formato de variantes.
+function migrateOld(key, t) {
+  const untouched = !t.image && `${t.x},${t.y},${t.w},${t.h}` === OLD_BOXES[key] && (!t.style?.font || t.style.font === 'Segoe UI');
+  if (untouched) return { ...t, variants: defaultAlertVariants(key) };
+  const { enabled, platforms, minAmount, ...rest } = t;
+  return { enabled, platforms, minAmount, variants: [{ ...rest, icon: 'auto', effect: 'none', textAnim: 'rise', style: { ...rest.style, theme: 'classic', progress: false } }] };
+}
+
+export function normalizeAlertType(key, t = {}) {
+  const d = defaultAlertType(key);
+  let src = isObj(t) ? t : {};
+  if (!Array.isArray(src.variants) && 'x' in src) src = migrateOld(key, src);
+  const o = { ...d, ...src, platforms: { ...d.platforms, ...(isObj(src.platforms) ? src.platforms : {}) } };
+  const list = Array.isArray(o.variants) && o.variants.length ? o.variants.slice(0, MAX_VARIANTS) : d.variants;
+  const base = d.variants[0];
+  const variants = list.map((v, i) => normalizeAlertVariant(v, d.variants[i] || base, i === 0));
+  // Ordenar por cantidad (la base siempre primero) y quitar umbrales repetidos.
+  const rest = variants.slice(1).sort((a, b) => a.from - b.from).filter((v, i, arr) => i === 0 || v.from !== arr[i - 1].from);
+  return {
+    enabled: o.enabled !== false,
+    platforms: Object.fromEntries(Object.keys(d.platforms).map(p => [p, o.platforms[p] !== false])),
+    minAmount: num(o.minAmount, 0, 0, 1e7),
+    variants: [variants[0], ...rest]
   };
 }
 
@@ -226,12 +318,32 @@ export function normalizeAlerts(a = {}) {
   };
 }
 
+// Variante que corresponde a una cantidad: la de umbral más alto que no la supere.
+export function pickVariant(t, amount) {
+  const n = Number(amount) || 0;
+  let v = t.variants[0];
+  for (const x of t.variants) if (x.from <= n) v = x;
+  return v;
+}
+
+const SAMPLE_AMOUNTS = { follow: 0, sub: 6, gift: 5, cheer: 500, raid: 42, redeem: 1000 };
+
+// Una cantidad de ejemplo que cae dentro de la variante «index».
+export function sampleAmount(type, t, index = 0) {
+  const base = SAMPLE_AMOUNTS[type] ?? 1;
+  const v = t?.variants?.[index];
+  if (!v || type === 'follow') return base;
+  if (index > 0) return v.from;
+  const next = t.variants[1]?.from;
+  return next ? Math.max(1, Math.min(base, next - 1)) : base;
+}
+
 // Evento de ejemplo para el botón «Probar».
-export function sampleAlert(type, platform) {
+export function sampleAlert(type, platform, amount) {
   const t = ALERT_TYPES.find(x => x.key === type) || ALERT_TYPES[0];
-  const amount = { follow: 0, sub: 6, gift: 5, cheer: 500, raid: 42, redeem: 1000 }[t.key];
   return {
-    type: t.key, platform: platform || t.platforms[0], user: 'Espectador_Prueba', amount, tier: '1',
+    type: t.key, platform: platform || t.platforms[0], user: 'Espectador_Prueba',
+    amount: Number.isFinite(Number(amount)) && amount !== undefined && amount !== '' ? Number(amount) : SAMPLE_AMOUNTS[t.key], tier: '1',
     message: t.key === 'raid' ? '' : '¡Hola! Esto es una alerta de prueba',
     reward: 'Hidratarse', test: true
   };

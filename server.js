@@ -68,7 +68,7 @@ const upload = multer({
     }
   }),
   limits: { fileSize: 25 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => cb(null, /^image\/(png|gif|webp|jpeg|apng|avif)$/.test(file.mimetype) || /^audio\/(mpeg|mp3|ogg|wav|x-wav|wave|webm|aac|mp4|x-m4a)$/.test(file.mimetype))
+  fileFilter: (_req, file, cb) => cb(null, /^image\/(png|gif|webp|jpeg|apng|avif)$/.test(file.mimetype) || /^video\/(webm|mp4)$/.test(file.mimetype) || /^audio\/(mpeg|mp3|ogg|wav|x-wav|wave|webm|aac|mp4|x-m4a)$/.test(file.mimetype))
 });
 
 const wrap = fn => async (req, res) => {
@@ -263,9 +263,9 @@ app.put('/api/alerts', wrap(req => {
   return cfg().alerts;
 }));
 app.post('/api/alerts/test', wrap(req => {
-  const { type, platform } = req.body || {};
+  const { type, platform, amount } = req.body || {};
   if (!ALERT_TYPES.some(t => t.key === type)) throw new Error('Tipo de alerta desconocido.');
-  return pushAlert(sampleAlert(type, platform), { force: true });
+  return pushAlert(sampleAlert(type, platform, amount), { force: true });
 }));
 app.post('/api/alerts/replay/:id', wrap(req => {
   const a = alertHistory.find(x => x.id === req.params.id);
