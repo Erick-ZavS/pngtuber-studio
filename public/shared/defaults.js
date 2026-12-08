@@ -12,6 +12,7 @@ export const DEFAULT_EFFECTS = {
   shake: { enabled: false, amount: 0.6 },        // temblor (% de la altura)
   blink: { enabled: true, minMs: 2500, maxMs: 6000, durationMs: 130 },
   shout: { enabled: true, zoom: 6, shake: 1.2, glow: 0.6 }, // gesto «Gritando» al hablar muy fuerte
+  sing: { enabled: true, bpm: 100, sway: 4, bob: 2, notes: true }, // gesto «Cantando» mientras suena una canción del bot de música
   muted: { style: 'gray' }                       // gray | hide | none
 };
 
@@ -238,7 +239,7 @@ export function newAvatar(name = 'Nuevo avatar') {
     id: uid(),
     name,
     source: { type: 'mic', userId: '' },
-    images: { idle: '', talking: '', idleBlink: '', talkingBlink: '', shouting: '', muted: '' },
+    images: { idle: '', talking: '', idleBlink: '', talkingBlink: '', shouting: '', muted: '', singing: '', singingTalking: '' },
     expressions: [],
     effects: structuredClone(DEFAULT_EFFECTS),
     layout: structuredClone(DEFAULT_LAYOUT)

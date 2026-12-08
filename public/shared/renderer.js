@@ -51,6 +51,10 @@ export class AvatarView {
     this.h = { x: 0, vx: 0, r: 0, vr: 0, s: 0, vs: 0, flash: 0, shake: 0, shakeAmp: 0, spin: -1, spinDir: 1, sx: 0, sy: 0 };
     this.tempExpr = null;
     this.tempTimer = null;
+    // Gesto «Cantando»: mientras suena una canción del bot de música.
+    this.singing = false;
+    this.p.sing = 0;
+    this.nextNote = 0;
     this.blinking = false;
     this.nextBlink = performance.now() / 1000 + rand(2, 5);
     this.height = 300;
@@ -95,6 +99,17 @@ export class AvatarView {
     this.applyImages();
   }
 
+  // Suena (o deja de sonar) una canción: cambia a las imágenes «Cantando» y se mueve al ritmo.
+  setSinging(on) {
+    if (this.singing === !!on) return;
+    this.singing = !!on;
+    this.applyImages();
+  }
+
+  isSinging() {
+    return !!(this.singing && this.fxCfg?.sing?.enabled);
+  }
+
   // Muestra una expresión (por id o por nombre) durante unos milisegundos y vuelve a la que había.
   flashExpression(idOrName, ms) {
     const key = String(idOrName || '').trim().toLowerCase();
@@ -132,6 +147,11 @@ export class AvatarView {
   images() {
     const base = this.avatar?.images || {};
     const expr = this.avatar?.expressions?.find(e => e.id === (this.tempExpr || this.expressionId));
+    // Cantando: la imagen «Cantando» sustituye a la de reposo; al hablar se usa «Cantando (hablando)»
+    // o, si no hay, la de hablar normal. Una expresión elegida a mano tiene prioridad.
+    if (!expr && this.isSinging() && base.singing) {
+      return { ...base, idle: base.singing, idleBlink: '', talking: base.singingTalking || base.talking || base.singing, talkingBlink: base.singingTalking ? '' : base.talkingBlink };
+    }
     if (!expr) return base;
     // Una expresión reemplaza reposo/hablar; sin parpadeo propio para no mezclar caras.
     return { idle: expr.idle || base.idle, talking: expr.talking || expr.idle || base.talking, idleBlink: '', talkingBlink: '', shouting: base.shouting, muted: base.muted };
@@ -228,6 +248,18 @@ export class AvatarView {
       p.jy = ease(p.jy, rand(-amp, amp), 30, dt);
       x += p.jx; y += p.jy;
     }
+    // Cantando: balanceo y saltito al ritmo (no sustituye al brillo ni a los rebotes al hablar).
+    p.sing = ease(p.sing, this.isSinging() ? 1 : 0, 4, dt);
+    if (p.sing > 0.001) {
+      const g = f.sing, beat = t * (g.bpm / 60) * Math.PI;
+      rot += Math.sin(beat) * g.sway * p.sing;
+      y -= Math.abs(Math.sin(beat)) * (g.bob / 100) * H * p.sing;
+      if (g.notes && this.isSinging() && t >= this.nextNote) {
+        this.nextNote = t + (60 / g.bpm) * (0.8 + Math.random());
+        this.note();
+      }
+    }
+
     // Golpes: muelles amortiguados para el retroceso, el giro y el aplastado.
     const h = this.h;
     h.vx += (-170 * h.x - 13 * h.vx) * dt; h.x += h.vx * dt;
@@ -274,6 +306,22 @@ export class AvatarView {
     this.el.style.opacity = s.muted && f.muted.style === 'hide' ? '0' : '1';
   }
 }
+
+// Notas musicales que salen flotando junto a la cabeza mientras canta.
+AvatarView.prototype.note = function () {
+  const n = document.createElement('span');
+  n.className = 'pt-note';
+  n.textContent = ['♪', '♫', '♬', '♩'][Math.floor(Math.random() * 4)];
+  const side = Math.random() < 0.5 ? -1 : 1;
+  n.style.left = `${50 + side * rand(18, 34)}%`;
+  n.style.top = `${rand(12, 30)}%`;
+  n.style.fontSize = `${(this.height * rand(0.1, 0.15)).toFixed(1)}px`;
+  n.style.setProperty('--dx', `${(side * this.height * rand(0.05, 0.14)).toFixed(1)}px`);
+  n.style.setProperty('--dy', `${(-this.height * rand(0.18, 0.3)).toFixed(1)}px`);
+  n.style.setProperty('--r', `${(side * rand(10, 30)).toFixed(0)}deg`);
+  this.el.appendChild(n);
+  n.addEventListener('animationend', () => n.remove(), { once: true });
+};
 
 function setSrc(img, src) {
   if (img.dataset.src === src) return; // no reiniciar GIFs animados

@@ -14,7 +14,8 @@ const WORDS = {
   idle: ['idle', 'reposo', 'callado', 'callada', 'quiet', 'silent', 'neutral', 'normal', 'base', 'default', 'cerrada', 'closed', 'off', 'still', 'quieto'],
   blink: ['blink', 'blinking', 'parpadeo', 'parpadeando', 'parpadear', 'parpadea', 'eyesclosed', 'closedeyes', 'ojoscerrados'],
   shout: ['shout', 'shouting', 'scream', 'screaming', 'yell', 'yelling', 'grito', 'gritando', 'gritar', 'grita'],
-  muted: ['mute', 'muted', 'silenciado', 'silenciada', 'silencio', 'mudo', 'muda', 'sinmic']
+  muted: ['mute', 'muted', 'silenciado', 'silenciada', 'silencio', 'mudo', 'muda', 'sinmic'],
+  sing: ['sing', 'singing', 'cantando', 'cantar', 'canta', 'canto', 'cantante', 'music', 'musica']
 };
 const ALL = new Set(Object.values(WORDS).flat());
 
@@ -44,6 +45,7 @@ export function classify(files) {
     const talk = has(t, 'talk'), blink = has(t, 'blink');
     let slot = null;
     if (has(t, 'muted')) slot = 'muted';
+    else if (has(t, 'sing')) slot = talk ? 'singingTalking' : 'singing';
     else if (has(t, 'shout')) slot = 'shouting';
     else if (talk && blink) slot = 'talkingBlink';
     else if (blink) slot = 'idleBlink';

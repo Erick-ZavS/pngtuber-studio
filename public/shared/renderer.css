@@ -56,3 +56,16 @@
 
 .pt-round .pt-fx { inset: 10%; }
 .pt-round .pt-layer { border-radius: 50%; object-fit: cover; object-position: center; }
+
+/* ---------- gesto «Cantando»: notas que salen flotando ---------- */
+.pt-note {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: none; user-select: none;
+  font-family: "Segoe UI Symbol", "Noto Music", system-ui, sans-serif; font-weight: 700; line-height: 1;
+  color: #fff; text-shadow: 0 0 8px rgba(157,145,255,1), 0 0 2px #7c6cff, 0 2px 3px rgba(0,0,0,.5);
+  animation: pt-note 2.2s ease-out forwards;
+}
+@keyframes pt-note {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(0); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(calc(var(--r) * .3)); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.9) rotate(var(--r)); }
+}

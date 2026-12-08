@@ -32,6 +32,7 @@ function renderScene() {
   if (!sceneView) {
     sceneView = new SceneView(stage);
     sceneView.exprs = exprs;
+    sceneView.singing = singing;
   }
   sceneView.members = members;
   sceneView.states = states;
@@ -40,6 +41,13 @@ function renderScene() {
 
 let config = null;
 let members = [];
+let singing = false; // suena una canción del bot de música (gesto «Cantando»)
+// Solo cuenta si hay una canción, no está en pausa y hay un reproductor abierto que la toque.
+const isPlaying = m => !!(m?.current && !m.paused && m.players > 0);
+function applySinging() {
+  sceneView?.setSinging(singing);
+  for (const { view } of views.values()) view.setSinging(singing);
+}
 const states = {};
 const exprs = {};
 const views = new Map(); // clave -> { view, avatar, cell }
@@ -52,7 +60,8 @@ const pfpEffects = {
   sway: { enabled: false, degrees: 0, speed: 1 },
   breathe: { enabled: false, amount: 0, speed: 1 },
   blink: { enabled: false, minMs: 3000, maxMs: 6000, durationMs: 120 },
-  bounce: { enabled: true, height: 4, stiffness: 280, damping: 16, syllables: false }
+  bounce: { enabled: true, height: 4, stiffness: 280, damping: 16, syllables: false },
+  sing: { enabled: false, bpm: 100, sway: 0, bob: 0, notes: false }
 };
 
 const stateFor = key => states[key] || { speaking: false, level: 0, muted: false };
@@ -139,6 +148,7 @@ function render() {
     entry.avatar = item.avatar;
     entry.view.setAvatar(item.avatar);
     entry.view.setExpression(exprs[item.avatar.id]);
+    entry.view.setSinging(singing);
     if (entry.cell?.querySelector('.name')) entry.cell.querySelector('.name').textContent = item.name;
     // Mantener el orden
     if (entry.cell) container.appendChild(entry.cell);
@@ -176,7 +186,11 @@ connect(msg => {
       members = msg.discordMembers || [];
       Object.assign(states, msg.states);
       Object.assign(exprs, msg.expressions);
+      singing = isPlaying(msg.music);
       render();
+      break;
+    case 'music':
+      if (singing !== isPlaying(msg.state)) { singing = isPlaying(msg.state); applySinging(); }
       break;
     case 'config': config = msg.config; render(); break;
     case 'throw': throwFx?.play(msg.throw); break;

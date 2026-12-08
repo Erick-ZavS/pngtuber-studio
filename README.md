@@ -57,10 +57,11 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 - En OBS basta **una sola fuente Navegador**: `/overlay.html?scene=<id>`.
 
 **Avatares**
-- Imágenes de reposo, hablando, ojos cerrados (para parpadear), **gritando** y silenciado. Funcionan PNG, GIF animado y WEBP.
+- Imágenes de reposo, hablando, ojos cerrados (para parpadear), **gritando**, **cantando** y silenciado. Funcionan PNG, GIF animado y WEBP.
 - Cada avatar reacciona a **tu micrófono** o a **un usuario de Discord**.
 - **Expresiones**: caras alternativas que se activan con una tecla o por URL (Stream Deck, Touch Portal…).
 - Gesto **Gritando**: cuando hablas muy fuerte cambia a la imagen «Gritando», con zoom, temblor y brillo extra. El umbral de grito es la línea roja del medidor del micrófono.
+- Gesto **Cantando**: mientras suena una canción del bot de música, el avatar usa la imagen «Cantando» (y «Cantando hablando» si hablas encima, opcional), se balancea al ritmo y le salen notas musicales. El brillo, los rebotes y el gesto de gritar siguen funcionando igual. Se ajusta en los efectos de cada avatar (ritmo, balanceo, saltito, notas) y se prueba con el botón «🎵 Cantar».
 - Vista previa en vivo y botones “Mantén para probar” y “Grito”.
 
 **Efectos** (todos se pueden ajustar y combinar)

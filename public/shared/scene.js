@@ -23,6 +23,7 @@ export class SceneView {
     this.states = {};
     this.members = null; // null = sin información de Discord
     this.exprs = {};
+    this.singing = false; // suena una canción del bot de música
     this.scale = 1;
     this.guides = { v: mkGuide('v'), h: mkGuide('h') };
     this.stage.append(this.guides.v, this.guides.h);
@@ -75,6 +76,7 @@ export class SceneView {
       e.avatar = avatar;
       e.view.setAvatar(avatar);
       e.view.setExpression(this.exprs[avatar.id]);
+      e.view.setSinging(this.singing);
       e.el.style.zIndex = String(idx + 1);
       if (e.label) e.label.textContent = avatar.name;
       this.layout(e);
@@ -126,6 +128,10 @@ export class SceneView {
   // ---- estado en vivo ----
   setStates(states) { this.states = states; this.applyStates(); }
   setMembers(members) { this.members = members; this.applyStates(); }
+  setSinging(on) {
+    this.singing = !!on;
+    for (const e of this.entries.values()) e.view.setSinging(this.singing);
+  }
   setExpression(avatarId, exprId) {
     this.exprs[avatarId] = exprId;
     for (const e of this.entries.values()) if (e.avatar.id === avatarId) e.view.setExpression(exprId);

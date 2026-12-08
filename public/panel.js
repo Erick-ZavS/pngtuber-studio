@@ -121,6 +121,7 @@ const ws = connect(msg => {
       exprs = msg.expressions || {};
       members = msg.discordMembers || [];
       onConfig(msg.config, true);
+      setMusicPlaying(msg.music);
       onDiscordStatus(msg.discordStatus);
       onObsStatus(msg.obsStatus);
       renderMembers();
@@ -140,6 +141,7 @@ const ws = connect(msg => {
       break;
     case 'discordMembers': members = msg.members; renderMembers(); renderDiscordUserSelect(); sceneView.setMembers(members); break;
     case 'discordStatus': onDiscordStatus(msg.status); break;
+    case 'music': setMusicPlaying(msg.state); break;
     case 'obsStatus': onObsStatus(msg.status); break;
     case 'updateProgress': onUpdateProgress(msg); break;
   }
@@ -469,7 +471,9 @@ const SLOTS = [
   ['idleBlink', 'Reposo', 'ojos cerrados'],
   ['talkingBlink', 'Hablando', 'ojos cerrados'],
   ['shouting', 'Gritando', 'voz muy fuerte'],
-  ['muted', 'Silenciado', 'opcional']
+  ['muted', 'Silenciado', 'opcional'],
+  ['singing', 'Cantando', 'suena una canción'],
+  ['singingTalking', 'Cantando', 'hablando (opcional)']
 ];
 
 function makeSlot(get, set, { label = '', sub = '', mini = false } = {}) {
@@ -521,6 +525,7 @@ const FX = [
   { key: 'scaleTalk', label: 'Zoom al hablar', desc: 'crece un poco con la voz', fields: [['amount', 'Cantidad', 0, 20, 0.5, '%']] },
   { key: 'shake', label: 'Temblor', desc: 'vibra con el volumen (para gritos)', fields: [['amount', 'Cantidad', 0, 3, 0.1, '%']] },
   { key: 'shout', label: 'Gritando', desc: 'al hablar muy fuerte: usa la imagen «Gritando» y se intensifica', fields: [['zoom', 'Zoom extra', 0, 20, 0.5, '%'], ['shake', 'Temblor', 0, 4, 0.1, '%'], ['glow', 'Brillo extra', 0, 1.5, 0.05]] },
+  { key: 'sing', label: 'Cantando', desc: 'mientras suena una canción del bot de música: usa la imagen «Cantando» y se mueve al ritmo', fields: [['bpm', 'Ritmo (BPM)', 50, 180, 1], ['sway', 'Balanceo', 0, 12, 0.5, '°'], ['bob', 'Saltito', 0, 8, 0.5, '%'], ['notes', 'Notas musicales', 'bool']] },
   { key: 'blink', label: 'Parpadeo', desc: 'usa las imágenes de ojos cerrados', fields: [['minMs', 'Cada (mín) ms', 800, 8000, 100], ['maxMs', 'Cada (máx) ms', 1000, 12000, 100], ['durationMs', 'Duración ms', 60, 400, 10]] }
 ];
 
@@ -536,10 +541,10 @@ $('#presets').innerHTML = Object.keys(PRESETS).map(n => `<button class="btn sm p
 $('#presets').addEventListener('click', e => {
   const name = e.target.dataset?.p;
   if (!name) return;
-  const keep = { color: draft.effects.glow.color, blink: draft.effects.blink, muted: draft.effects.muted };
+  const keep = { color: draft.effects.glow.color, blink: draft.effects.blink, muted: draft.effects.muted, sing: draft.effects.sing };
   const fx = clone(DEFAULT_EFFECTS);
   for (const [k, v] of Object.entries(PRESETS[name])) Object.assign(fx[k], v);
-  fx.glow.color = keep.color; fx.blink = keep.blink; fx.muted = keep.muted;
+  fx.glow.color = keep.color; fx.blink = keep.blink; fx.muted = keep.muted; fx.sing = keep.sing;
   draft.effects = fx;
   renderEffects();
   changed();
@@ -695,6 +700,19 @@ function testEnd() {
   preview.setState({ speaking: false, shouting: false, level: 0 });
   if (draft) ws.send({ type: 'level', source: sourceKey(draft), speaking: false, shouting: false, level: 0 });
 }
+// Gesto «Cantando»: sigue a la música del bot; el botón lo prueba solo en esta vista previa.
+let musicPlaying = false, testSing = false;
+function setMusicPlaying(m) {
+  musicPlaying = !!(m?.current && !m.paused && m.players > 0);
+  applySinging();
+}
+function applySinging() {
+  preview.setSinging(musicPlaying || testSing);
+  sceneView.setSinging(musicPlaying);
+  $('#btn-test-sing').classList.toggle('primary', testSing);
+}
+$('#btn-test-sing').onclick = () => { testSing = !testSing; applySinging(); };
+
 for (const b of [testBtn, $('#btn-test-shout')]) {
   b.addEventListener('pointerdown', testStart);
   b.addEventListener('pointerup', testEnd);
