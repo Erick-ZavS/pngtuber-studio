@@ -6,6 +6,7 @@ import { SceneView } from '/shared/scene.js';
 import { createAlertsUi } from '/panel-alerts.js';
 import { createChatUi } from '/panel-chat.js';
 import { createThrowsUi } from '/panel-throws.js';
+import { createWheelUi } from '/panel-wheel.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -75,6 +76,7 @@ const stateFor = key => states[key] || { speaking: false, shouting: false, level
 const alertsUi = createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const chatUi = createChatUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const throwsUi = createThrowsUi({ api, toast, run, esc, copy, uploadFile, debounce });
+const wheelUi = createWheelUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
 // Dos niveles: arriba la función (PNGTuber, Alertas, Conexiones, Ayuda) y debajo sus pestañas.
 const lastTab = JSON.parse(localStorage.getItem('lastTabs') || '{}');
@@ -103,6 +105,7 @@ const ws = connect(msg => {
   alertsUi.onMessage(msg);
   chatUi.onMessage(msg);
   throwsUi.onMessage(msg);
+  wheelUi.onMessage(msg);
   switch (msg.type) {
     case 'snapshot':
       mode = msg.mode || 'local';

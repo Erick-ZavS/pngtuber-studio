@@ -44,6 +44,7 @@
     <button class="tab" data-feature="alerts" data-tab="alert-history">Historial</button>
     <button class="tab local-only" data-feature="chat" data-tab="chat">Pantalla de moderadores</button>
     <button class="tab local-only" data-feature="chat" data-tab="music">Música</button>
+    <button class="tab local-only" data-feature="chat" data-tab="wheel">Ruleta</button>
     <button class="tab" data-feature="connections" data-tab="discord">Discord</button>
     <button class="tab" data-feature="connections" data-tab="obs">OBS</button>
     <button class="tab local-only" data-feature="connections" data-tab="twitch">Twitch</button>
@@ -576,6 +577,53 @@
             <label class="check mt"><input type="checkbox" id="mu-replies"> Responder en el chat</label>
             <p class="small muted">Los mods, tú y quien pidió la canción la saltan al instante; el resto vota.</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RULETA ============ -->
+    <section class="page" id="page-wheel">
+      <div class="two-col wide-left">
+        <div class="col">
+          <div class="card">
+            <div class="row gap wrap">
+              <h3 class="grow">Ruleta en pantalla</h3>
+              <label class="check" title="En directo los sonidos salen por OBS. Actívalo solo si no capturas el audio del escritorio."><input type="checkbox" id="wh-panel-sound"> Oír los sonidos aquí</label>
+            </div>
+            <div class="wh-preview checker" id="wh-preview"></div>
+            <div class="row gap wrap mt">
+              <button class="btn primary" id="wh-show">⬇ Mostrar</button>
+              <button class="btn primary" id="wh-spin">🎡 Girar</button>
+              <button class="btn" id="wh-hide">⬆ Ocultar</button>
+              <span class="grow"></span>
+              <span class="pill" id="wh-status">Oculta</span>
+            </div>
+            <p class="small muted">«Girar» también la muestra si está oculta. Los botones usan la ruleta seleccionada a la derecha.</p>
+          </div>
+          <div class="card">
+            <h3>Añadir a OBS</h3>
+            <p class="muted small">Fuente de <b>Navegador</b> de <b>1920×1080</b> encima de todo. Activa «Controlar audio mediante OBS» para oír los sonidos. Mientras está oculta no se ve nada.</p>
+            <div class="row gap"><input type="text" readonly id="wh-url" class="mono grow"><button class="btn" id="wh-copy">Copiar</button></div>
+            <div class="row gap mt"><button class="btn" id="wh-obs">Enviar a OBS</button><button class="btn ghost" id="wh-open">Abrir</button></div>
+            <div class="place-row mt">
+              <div>
+                <div class="muted small">Posición</div>
+                <div class="anchor-grid" id="wh-pos">
+                  <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
+                  <button data-a="ml" title="Izquierda">←</button><button data-a="cc" title="Centro">●</button><button data-a="mr" title="Derecha">→</button>
+                  <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
+                </div>
+              </div>
+              <label class="grow">Tamaño<input type="range" id="wh-scale" min="0.4" max="2" step="0.05"></label>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Ruletas guardadas</h3><button class="btn sm primary" id="wh-add">+ Nueva</button></div>
+            <div class="th-list" id="wh-list"></div>
+          </div>
+          <div class="card" id="wh-editor"></div>
         </div>
       </div>
     </section>

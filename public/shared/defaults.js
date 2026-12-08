@@ -28,7 +28,8 @@ export const DEFAULT_CONFIG = {
   alerts: null, // se rellena con normalizeAlerts()
   chat: null,   // normalizeChat()
   music: null,  // normalizeMusic()
-  throws: null  // normalizeThrows()
+  throws: null, // normalizeThrows()
+  wheels: null  // normalizeWheels()
 };
 
 // ---------------- Chat y pantalla de moderadores ----------------
@@ -126,11 +127,11 @@ const THROW_BASE = {
   launchSound: 'swish', hitSound: 'splat', volume: 0.8, showName: true, cooldownSec: 0
 };
 export const DEFAULT_THROW_ITEMS = [
-  { name: 'Pastelazo', reward: 'Lanzar un pastel', image: 'pastel', impact: 'splat', splat: 'crema', size: 34, hitSound: 'splat', strength: 1.2 },
-  { name: 'Lluvia de tomates', reward: 'Lluvia de tomates', image: 'tomate', impact: 'splat', splat: 'tomate', count: 10, gapMs: 160, size: 18, hitSound: 'squish', reaction: 'shake', stickSec: 3 },
-  { name: 'Huevazo', reward: 'Lanzar un huevo', image: 'huevo', impact: 'splat', splat: 'huevo', size: 18, hitSound: 'crack', reaction: 'knock', strength: 0.8 },
-  { name: 'Pelotazo', reward: 'Pelotazo', image: 'pelota', impact: 'bounce', splat: '', size: 24, hitSound: 'bonk', reaction: 'knock', strength: 1.6 },
-  { name: 'Lluvia de corazones', reward: 'Lluvia de corazones', image: 'corazon', impact: 'stick', splat: '', count: 15, gapMs: 120, size: 14, from: 'any', launchSound: 'none', hitSound: 'pop', reaction: 'squash', strength: 0.5, stickSec: 2 }
+  { id: 'pastel', name: 'Pastelazo', reward: 'Lanzar un pastel', image: 'pastel', impact: 'splat', splat: 'crema', size: 34, hitSound: 'splat', strength: 1.2 },
+  { id: 'tomates', name: 'Lluvia de tomates', reward: 'Lluvia de tomates', image: 'tomate', impact: 'splat', splat: 'tomate', count: 10, gapMs: 160, size: 18, hitSound: 'squish', reaction: 'shake', stickSec: 3 },
+  { id: 'huevo', name: 'Huevazo', reward: 'Lanzar un huevo', image: 'huevo', impact: 'splat', splat: 'huevo', size: 18, hitSound: 'crack', reaction: 'knock', strength: 0.8 },
+  { id: 'pelota', name: 'Pelotazo', reward: 'Pelotazo', image: 'pelota', impact: 'bounce', splat: '', size: 24, hitSound: 'bonk', reaction: 'knock', strength: 1.6 },
+  { id: 'corazones', name: 'Lluvia de corazones', reward: 'Lluvia de corazones', image: 'corazon', impact: 'stick', splat: '', count: 15, gapMs: 120, size: 14, from: 'any', launchSound: 'none', hitSound: 'pop', reaction: 'squash', strength: 0.5, stickSec: 2 }
 ];
 export const DEFAULT_THROWS = { enabled: true, avatarId: '', hideAlert: true, volume: 0.8, items: null };
 
@@ -184,6 +185,48 @@ export function throwForReward(throws, reward, platform) {
   const r = fold(reward);
   if (!r) return null;
   return throws.items.find(i => i.enabled && i.reward && fold(i.reward) === r && i.platforms[platform] !== false) || null;
+}
+
+// ---------------- Ruleta ----------------
+// Ruletas guardadas que se muestran en el lienzo de 1920x1080 (cae desde arriba, gira y muestra el resultado).
+export const WHEEL_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'cc', 'mr', 'bl', 'bc', 'br'];
+export const WHEEL_COLORS = ['#ff5f7e', '#ffb020', '#ffe14d', '#4fd67a', '#2ec5d3', '#4b8bff', '#8f6bff', '#e86bff', '#ff8a4c', '#2fbf9b', '#6d7bff', '#ff6bb0'];
+export const MAX_WHEELS = 20, MAX_WHEEL_OPTIONS = 24;
+export const DEFAULT_WHEELS = {
+  position: 'cc', scale: 1,
+  items: [
+    { id: 'juegos', name: '¿Qué jugamos?', options: ['Minecraft', 'Fortnite', 'Valorant', 'Among Us', 'Fall Guys', 'Elige el chat'] },
+    { id: 'retos', name: 'Reto del stream', options: ['Hablar con acento', 'Sin usar las manos 1 min', 'Canta una canción', 'Imitar al chat', 'Pase libre', '10 sentadillas'] }
+  ]
+};
+
+export function normalizeWheel(w = {}) {
+  const o = isObj(w) ? w : {};
+  const opts = (Array.isArray(o.options) ? o.options : []).slice(0, MAX_WHEEL_OPTIONS)
+    .map((x, i) => (isObj(x) ? x : { label: x }))
+    .map((x, i) => ({
+      label: String(x.label ?? '').trim().slice(0, 40),
+      color: color(x.color, WHEEL_COLORS[i % WHEEL_COLORS.length]),
+      weight: Math.round(num(x.weight, 1, 1, 10))
+    }))
+    .filter(x => x.label);
+  while (opts.length < 2) opts.push({ label: `Opción ${opts.length + 1}`, color: WHEEL_COLORS[opts.length], weight: 1 });
+  return {
+    id: /^[\w-]{1,20}$/.test(String(o.id || '')) ? String(o.id) : uid(),
+    name: String(o.name || '').trim().slice(0, 40) || 'Ruleta',
+    options: opts,
+    spinSec: num(o.spinSec, 7, 2, 20),
+    autoHideSec: num(o.autoHideSec, 0, 0, 300) // 0 = se queda hasta que la ocultes
+  };
+}
+
+export function normalizeWheels(t = {}) {
+  const o = isObj(t) ? t : {};
+  return {
+    position: WHEEL_POSITIONS.includes(o.position) ? o.position : 'cc',
+    scale: num(o.scale, 1, 0.4, 2),
+    items: (Array.isArray(o.items) ? o.items : DEFAULT_WHEELS.items).slice(0, MAX_WHEELS).map(normalizeWheel)
+  };
 }
 
 export function uid() {

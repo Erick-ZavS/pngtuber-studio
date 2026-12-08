@@ -191,6 +191,34 @@ const SFX = {
     noise(c, o, { d: 0.09, vol: 0.9, type: 'highpass', f: 1500, attack: 0.001 });
     noise(c, o, { d: 0.2, vol: 0.4, type: 'lowpass', f: 900, f2: 200, attack: 0.002 });
   },
+  // ---- ruleta ----
+  // Cae desde arriba: silbido que baja, golpe al aterrizar y un pequeño rebote.
+  wheelDrop(c, o) {
+    noise(c, o, { d: 0.55, vol: 0.45, f: 2600, f2: 400, q: 1.4, attack: 0.25 });
+    tone(c, o, { f: 900, f2: 220, d: 0.55, type: 'triangle', vol: 0.12, attack: 0.2 });
+    tone(c, o, { f: 120, f2: 48, t: 0.55, d: 0.35, vol: 0.9, attack: 0.002 });
+    noise(c, o, { t: 0.55, d: 0.18, vol: 0.45, type: 'lowpass', f: 900, attack: 0.002 });
+    tone(c, o, { f: 95, f2: 55, t: 0.78, d: 0.18, vol: 0.4, attack: 0.002 });
+    noise(c, o, { t: 0.55, d: 0.5, vol: 0.06, type: 'highpass', f: 7000 });
+  },
+  // Clic de la aguja al pasar por cada opción.
+  wheelTick(c, o) {
+    tone(c, o, { f: 2200, f2: 1300, d: 0.035, type: 'square', vol: 0.1, attack: 0.001 });
+    noise(c, o, { d: 0.025, vol: 0.35, f: 4200, q: 3, attack: 0.001 });
+  },
+  // Resultado: redoble corto y fanfarria con brillo.
+  wheelWin(c, o) {
+    for (let i = 0; i < 6; i++) noise(c, o, { t: i * 0.045, d: 0.05, vol: 0.25, f: 1800, q: 1.5, attack: 0.002 });
+    for (const f of [N.C5, N.E5, N.G5]) brass(c, o, f, 0.28, 0.12);
+    for (const f of [N.C5, N.E5, N.G5, N.C6]) brass(c, o, f, 0.42, 1.1);
+    [N.C6, N.E6, N.G6, N.C7].forEach((f, i) => bell(c, o, f, 0.45 + i * 0.07, 0.9, 0.14));
+    noise(c, o, { t: 0.42, d: 0.9, vol: 0.08, type: 'highpass', f: 7000 });
+  },
+  // Vuelve a subir: silbido ascendente.
+  wheelRise(c, o) {
+    noise(c, o, { d: 0.6, vol: 0.45, f: 300, f2: 3200, q: 1.3, attack: 0.35 });
+    tone(c, o, { f: 220, f2: 900, d: 0.6, type: 'triangle', vol: 0.1, attack: 0.3 });
+  },
   // Cáscara que se rompe (huevo).
   crack(c, o) {
     for (let i = 0; i < 5; i++) noise(c, o, { t: i * 0.018, d: 0.03, vol: 0.5, f: 2500 + Math.random() * 3000, q: 4, attack: 0.001 });

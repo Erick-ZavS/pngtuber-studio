@@ -143,6 +143,13 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - Tarjeta elegante «sonando ahora» con miniatura, título y progreso: eliges en el panel su posición (esquinas, lados, arriba o abajo al centro) y su tamaño. `?widget=0` deja solo el audio y `/music.html?audio=0` muestra solo la tarjeta (para ponerla en otra escena).
 - El bot responde en el chat de Twitch. Si ya habías iniciado sesión antes de esta versión, vuelve a iniciar sesión en Conexiones → Twitch para darle el permiso de chat. En Kick solo se lee el chat.
 
+**Ruleta** (pestaña Chat → Ruleta, fuente de navegador `/wheel.html`, 1920×1080)
+- Guarda varias ruletas (por ejemplo «¿Qué jugamos?» o «Reto del stream»), cada una con hasta 24 opciones, su color y su **peso**: una opción con más peso ocupa un trozo más grande y sale más.
+- Desde el panel: **Mostrar** (cae desde arriba con un rebote), **Girar** (arranca con un pequeño impulso, la aguja hace «tic» en cada opción y frena poco a poco) y **Ocultar** (vuelve a subir).
+- Al terminar muestra el **resultado** con fanfarria y confeti. Puede ocultarse sola tras unos segundos.
+- Sonidos propios incluidos: caída, tic de la aguja, resultado y subida.
+- Posición y tamaño en el lienzo, vista previa en vivo en el panel y URLs para Stream Deck.
+
 ## Crear el bot de Discord
 
 1. Entra en https://discord.com/developers/applications → **New Application**.
@@ -160,6 +167,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 | Grupo de Discord | `/overlay.html?group=discord&size=180&names=1` |
 | Cambiar expresión | `/api/trigger/expression/<avatarId>/<expresionId o none>` |
 | Silenciar | `/api/trigger/mute/toggle` (o `on`, `off`) |
+| Ruleta | `/wheel.html` (opcional `?mute=1`, `?pos=cc`, `?scale=1.2`) · control: `/api/trigger/wheel/<show, spin, hide o toggle>?id=<ruleta>` |
 | Lanzar al avatar | `/api/trigger/throw/<id>?user=Nombre` (sin lanzamientos en una fuente: `&throws=0` en su URL) |
 | Alertas | `/alerts.html` (opcional `?types=follow,sub`, `?mute=1`) |
 | Pantalla de moderadores | `/chat-overlay.html` (opcional `?show=board,streak`) · control: `/mod.html` |

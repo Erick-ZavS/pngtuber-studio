@@ -21,7 +21,7 @@ import { Tts, ttsText } from './src/tts.js';
 import { updateApp, relaunch } from './src/updater.js';
 import { classify, groupByFolder, unzip, IMG } from './src/avatar-pack.js';
 import os from 'node:os';
-import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, throwForReward, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, throwForReward, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -280,6 +280,10 @@ app.post('/api/obs/add-source', wrap(async req => {
     name = 'Onda - Música';
     url = `${BASE_URL}/music.html`;
     w = 1920; h = 1080; audio = true;
+  } else if (kind === 'wheel') {
+    name = 'Onda - Ruleta';
+    url = `${BASE_URL}/wheel.html`;
+    w = 1920; h = 1080; audio = true;
   } else if (kind === 'music-card') {
     name = 'Onda - Tarjeta de música';
     url = `${BASE_URL}/music.html?audio=0`;
@@ -433,6 +437,85 @@ app.post('/api/throws/test', wrap(req => {
 }));
 // GET /api/trigger/throw/<id>?user=Nombre (Stream Deck, macros…)
 app.get('/api/trigger/throw/:id', wrap(req => fireThrow(findThrow(req.params.id), { user: String(req.query.user || ''), platform: '' })));
+
+// ---- Ruleta ----
+// Estado en vivo (no se guarda): qué ruleta se ve, el giro en curso y el resultado.
+const WHEEL_DROP_MS = 1000; // lo que tarda en caer desde arriba antes de poder girar
+let wheelLive = { visible: false, wheel: null, spin: null, result: null, shownAt: 0 };
+let wheelSpinTimer = null, wheelHideTimer = null;
+const wheelChanged = () => broadcast({ type: 'wheel', live: wheelLive });
+const wheelSpinning = () => !!(wheelLive.spin && !wheelLive.result);
+function findWheel(id) {
+  const list = cfg().wheels.items;
+  const w = id ? list.find(x => x.id === id) : (list.find(x => x.id === wheelLive.wheel?.id) || list[0]);
+  if (!w) throw new Error(id ? 'Esa ruleta no existe.' : 'No hay ruletas guardadas.');
+  return w;
+}
+function wheelShow(id) {
+  if (wheelSpinning()) throw new Error('Espera a que termine de girar.');
+  const w = findWheel(id);
+  clearTimeout(wheelSpinTimer);
+  clearTimeout(wheelHideTimer);
+  wheelLive = { visible: true, wheel: structuredClone(w), spin: null, result: null, shownAt: Date.now() };
+  wheelChanged();
+  return { ok: true };
+}
+function wheelSpin(id) {
+  if (wheelSpinning()) throw new Error('La ruleta ya está girando.');
+  let delayMs;
+  if (!wheelLive.visible || (id && wheelLive.wheel?.id !== id)) {
+    wheelShow(id);
+    delayMs = WHEEL_DROP_MS;
+  } else delayMs = Math.max(0, WHEEL_DROP_MS - (Date.now() - wheelLive.shownAt));
+  clearTimeout(wheelHideTimer);
+  const w = wheelLive.wheel;
+  // Sorteo con pesos: una opción con peso 3 sale tres veces más que una con peso 1.
+  let r = crypto.randomInt(w.options.reduce((s, o) => s + o.weight, 0)), index = 0;
+  while (r >= w.options[index].weight) r -= w.options[index++].weight;
+  const durationMs = Math.round(w.spinSec * 1000);
+  wheelLive.spin = {
+    id: uid(), index, at: Date.now(), delayMs, durationMs,
+    offset: 0.15 + Math.random() * 0.7,                       // dónde cae la aguja dentro de la opción
+    turns: 3 + Math.round(w.spinSec / 1.5) + crypto.randomInt(2) // vueltas completas
+  };
+  wheelLive.result = null;
+  wheelChanged();
+  wheelSpinTimer = setTimeout(() => {
+    wheelLive.result = { index, label: w.options[index].label, color: w.options[index].color };
+    wheelChanged();
+    if (w.autoHideSec > 0) wheelHideTimer = setTimeout(wheelHide, w.autoHideSec * 1000);
+  }, delayMs + durationMs + 100);
+  return { ok: true };
+}
+function wheelHide() {
+  clearTimeout(wheelSpinTimer);
+  clearTimeout(wheelHideTimer);
+  wheelLive = { ...wheelLive, visible: false, spin: null, result: null };
+  wheelChanged();
+  return { ok: true };
+}
+function wheelAction(action, id) {
+  if (action === 'show') return wheelShow(id);
+  if (action === 'spin') return wheelSpin(id);
+  if (action === 'hide') return wheelHide();
+  if (action === 'toggle') return wheelLive.visible ? wheelHide() : wheelShow(id);
+  throw new Error('Acción inválida.');
+}
+app.put('/api/wheels', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().wheels = normalizeWheels(req.body);
+  configChanged();
+  // Si la ruleta que se ve se editó (y no está girando), se actualiza en pantalla.
+  const shown = wheelLive.visible && !wheelSpinning() && cfg().wheels.items.find(x => x.id === wheelLive.wheel?.id);
+  if (shown && JSON.stringify(shown) !== JSON.stringify(wheelLive.wheel)) {
+    wheelLive = { ...wheelLive, wheel: structuredClone(shown), spin: null, result: null };
+    wheelChanged();
+  }
+  return cfg().wheels;
+}));
+app.post('/api/wheels/:action', wrap(req => wheelAction(req.params.action, String(req.body?.id || ''))));
+// GET /api/trigger/wheel/<show|spin|hide|toggle>?id=<ruleta> (Stream Deck, macros…)
+app.get('/api/trigger/wheel/:action', wrap(req => wheelAction(req.params.action, String(req.query.id || ''))));
 
 app.post('/api/twitch/logout', wrap(() => twitch.logout()));
 
@@ -750,6 +833,7 @@ function snapshot() {
     chatLog: chatFeatures.log.slice(-30),
     music: music.state(),
     board: board.items,
+    wheel: wheelLive,
     modRelayStatus: modRelay.status,
     modsOnline: [...new Set([...modConns.values()].map(c => c.name))],
     ttsAvailable: tts.available,
