@@ -143,6 +143,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 **Música** (fuente de navegador `/music.html`, con «Controlar audio mediante OBS»)
 - `!sr canción o enlace` busca en YouTube y la añade a la cola. `!skip` salta (tú, los mods y quien la pidió al instante; el resto vota), `!cola`, `!cancion` y `!quitar`.
 - Desde el panel: añadir, pausar, saltar, reordenar, quitar, volumen y límites (canciones por persona, duración máxima, votos).
+- Canciones bloqueadas: algunos autores (sobre todo los videos oficiales de discográficas) no permiten reproducirlos fuera de YouTube, y eso no se puede saltar con el reproductor oficial. Al buscar, Onda Studio descarta esos videos y elige otra versión de la canción; si aun así YouTube la bloquea al reproducir, prueba sola con otra versión (hasta 3) y, si ninguna sirve, pasa a la siguiente y avisa.
 - Tarjeta elegante «sonando ahora» con miniatura, título y progreso: eliges en el panel su posición (esquinas, lados, arriba o abajo al centro) y su tamaño. `?widget=0` deja solo el audio y `/music.html?audio=0` muestra solo la tarjeta (para ponerla en otra escena).
 - El bot responde en el chat de Twitch. Si ya habías iniciado sesión antes de esta versión, vuelve a iniciar sesión en Conexiones → Twitch para darle el permiso de chat. En Kick solo se lee el chat.
 

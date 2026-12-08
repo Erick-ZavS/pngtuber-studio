@@ -140,12 +140,19 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
       toast(`Enlace nuevo de ${u.name} copiado`);
     } else if (confirm(`¿Quitar a ${u.name}? Perderá el acceso al momento.`)) await api('DELETE', `/api/mods/${u.id}`);
   }));
+  let addingMod = false;
   $('#md-add').onclick = run(async () => {
     const name = $('#md-name').value.trim();
     if (!name) { toast('Escribe un nombre.', true); return; }
-    const u = await api('POST', '/api/mods', { name });
+    if (addingMod) return; // evita crear dos si se pulsa dos veces (o Enter + clic)
+    addingMod = true;
+    $('#md-add').disabled = true;
+    let u;
+    try { u = await api('POST', '/api/mods', { name }); } finally { addingMod = false; $('#md-add').disabled = false; }
     $('#md-name').value = '';
-    chat.mods.users.push(u);
+    // El servidor ya avisó del cambio de configuración (que trae al moderador nuevo) antes de responder:
+    // solo se añade si aún no está, para no verlo repetido.
+    if (!chat.mods.users.some(x => x.id === u.id)) chat.mods.users.push(u);
     renderMods();
     if (kick.relayUrl && kick.hasRelayKey) { await copy(modLink(u)); toast(`Enlace de ${u.name} copiado: envíaselo por privado`); }
   });

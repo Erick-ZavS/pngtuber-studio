@@ -15,6 +15,7 @@ export function videoIdFrom(text) {
 const toSeconds = t => String(t || '').split(':').reduce((a, x) => a * 60 + (Number(x) || 0), 0);
 
 // Busca en YouTube sin clave de API (lee los resultados de la página de búsqueda).
+// Devuelve hasta 5 resultados (sin directos), el mejor primero.
 export async function searchYouTube(query) {
   const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=EgIQAQ%253D%253D`;
   const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8' }, signal: AbortSignal.timeout(8000) });
@@ -26,21 +27,36 @@ export async function searchYouTube(query) {
   const data = JSON.parse(html.slice(start + 20, end));
   const found = [];
   const walk = o => {
-    if (!o || typeof o !== 'object' || found.length >= 5) return;
+    if (!o || typeof o !== 'object' || found.length >= 8) return;
     if (o.videoRenderer?.videoId) { found.push(o.videoRenderer); return; }
     for (const v of Object.values(o)) walk(v);
   };
   walk(data);
-  for (const v of found) {
-    if (!v.lengthText) continue; // directos
-    return {
-      videoId: v.videoId,
-      title: v.title?.runs?.map(x => x.text).join('') || 'Sin título',
-      author: v.ownerText?.runs?.[0]?.text || '',
-      duration: toSeconds(v.lengthText.simpleText)
-    };
-  }
-  throw new Error('No encontré esa canción en YouTube.');
+  const list = found.filter(v => v.lengthText).slice(0, 5).map(v => ({ // sin directos
+    videoId: v.videoId,
+    title: v.title?.runs?.map(x => x.text).join('') || 'Sin título',
+    author: v.ownerText?.runs?.[0]?.text || '',
+    duration: toSeconds(v.lengthText.simpleText)
+  }));
+  if (!list.length) throw new Error('No encontré esa canción en YouTube.');
+  return list;
+}
+
+// ¿Permite el autor reproducirlo fuera de YouTube? oEmbed responde 401/403 cuando no.
+// (Algunas discográficas bloquean solo ciertos sitios; eso solo se sabe al reproducir.)
+async function embeddable(videoId) {
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(5000) });
+    return !(r.status === 401 || r.status === 403);
+  } catch { return true; } // si no se puede comprobar, se intenta igual
+}
+
+const BLOCK_CODES = new Set([100, 101, 150, 153]);
+
+// Quita de una lista los videos que no se pueden reproducir fuera de YouTube (se comprueban a la vez).
+async function onlyEmbeddable(list) {
+  const checks = await Promise.all(list.map(v => embeddable(v.videoId)));
+  return list.filter((v, i) => checks[i]);
 }
 
 async function videoInfo(videoId) {
@@ -64,6 +80,7 @@ export class MusicBot extends EventEmitter {
     this.votes = new Set();
     this.players = 0; // páginas /music.html abiertas
     this.seq = 0;
+    this.blocked = new Set(); // videos que YouTube no dejó reproducir aquí
   }
 
   state() {
@@ -85,9 +102,19 @@ export class MusicBot extends EventEmitter {
       if (mine >= c.maxPerUser) throw new Error(`ya tienes ${mine} canciones en la cola (máximo ${c.maxPerUser}).`);
     }
     const id = videoIdFrom(query);
-    const info = id ? await videoInfo(id) : await searchYouTube(query);
+    let info, alts = [];
+    if (id) info = await videoInfo(id);
+    else {
+      // Se descartan los videos que ya fallaron o cuyo autor no permite reproducirlos fuera de YouTube;
+      // los demás resultados quedan de reserva por si el elegido falla al reproducirse.
+      const ok = (await searchYouTube(query)).filter(v => !this.blocked.has(v.videoId) && (privileged || !v.duration || v.duration <= c.maxMinutes * 60));
+      const good = await onlyEmbeddable(ok);
+      if (!good.length) throw new Error(ok.length ? 'el autor de esa canción no permite reproducirla fuera de YouTube; prueba con otra versión (por ejemplo «letra» o «audio»).' : 'No encontré esa canción en YouTube.');
+      [info, ...alts] = good;
+    }
     if (!privileged && info.duration && info.duration > c.maxMinutes * 60) throw new Error(`«${info.title}» dura ${fmt(info.duration)}; el máximo es ${c.maxMinutes} min.`);
     const song = { id: `s${++this.seq}`, ...info, user: by.user, platform: by.platform, addedAt: Date.now() };
+    Object.defineProperty(song, 'alts', { value: alts, writable: true }); // no se envía a las páginas
     this.queue.push(song);
     if (!this.current) this.next();
     else this.changed();
@@ -114,10 +141,33 @@ export class MusicBot extends EventEmitter {
 
   // El reproductor avisa cuando termina, falla o sabe la duración real.
   ended(id) { if (this.current?.id === id) this.next(); }
-  failed(id, code) {
+  async failed(id, code) {
     if (this.current?.id !== id) return;
     const s = this.current;
-    this.emit('notice', `No se pudo reproducir «${s.title}» (${code === 101 || code === 150 ? 'el autor no permite reproducirlo fuera de YouTube' : `error ${code}`}). Paso a la siguiente.`);
+    const blocked = BLOCK_CODES.has(code);
+    if (blocked) this.blocked.add(s.videoId);
+    // Si el autor no deja reproducirlo fuera de YouTube, se prueba otra versión de la misma canción
+    // (otro resultado de la búsqueda, o se busca por el título si se pidió con enlace).
+    if (blocked && (s.tries || 0) < 3) {
+      s.tries = (s.tries || 0) + 1;
+      let alts = (s.alts || []).filter(v => !this.blocked.has(v.videoId));
+      if (!alts.length && !s.searched) {
+        s.searched = true;
+        try { alts = await onlyEmbeddable((await searchYouTube(s.title)).filter(v => !this.blocked.has(v.videoId))); } catch { alts = []; }
+        if (this.current !== s) return; // cambió mientras buscaba
+      }
+      const alt = alts.shift();
+      s.alts = alts;
+      if (alt) {
+        const before = s.title;
+        // id nuevo: así el reproductor carga el otro video (y se ignoran avisos tardíos del anterior)
+        Object.assign(s, { id: `s${++this.seq}`, videoId: alt.videoId, title: alt.title, author: alt.author, duration: alt.duration || 0 });
+        this.emit('notice', `«${before}» no se puede reproducir fuera de YouTube; pruebo con otra versión: «${alt.title}».`);
+        this.changed();
+        return;
+      }
+    }
+    this.emit('notice', `No se pudo reproducir «${s.title}» (${blocked ? 'el autor no permite reproducirlo fuera de YouTube' : `error ${code}`}). Paso a la siguiente.`);
     if (s.platform !== 'panel') this.deps.reply(s.platform, `@${s.user} no se pudo reproducir «${s.title}»; paso a la siguiente.`);
     this.next();
   }
