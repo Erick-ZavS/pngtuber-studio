@@ -4,6 +4,7 @@ import { sourceKey, DEFAULT_EFFECTS, uid } from '/shared/defaults.js';
 import { SAMPLES } from '/shared/samples.js';
 import { SceneView } from '/shared/scene.js';
 import { createAlertsUi } from '/panel-alerts.js';
+import { createChatUi } from '/panel-chat.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -71,6 +72,7 @@ const stateFor = key => states[key] || { speaking: false, shouting: false, level
 
 // ======================= pestañas =======================
 const alertsUi = createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const chatUi = createChatUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
 // Dos niveles: arriba la función (PNGTuber, Alertas, Conexiones, Ayuda) y debajo sus pestañas.
 const lastTab = JSON.parse(localStorage.getItem('lastTabs') || '{}');
@@ -97,6 +99,7 @@ showFeature('pngtuber');
 // ======================= WebSocket =======================
 const ws = connect(msg => {
   alertsUi.onMessage(msg);
+  chatUi.onMessage(msg);
   switch (msg.type) {
     case 'snapshot':
       mode = msg.mode || 'local';
@@ -132,10 +135,14 @@ const ws = connect(msg => {
     case 'discordMembers': members = msg.members; renderMembers(); renderDiscordUserSelect(); sceneView.setMembers(members); break;
     case 'discordStatus': onDiscordStatus(msg.status); break;
     case 'obsStatus': onObsStatus(msg.status); break;
+    case 'updateProgress': onUpdateProgress(msg); break;
   }
 }, (open, code) => {
   if (code === 4001) { location.href = '/login.html'; return; }
-  setPill('#pill-server', open ? 'ok' : 'bad', open ? 'Servidor' : 'Sin servidor');
+  setPill('#pill-server', open ? 'ok' : 'bad', open ? 'Servidor' : updating ? 'Reiniciando…' : 'Sin servidor');
+  // Tras actualizar, el servidor se reinicia: al volver, recargamos el panel para usar los archivos nuevos.
+  if (!open && updating) updating = 'restarting';
+  else if (open && updating === 'restarting') { toast('Actualización instalada. Recargando…'); setTimeout(() => location.reload(), 800); }
 });
 
 function renderTriggerHelp() {
@@ -159,22 +166,63 @@ $('#btn-rotate-key').onclick = run(async () => {
 });
 
 // Versión instalada y aviso de actualización (consulta GitHub una vez cada pocas horas).
-let versionChecked = false;
-async function checkVersion(v) {
+let versionChecked = false, versionInfo = null, updating = false;
+async function checkVersion(v, force = false) {
   if (v) $('#app-version').textContent = `v${v}`;
-  if (versionChecked || mode === 'cloud') return;
+    if ((versionChecked && !force) || mode === 'cloud') return;
   versionChecked = true;
   try {
-    const r = await api('GET', '/api/version');
+    const r = await api('GET', `/api/version${force ? '?force=1' : ''}`);
+    versionInfo = r;
     $('#app-version').textContent = `v${r.version}`;
-    if (r.updateAvailable) {
-      const b = $('#update-badge');
-      b.textContent = `⬆ Nueva versión ${r.latest}`;
-      b.title = 'Descarga la versión nueva desde GitHub (o usa git pull si clonaste el repositorio)';
-      b.href = r.url;
-      b.classList.remove('hidden');
-    }
+    $('#app-version').title = 'Buscar actualizaciones';
+    const b = $('#update-badge');
+    b.textContent = `⬆ Nueva versión ${r.latest}`;
+    b.href = r.url;
+    b.classList.toggle('hidden', !r.updateAvailable);
+    fillUpdateDialog();
   } catch { /* sin conexión */ }
+}
+
+function fillUpdateDialog() {
+  const r = versionInfo;
+  if (!r) return;
+  $('#up-title').textContent = r.updateAvailable ? `Nueva versión ${r.latest}` : 'Onda Studio está al día';
+  $('#up-versions').textContent = r.latest ? `Tienes la ${r.version} · en GitHub está la ${r.latest}` : `Tienes la ${r.version} · no se pudo consultar GitHub`;
+  $('#up-go').textContent = r.updateAvailable ? 'Actualizar ahora' : 'Reinstalar la última versión';
+  $('#up-github').href = r.url;
+}
+
+async function openUpdateDialog() {
+  if (mode === 'cloud') return;
+  fillUpdateDialog();
+  $('#up-status').textContent = '';
+  $('#up-changes').innerHTML = '<span class="muted">Cargando cambios recientes…</span>';
+  $('#update-dialog').showModal();
+  try {
+    const { commits } = await api('GET', '/api/update/changes');
+    $('#up-changes').innerHTML = commits.length
+      ? `<b>Últimos cambios</b><ul>${commits.map(c => `<li>${esc(c.title)} <span class="muted">${c.date ? new Date(c.date).toLocaleDateString() : ''}</span></li>`).join('')}</ul>`
+      : '';
+  } catch { $('#up-changes').innerHTML = ''; }
+}
+$('#update-badge').addEventListener('click', e => { if (mode !== 'cloud') { e.preventDefault(); openUpdateDialog(); } });
+$('#app-version').addEventListener('click', openUpdateDialog);
+$('#up-close').onclick = () => $('#update-dialog').close();
+$('#up-check').onclick = run(async () => { $('#up-status').textContent = 'Buscando…'; await checkVersion(null, true); $('#up-status').textContent = ''; });
+$('#up-go').onclick = run(async () => {
+  if (!confirm('Se descargará la última versión desde GitHub y la app se reiniciará. ¿Continuar?')) return;
+  updating = true;
+  $('#up-go').disabled = true;
+  $('#up-status').className = 'status-line';
+  $('#up-status').textContent = 'Empezando…';
+  try { await api('POST', '/api/update'); } catch (e) { updating = false; $('#up-go').disabled = false; throw e; }
+});
+function onUpdateProgress(msg) {
+  const el = $('#up-status');
+  el.textContent = msg.text;
+  el.className = `status-line${msg.error ? ' bad' : ''}`;
+  if (msg.error) { updating = false; $('#up-go').disabled = false; }
 }
 
 function setPill(sel, cls, text) {
@@ -247,6 +295,43 @@ $('#btn-new-avatar').onclick = () => createAvatar();
 
 // Personajes de ejemplo: cada uno se añade una sola vez; si ya está en la lista, el botón lo abre.
 // Se reconoce por su imagen de reposo, así también cuentan los que se añadieron en el primer inicio.
+// ---- paquete de imágenes: el servidor arma el avatar según el nombre de cada archivo ----
+const SLOT_NAMES = { idle: 'callado', talking: 'hablando', idleBlink: 'parpadeo', talkingBlink: 'hablando con parpadeo', shouting: 'grito', muted: 'silenciado' };
+async function uploadPack(files, fromFolder) {
+  files = [...files].filter(f => /\.(png|gif|webp|jpe?g|zip)$/i.test(f.name));
+  if (!files.length) { toast('No hay imágenes (PNG, GIF, WEBP, JPG) ni .zip en lo que elegiste.', true); return; }
+  const fd = new FormData();
+  const paths = files.map(f => f.webkitRelativePath || f.name);
+  for (const f of files) fd.append('files', f);
+  fd.append('paths', JSON.stringify(paths));
+  const first = paths[0].split('/');
+  // Nombre: la carpeta, el .zip, o el prefijo común de los archivos (Michi_callado.png, Michi_hablando.png → «Michi»).
+  const heads = files.map(f => f.name.replace(/\.[^.]+$/, '').split(/[_\-\s.]+/)[0]);
+  const common = files.length > 1 && heads.every(h => h.toLowerCase() === heads[0].toLowerCase()) ? heads[0] : '';
+  fd.append('name', fromFolder && first.length > 1 ? first[0] : files.length === 1 ? files[0].name.replace(/\.[^.]+$/, '') : common || 'Avatar');
+  toast('Subiendo paquete…');
+  const res = await fetch('/api/avatars/pack', { method: 'POST', body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'No se pudo subir el paquete');
+  const list = data.avatars || [];
+  if (!list.length) throw new Error('No se pudo armar ningún avatar con esas imágenes.');
+  const a = list[0];
+  const desc = x => `“${x.name}”: ${x.slots.map(k => SLOT_NAMES[k] || k).join(', ')}${x.expressions ? ` + ${x.expressions} expresión${x.expressions === 1 ? '' : 'es'}` : ''}`;
+  toast(list.length === 1 ? `Avatar ${desc(a)}` : `${list.length} avatares creados: ${list.map(x => `“${x.name}”`).join(', ')}`);
+  await new Promise(r => setTimeout(r, 300));
+  if (config.avatars.some(x => x.id === a.id)) { selectAvatar(a.id); renderAvatarList(); }
+}
+$('#btn-pack').onclick = () => $('#pack-files').click();
+$('#btn-pack-folder').onclick = () => $('#pack-folder').click();
+$('#pack-files').addEventListener('change', run(async e => { await uploadPack(e.target.files, false); e.target.value = ''; }));
+$('#pack-folder').addEventListener('change', run(async e => { await uploadPack(e.target.files, true); e.target.value = ''; }));
+{
+  const box = $('#pack-drop');
+  box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('over'); });
+  box.addEventListener('dragleave', () => box.classList.remove('over'));
+  box.addEventListener('drop', run(async e => { e.preventDefault(); box.classList.remove('over'); await uploadPack(e.dataTransfer.files, false); }));
+}
+
 const sampleInList = s => config?.avatars.find(a => a.images.idle === s.images.idle);
 let addingSample = false;
 
@@ -1129,6 +1214,85 @@ const itemFlag = (sel, key) => $(sel).addEventListener('change', e => {
 itemFlag('#sp-flip', 'flip');
 itemFlag('#sp-visible', 'visible');
 itemFlag('#sp-absent', 'hideWhenAbsent');
+
+// ---- plantillas de posición ----
+// Encaja un elemento en una caja manteniendo su proporción; ax/ay: 0 = izquierda/arriba, 0.5 = centro, 1 = derecha/abajo.
+function fitItem(it, bx, by, bw, bh, ax = 0.5, ay = 1) {
+  const r = it.h / it.w || 1;
+  let w = bw, h = bw * r;
+  if (h > bh) { h = bh; w = bh / r; }
+  it.w = Math.round(w);
+  it.h = Math.round(h);
+  it.x = Math.round(bx + (bw - w) * ax);
+  it.y = Math.round(by + (bh - h) * ay);
+}
+
+const ANCHORS = { tl: [0, 0], tc: [0.5, 0], tr: [1, 0], ml: [0, 0.5], mc: [0.5, 0.5], mr: [1, 0.5], bl: [0, 1], bc: [0.5, 1], br: [1, 1] };
+function anchorItem(it, key) {
+  const [ax, ay] = ANCHORS[key];
+  const { width: W, height: H } = sceneDraft, m = Math.round(Math.min(W, H) * 0.025);
+  it.x = Math.round(m + (W - 2 * m - it.w) * ax);
+  // Abajo pegado al borde: los avatares suelen "apoyarse" en la parte inferior.
+  it.y = ay === 1 ? H - it.h : Math.round(m + (H - 2 * m - it.h) * ay);
+}
+
+function applyTemplate(name) {
+  const items = sceneDraft.items.filter(i => i.visible);
+  if (!items.length) { toast('No hay avatares visibles en la escena.', true); return; }
+  const { width: W, height: H } = sceneDraft, n = items.length, m = Math.round(Math.min(W, H) * 0.025);
+  if (name === 'row') {
+    const cw = (W - 2 * m) / n, ch = Math.min(H * 0.55, cw * 1.2);
+    items.forEach((it, i) => fitItem(it, m + i * cw, H - ch, cw, ch));
+  } else if (name === 'main') {
+    const [main, ...rest] = items;
+    fitItem(main, m, H * 0.2, W * 0.5, H * 0.8, 0, 1);
+    if (rest.length) {
+      const x0 = W * 0.52, cw = (W - m - x0) / rest.length, ch = Math.min(H * 0.38, cw * 1.2);
+      rest.forEach((it, i) => fitItem(it, x0 + i * cw, H - ch, cw, ch));
+    }
+  } else if (name === 'corners') {
+    const bw = W * 0.3, bh = H * 0.42;
+    const spots = [[m, m, 0, 0], [W - m - bw, m, 1, 0], [m, H - bh, 0, 1], [W - m - bw, H - bh, 1, 1]];
+    items.forEach((it, i) => { const [x, y, ax, ay] = spots[i % 4]; fitItem(it, x, y, bw, bh, ax, ay); });
+  } else if (name === 'sides') {
+    const left = items.filter((_, i) => i % 2 === 0), right = items.filter((_, i) => i % 2 === 1);
+    for (const [list, x, ax] of [[left, m, 0], [right, W - m - W * 0.28, 1]]) {
+      const ch = (H - m) / Math.max(1, list.length);
+      list.forEach((it, i) => fitItem(it, x, H - (i + 1) * ch, W * 0.28, ch, ax, 1));
+    }
+  } else if (name === 'center') {
+    const bw = Math.min(W * 0.6, (W * 0.8) / n), bh = H * 0.7, x0 = (W - bw * n) / 2;
+    items.forEach((it, i) => fitItem(it, x0 + i * bw, H - bh, bw, bh));
+  } else if (name === 'grid') {
+    const cols = Math.ceil(Math.sqrt(n * (W / H) / 1.3)) || 1, rows = Math.ceil(n / cols);
+    const cw = (W - 2 * m) / cols, ch = (H - 2 * m) / rows;
+    items.forEach((it, i) => fitItem(it, m + (i % cols) * cw, m + Math.floor(i / cols) * ch, cw, ch, 0.5, 0.5));
+  }
+  sceneChanged();
+  fillItemValues();
+}
+document.querySelectorAll('#scene-templates button').forEach(b => b.addEventListener('click', () => sceneDraft && applyTemplate(b.dataset.t)));
+document.querySelectorAll('#sp-anchor button').forEach(b => b.addEventListener('click', () => {
+  const it = selectedItem();
+  if (!it) return;
+  anchorItem(it, b.dataset.a);
+  sceneView.relayout(it.id);
+  fillItemValues();
+  saveScene();
+}));
+document.querySelectorAll('#sp-size button').forEach(b => b.addEventListener('click', () => {
+  const it = selectedItem();
+  if (!it) return;
+  // Cambia el tamaño manteniendo el punto de apoyo (centro de la base) y sin salirse del lienzo.
+  const { width: W, height: H } = sceneDraft, k = Number(b.dataset.s);
+  const cx = it.x + it.w / 2, bottom = it.y + it.h;
+  fitItem(it, 0, 0, W * (k === 1 ? 1 : k * 1.2), H * k);
+  it.x = Math.round(Math.max(0, Math.min(W - it.w, cx - it.w / 2)));
+  it.y = Math.round(Math.max(0, Math.min(H - it.h, bottom - it.h)));
+  sceneView.relayout(it.id);
+  fillItemValues();
+  saveScene();
+}));
 
 function moveItem(toFront) {
   const it = selectedItem();

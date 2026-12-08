@@ -1,0 +1,33 @@
+/* Chat en pantalla: lienzo de 1920x1080 escalado desde fuera. */
+.co-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; pointer-events: none; font-family: 'Poppins', 'Segoe UI', system-ui, sans-serif; }
+
+/* ---------- stickers ---------- */
+.co-sticker { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 6px; will-change: transform, opacity; }
+.co-sticker img { display: block; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0,0,0,.45)); animation: co-wobble 2.6s ease-in-out .7s infinite; }
+.co-sticker .who { font: 700 18px/1 'Poppins', system-ui, sans-serif; color: #fff; padding: 5px 11px; border-radius: 99px; background: rgba(12,14,22,.72); text-shadow: none; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+@keyframes co-wobble { 0%, 100% { transform: rotate(-4deg) scale(1); } 50% { transform: rotate(4deg) scale(1.04); } }
+
+/* ---------- globos de texto ---------- */
+.co-text { position: absolute; max-width: 620px; padding: 16px 22px 18px; border-radius: 22px 22px 22px 6px; color: #fff;
+  background: linear-gradient(160deg, rgba(20,22,32,.92), rgba(20,22,32,.8)); box-shadow: 0 16px 40px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.1); }
+.co-text::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 5px; border-radius: 0 4px 4px 0; background: var(--c, #9b8cff); }
+.co-text .who { font-size: 18px; font-weight: 800; color: var(--c, #9b8cff); margin-bottom: 2px; display: flex; align-items: center; gap: 8px; }
+.co-text .who i { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #fff; opacity: .55; }
+.co-text .msg { font-size: 30px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.co-text .msg img { height: 1.4em; vertical-align: -.3em; margin: 0 .08em; }
+
+/* ---------- racha de emotes ---------- */
+.co-streak { position: absolute; right: 48px; top: 50%; display: flex; align-items: center; gap: 18px; transform: translateY(-50%); }
+.co-streak img { width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 12px 22px rgba(0,0,0,.5)); }
+.co-streak .num { display: flex; flex-direction: column; align-items: flex-start; line-height: .9; }
+.co-streak .x { font-size: 120px; font-weight: 900; color: #fff; letter-spacing: -.03em; text-shadow: 0 6px 0 rgba(0,0,0,.25), 0 0 30px var(--glow, rgba(255,210,63,.6)); -webkit-text-stroke: 3px rgba(0,0,0,.25); }
+.co-streak .lbl { font-size: 26px; font-weight: 800; letter-spacing: .3em; color: var(--glow-solid, #ffd23f); text-transform: uppercase; padding-left: 6px; }
+.co-streak .ring { position: absolute; left: 75px; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%; border: 6px solid var(--glow-solid, #ffd23f); opacity: 0; }
+.co-streak.bump img { animation: co-bump .45s cubic-bezier(.34,1.56,.64,1); }
+.co-streak.bump .x { animation: co-num .45s cubic-bezier(.34,1.56,.64,1); }
+.co-streak.bump .ring { animation: co-ring .6s ease-out; }
+.co-streak.hot img { animation: co-shake .25s linear infinite; }
+@keyframes co-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35) rotate(-8deg); } 100% { transform: scale(1); } }
+@keyframes co-num { 0% { transform: scale(1); } 40% { transform: scale(1.4); } 100% { transform: scale(1); } }
+@keyframes co-ring { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes co-shake { 0%, 100% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-3px, 2px) rotate(-3deg); } 75% { transform: translate(3px, -2px) rotate(3deg); } }

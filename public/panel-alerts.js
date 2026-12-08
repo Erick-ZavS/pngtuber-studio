@@ -292,6 +292,10 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
         </div>
         ${v.music ? `<label>Volumen de la música<input type="range" data-k="musicVolume" min="0" max="1" step="0.05" value="${v.musicVolume}"></label>` : ''}
 
+        <h4>Extras</h4>
+        <label class="check" title="Lee en voz alta el mensaje que escribió quien envió la alerta (usa la voz configurada abajo)"><input type="checkbox" data-k="tts" ${v.tts ? 'checked' : ''}> Leer el mensaje en voz alta (TTS)</label>
+        <label class="check" title="Los emotes del mensaje (o los más usados en el chat) caen por la pantalla"><input type="checkbox" data-k="emoteRain" ${v.emoteRain ? 'checked' : ''}> Lluvia de emotes</label>
+
         <div class="row gap mt wrap"><span class="grow"></span>
           <button class="btn sm ghost danger" id="al-reset-all" title="Todas las alertas vuelven al diseño incluido">Restablecer todas</button>
           <button class="btn sm ghost danger" id="al-reset">Restablecer «${esc(def.label)}»</button>
@@ -447,8 +451,49 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
     };
   }
 
+  // ---------------- voz (TTS) ----------------
+  let voicesLoaded = false;
+  async function loadVoices() {
+    if (voicesLoaded) return;
+    voicesLoaded = true;
+    try {
+      const r = await api('GET', '/api/tts/voices');
+      const sel = $('#tts-voice');
+      sel.innerHTML = '<option value="">Predeterminada de Windows</option>' + r.voices.map(v => `<option value="${esc(v.name)}">${esc(v.name)}${v.lang ? ` · ${esc(v.lang)}` : ''}</option>`).join('');
+      sel.value = draft?.tts.voice || '';
+      $('#tts-note').textContent = r.available
+        ? (r.voices.length ? '' : 'No se encontraron voces de Windows; se usará la del navegador.')
+        : 'La voz de Windows no está disponible en este equipo; se usará la voz del navegador/OBS.';
+    } catch { voicesLoaded = false; }
+  }
+  function fillTts() {
+    if (!draft) return;
+    const t = draft.tts;
+    if (document.activeElement !== $('#tts-voice')) $('#tts-voice').value = t.voice;
+    $('#tts-rate').value = t.rate;
+    $('#tts-volume').value = t.volume;
+    if (document.activeElement !== $('#tts-template')) $('#tts-template').value = t.template;
+    $('#tts-max').value = t.maxChars;
+    loadVoices();
+  }
+  $('#tts-voice').onchange = e => { draft.tts.voice = e.target.value; changed({ canvas: false }); };
+  $('#tts-rate').oninput = e => { draft.tts.rate = Number(e.target.value); changed({ canvas: false }); };
+  $('#tts-volume').oninput = e => { draft.tts.volume = Number(e.target.value); changed({ canvas: false }); };
+  $('#tts-template').oninput = e => { draft.tts.template = e.target.value; changed({ canvas: false }); };
+  $('#tts-max').onchange = e => { draft.tts.maxChars = Math.max(20, Math.min(500, Number(e.target.value) || 200)); changed({ canvas: false }); };
+  $('#tts-test').onclick = run(async () => {
+    const text = (draft.tts.template || '{message}').replace('{user}', 'Espectador').replace('{message}', '¡Hola! Así suena la voz de las alertas.').replace(/\{\w+\}/g, '');
+    const r = await api('POST', '/api/tts', { text, voice: draft.tts.voice, rate: draft.tts.rate });
+    const vol = draft.tts.volume * draft.volume;
+    if (r.url) { const a = new Audio(r.url); a.volume = vol; await a.play(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-MX'; u.volume = vol; u.rate = 1 + draft.tts.rate / 10;
+    speechSynthesis.speak(u);
+  });
+
   // ---------------- barra superior ----------------
   function fillGlobal() {
+    fillTts();
     $('#al-enabled').checked = draft.enabled;
     $('#al-volume').value = draft.volume;
     $('#al-gap').value = draft.gapMs;

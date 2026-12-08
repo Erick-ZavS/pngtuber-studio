@@ -1,7 +1,7 @@
 // Dibuja y reproduce alertas (Twitch / Kick) dentro de un lienzo de 1920x1080.
 // Lo usan el overlay de OBS (alerts.html) y la vista previa del panel.
 import { ALERT_CANVAS, ALERT_TYPES, pickVariant } from './defaults.js';
-import { runEffect } from './alert-fx.js';
+import { runEffect, loadImages } from './alert-fx.js';
 import { playSound, playMusic } from './alert-sfx.js';
 
 export { playSound, playMusic };
@@ -274,6 +274,44 @@ function animate(el, name, out) {
   return Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, dur + 250))]);
 }
 
+// ---------------- voz (TTS) ----------------
+// Intenta la voz de Windows del servidor (/api/tts); si no hay, usa la del navegador.
+// Devuelve { done: Promise, stop() }.
+function speak(text, tts, volume) {
+  let stopped = false, audio = null, finish;
+  const done = new Promise(r => { finish = r; });
+  const browserVoice = () => {
+    if (stopped || !('speechSynthesis' in window)) return finish();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-MX';
+    u.volume = Math.max(0, Math.min(1, volume));
+    u.rate = Math.max(0.5, Math.min(2, 1 + (tts.rate || 0) / 10));
+    u.onend = u.onerror = () => finish();
+    speechSynthesis.speak(u);
+  };
+  fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => {
+      if (stopped) return finish();
+      if (!d?.url) return browserVoice();
+      audio = new Audio(d.url);
+      audio.volume = Math.max(0, Math.min(1, volume));
+      audio.onended = () => finish();
+      audio.onerror = () => browserVoice();
+      audio.play().catch(() => browserVoice());
+    })
+    .catch(browserVoice);
+  return {
+    done,
+    stop() {
+      stopped = true;
+      audio?.pause();
+      if ('speechSynthesis' in window) speechSynthesis.cancel();
+      finish();
+    }
+  };
+}
+
 // ---------------- cola de alertas ----------------
 export class AlertPlayer {
   // stage: elemento del lienzo (1920x1080 en coordenadas CSS, escalado por fuera).
@@ -316,6 +354,7 @@ export class AlertPlayer {
     const v = pickVariant(t, alert.amount);
     let skipped = false, wake;
     const sleep = ms => new Promise(r => { wake = r; setTimeout(r, ms); });
+    const rainImgs = v.emoteRain && alert.emotes?.length ? loadImages(alert.emotes) : null;
     this.current = { skip: () => { skipped = true; wake?.(); } };
     this.onChange(true);
 
@@ -333,9 +372,24 @@ export class AlertPlayer {
     const withSound = this.sound();
     const audio = withSound ? playSound(v.sound, v.volume * (cfg.volume ?? 1)) : null;
     const music = withSound ? playMusic(v.music, v.musicVolume * (cfg.volume ?? 1)) : null;
+    const rain = rainImgs ? runEffect(this.stage, 'emotes', {
+      box: { x: v.x, y: v.y, w: v.w, h: v.h }, intensity: Math.max(0.6, v.intensity), duration: v.duration, images: rainImgs
+    }) : null;
     await animate(el, v.animIn, false);
-    if (!skipped) await sleep(v.duration);
+    // La voz empieza tras la entrada; la alerta dura lo que sea mayor: su duración o lo que tarde en leerse (máx. +30 s).
+    const voice = withSound && v.tts && alert.ttsText && !skipped
+      ? speak(alert.ttsText, cfg.tts || {}, (cfg.tts?.volume ?? 0.9) * (cfg.volume ?? 1)) : null;
+    if (!skipped) {
+      const started = Date.now();
+      await sleep(v.duration);
+      if (voice && !skipped) {
+        const left = Math.max(0, v.duration + 30000 - (Date.now() - started));
+        await Promise.race([voice.done, sleep(left)]);
+      }
+    }
+    voice?.stop();
     fx.stop();
+    rain?.stop();
     el.classList.add('al-leaving');
     music?.stop();
     await animate(el, v.animOut, true);

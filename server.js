@@ -11,7 +11,14 @@ import { ObsBridge } from './src/obs.js';
 import { TwitchBridge } from './src/twitch.js';
 import { KickBridge } from './src/kick.js';
 import { KickRelay } from './src/kick-relay.js';
-import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
+import { TwitchChat, twitchEmoteUrl } from './src/chat.js';
+import { ChatFeatures } from './src/chat-features.js';
+import { MusicBot } from './src/music.js';
+import { Tts, ttsText } from './src/tts.js';
+import { updateApp, relaunch } from './src/updater.js';
+import { classify, groupByFolder, unzip, IMG } from './src/avatar-pack.js';
+import os from 'node:os';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -39,6 +46,8 @@ const obs = new ObsBridge();
 const twitch = new TwitchBridge();
 const kick = new KickBridge();
 const kickRelay = new KickRelay();
+const twitchChat = new TwitchChat();
+const tts = new Tts(path.join(DATA, 'tts'));
 
 // ---- Estado en tiempo real ----
 // fuente ('mic' | 'discord:<id>') -> { speaking, level, muted }
@@ -97,6 +106,56 @@ app.post('/api/upload', upload.single('file'), (req, res) => {
   res.json({ url: `/uploads/${req.file.filename}` });
 });
 
+// ---- Paquete de imágenes (varios archivos, una carpeta o un ZIP) -> avatares ----
+const packUpload = multer({
+  dest: path.join(os.tmpdir(), 'onda-pack-upload'),
+  limits: { fileSize: 60 * 1024 * 1024, files: 300 },
+  fileFilter: (_req, file, cb) => cb(null, IMG.test(file.originalname) || /\.zip$/i.test(file.originalname))
+});
+app.post('/api/avatars/pack', packUpload.array('files', 300), wrap(async req => {
+  const files = req.files || [];
+  let paths = [];
+  try { paths = JSON.parse(req.body?.paths || '[]'); } catch { /* sin rutas */ }
+  const packName = String(req.body?.name || 'Avatar').replace(/\.zip$/i, '').slice(0, 60) || 'Avatar';
+  const entries = []; // { rel, file }
+  const temps = files.map(f => f.path);
+  try {
+    for (const [i, f] of files.entries()) {
+      const rel = String(paths[i] || f.originalname).replace(/\\/g, '/').replace(/^\/+/, '');
+      if (/\.zip$/i.test(f.originalname)) {
+        const z = await unzip(f.path);
+        temps.push(z.dir);
+        const base = f.originalname.replace(/\.zip$/i, '');
+        for (const r of z.files) entries.push({ rel: `${base}/${r}`, file: path.join(z.dir, r) });
+      } else entries.push({ rel, file: f.path });
+    }
+    if (!entries.length) throw new Error('El paquete no tiene imágenes (PNG, GIF, WEBP o JPG).');
+    const byRel = new Map(entries.map(e => [e.rel, e.file]));
+    const created = [];
+    for (const [name, rels] of groupByFolder(entries.map(e => e.rel), packName)) {
+      if (created.length >= 20) break;
+      const { images, expressions } = classify(rels);
+      const store = rel => {
+        if (!rel) return '';
+        const ext = path.extname(rel).toLowerCase().replace(/[^.a-z0-9]/g, '') || '.png';
+        const fname = `${Date.now().toString(36)}-${uid()}${ext}`;
+        fs.copyFileSync(byRel.get(rel), path.join(UPLOADS, fname));
+        return `/uploads/${fname}`;
+      };
+      const a = newAvatar(name);
+      for (const [slot, rel] of Object.entries(images)) a.images[slot] = store(rel);
+      a.expressions = expressions.map(e => ({ id: uid(), name: e.name.slice(0, 40), key: '', idle: store(e.idle), talking: store(e.talking) }));
+      const avatar = normalizeAvatar(a);
+      cfg().avatars.push(avatar);
+      created.push({ id: avatar.id, name: avatar.name, slots: Object.keys(images).filter(k => images[k]), expressions: avatar.expressions.length, files: rels.length });
+    }
+    configChanged();
+    return { avatars: created };
+  } finally {
+    for (const t of temps) fs.rmSync(t, { recursive: true, force: true });
+  }
+}));
+
 app.post('/api/avatars', wrap(req => {
   const a = req.body?.template ? normalizeAvatar({ ...req.body.template, id: uid() }) : newAvatar(req.body?.name || `Avatar ${cfg().avatars.length + 1}`);
   cfg().avatars.push(a);
@@ -152,7 +211,7 @@ app.put('/api/settings/:section', wrap(req => {
   const section = req.params.section;
   if (!['mic', 'discord', 'obs', 'twitch', 'kick'].includes(section) || !isObj(req.body)) throw new Error('Sección inválida.');
   const patch = { ...req.body };
-  delete patch.auth; delete patch.login; // la sesión de Twitch solo la cambia el propio inicio de sesión
+  delete patch.auth; delete patch.login; delete patch.canChat; // la sesión de Twitch solo la cambia el propio inicio de sesión
   // Los secretos solo se cambian si llegan con valor.
   if (section === 'discord' && !patch.token) delete patch.token;
   if (section === 'obs' && patch.password === undefined) delete patch.password;
@@ -205,9 +264,22 @@ app.post('/api/obs/add-source', wrap(async req => {
   const { width, height } = cfg().obs;
   let name, url;
   let w = width, h = height;
+  let audio = false;
   if (kind === 'alerts') {
     name = 'Onda - Alertas';
     url = `${BASE_URL}/alerts.html`;
+    w = 1920; h = 1080;
+  } else if (kind === 'chat') {
+    name = 'Onda - Chat en pantalla';
+    url = `${BASE_URL}/chat-overlay.html`;
+    w = 1920; h = 1080;
+  } else if (kind === 'music') {
+    name = 'Onda - Música';
+    url = `${BASE_URL}/music.html`;
+    w = 1920; h = 1080; audio = true;
+  } else if (kind === 'music-card') {
+    name = 'Onda - Tarjeta de música';
+    url = `${BASE_URL}/music.html?audio=0`;
     w = 1920; h = 1080;
   } else if (kind === 'group') {
     name = 'PNGTuber - Grupo Discord';
@@ -224,7 +296,7 @@ app.post('/api/obs/add-source', wrap(async req => {
     name = `PNGTuber - ${a.name}`;
     url = `${BASE_URL}/overlay.html?avatar=${a.id}`;
   }
-  const r = await obs.upsertBrowserSource({ name, url, width: w, height: h });
+  const r = await obs.upsertBrowserSource({ name, url, width: w, height: h, audio });
   return { ok: true, name, ...r };
 }));
 app.post('/api/obs/refresh', wrap(async () => ({ count: await obs.refreshSources(BASE_URL) })));
@@ -241,12 +313,23 @@ function pushAlert(ev, { force = false } = {}) {
     if (!a.enabled || !t.enabled || t.platforms[ev.platform] === false) return null;
     if ((Number(ev.amount) || 0) < t.minAmount) return null;
   }
+  const rawMessage = String(ev.message || '').slice(0, 500);
   const alert = {
     id: uid(), at: Date.now(), type: ev.type, platform: ev.platform,
     user: String(ev.user || '').slice(0, 60), amount: Number(ev.amount) || 0,
-    tier: String(ev.tier || ''), message: String(ev.message || '').slice(0, 500),
-    reward: String(ev.reward || '').slice(0, 100), test: !!ev.test
+    tier: String(ev.tier || ''), message: rawMessage.replace(/\[emote:\d+:([^\]]+)\]/g, '$1'),
+    reward: String(ev.reward || '').slice(0, 100), test: !!ev.test,
+    emotes: chatFeatures.emotesFor(rawMessage)
   };
+  // Las pruebas sin emotes recientes en el chat usan unos emotes clásicos de Twitch para ver la lluvia.
+  if (alert.test && !alert.emotes.length) alert.emotes = [25, 354, 86, 41, 245].map(twitchEmoteUrl);
+  // Texto a voz: se prepara ya para que esté listo cuando la alerta salga en pantalla.
+  const tt = a.tts;
+  const text = ttsText(tt.template, alert, tt.maxChars);
+  if (text) {
+    alert.ttsText = text;
+    if (tts.available) tts.speak(text, tt).catch(e => console.warn('[tts]', e.message));
+  }
   if (!alert.test) {
     alertHistory.unshift(alert);
     alertHistory.length = Math.min(alertHistory.length, 50);
@@ -288,9 +371,13 @@ app.get('/api/trigger/alerts/:action', wrap(req => alertControl(req.params.actio
 twitch.on('status', s => broadcast({ type: 'twitchStatus', status: s }));
 twitch.on('alert', ev => pushAlert(ev));
 twitch.on('tokens', auth => {
+  const before = cfg().twitch.auth?.login;
   cfg().twitch.auth = auth;
   if (auth) cfg().twitch.clientId = auth.clientId;
   configChanged();
+  // El chat usa el mismo inicio de sesión: si solo se renovó el token, se actualiza sin reconectar.
+  if (auth && before === auth.login && twitchChat.auth) twitchChat.auth = auth;
+  else connectTwitchChat();
 });
 app.post('/api/twitch/login', wrap(async req => {
   const clientId = String(req.body?.clientId || cfg().twitch.clientId || '').trim();
@@ -343,6 +430,80 @@ app.post('/api/kick/relay', wrap(req => {
   return { relayUrl: k.relayUrl, hasRelayKey: !!k.relayKey };
 }));
 
+// ---- Texto a voz ----
+app.get('/api/tts/voices', wrap(async () => ({ available: tts.available, voices: await tts.voices() })));
+app.post('/api/tts', wrap(async req => {
+  const tt = cfg().alerts.tts;
+  const text = String(req.body?.text || '').slice(0, 500);
+  const file = await tts.speak(text, { voice: req.body?.voice ?? tt.voice, rate: req.body?.rate ?? tt.rate }).catch(e => { console.warn('[tts]', e.message); return null; });
+  return { url: file ? `/tts/${file}` : null };
+}));
+app.use('/tts', express.static(path.join(DATA, 'tts'), { maxAge: '1h' }));
+
+// ---- Chat de Twitch / Kick ----
+function reply(platform, text) {
+  if (platform === 'twitch') twitchChat.say(text);
+  // Kick: responder en el chat necesita la API oficial con inicio de sesión; de momento solo se lee.
+}
+const music = new MusicBot({ cfg: () => cfg().music, reply });
+const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music });
+music.on('state', st => broadcast({ type: 'music', state: st }));
+music.on('notice', text => broadcast({ type: 'musicNotice', text }));
+twitchChat.on('status', s => broadcast({ type: 'chatStatus', status: s }));
+twitchChat.on('message', m => chatFeatures.onMessage(m));
+kick.on('chat', m => chatFeatures.onMessage(m));
+
+function connectTwitchChat() {
+  const c = cfg();
+  const channel = c.chat.twitchChannel || c.twitch.auth?.login || '';
+  if (!c.chat.enabled || !channel) { twitchChat.disconnect(); return; }
+  const auth = c.twitch.auth && c.twitch.auth.login === channel ? c.twitch.auth : null;
+  try { twitchChat.connect(channel, auth); } catch (e) { console.warn('[chat]', e.message); }
+}
+app.put('/api/chat', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  const prev = cfg().chat;
+  cfg().chat = normalizeChat({ ...prev, ...req.body });
+  configChanged();
+  if (prev.twitchChannel !== cfg().chat.twitchChannel || prev.enabled !== cfg().chat.enabled) connectTwitchChat();
+  return cfg().chat;
+}));
+app.post('/api/chat/reconnect', wrap(() => connectTwitchChat()));
+// Probar las funciones del chat sin tener a nadie escribiendo.
+app.post('/api/chat/test', wrap(req => {
+  const text = String(req.body?.text || '').slice(0, 300);
+  const emote = { t: 'emote', name: 'Kappa', url: 'https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/3.0' };
+  const parts = [];
+  for (const w of text.split(/(\s+)/)) parts.push(w === 'Kappa' ? emote : { t: 'text', v: w });
+  chatFeatures.onMessage({ id: uid(), platform: req.body?.platform === 'kick' ? 'kick' : 'twitch', user: String(req.body?.user || 'Espectador_Prueba').slice(0, 25), color: '#9b8cff', text, parts, roles: { broadcaster: true, mod: false, vip: false, sub: true } });
+}));
+
+// ---- Música ----
+app.put('/api/music', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().music = normalizeMusic({ ...cfg().music, ...req.body });
+  configChanged();
+  music.changed();
+  return cfg().music;
+}));
+app.post('/api/music/:action', wrap(async req => {
+  const b = req.body || {};
+  switch (req.params.action) {
+    case 'add': return music.add(b.query);
+    case 'skip': return music.skip();
+    case 'pause': return music.setPaused(true);
+    case 'resume': return music.setPaused(false);
+    case 'clear': return music.clear();
+    case 'remove': return music.remove(String(b.id));
+    case 'up': return music.move(String(b.id), -1);
+    case 'down': return music.move(String(b.id), 1);
+    case 'ended': return music.ended(String(b.id));
+    case 'error': return music.failed(String(b.id), Number(b.code));
+    case 'duration': return music.duration(String(b.id), Number(b.seconds));
+    default: throw new Error('Acción inválida.');
+  }
+}));
+
 // ---- Versión y actualizaciones ----
 const REPO = 'Erick-ZavS/pngtuber-studio';
 let latest = { version: '', checkedAt: 0 };
@@ -351,6 +512,38 @@ const newer = (a, b) => {
   for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
   return false;
 };
+// Instalar la última versión desde GitHub y reiniciar.
+let updating = false;
+app.get('/api/update/changes', wrap(async () => {
+  const r = await fetch(`https://api.github.com/repos/${REPO}/commits?per_page=8`, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(6000) });
+  if (!r.ok) return { commits: [] };
+  const list = await r.json();
+  return { commits: list.map(c => ({ title: String(c.commit?.message || '').split('\n')[0], date: c.commit?.author?.date })) };
+}));
+app.post('/api/update', wrap(async () => {
+  if (updating) throw new Error('Ya se está actualizando.');
+  updating = true;
+  const progress = text => broadcast({ type: 'updateProgress', text });
+  try {
+    const version = await updateApp({ root: ROOT, repo: REPO, progress });
+    progress(`Listo: versión ${version}. Reiniciando…`);
+    setTimeout(restartApp, 600);
+    return { version };
+  } catch (e) {
+    broadcast({ type: 'updateProgress', text: e.message, error: true });
+    throw e;
+  } finally { updating = false; }
+}));
+function restartApp() {
+  store.flush();
+  console.log('\n  Onda Studio se reinició en una ventana nueva. Ya puedes cerrar esta ventana.\n');
+  twitch.disconnect(); kick.disconnect(); kickRelay.disconnect(); twitchChat.disconnect();
+  server.close();
+  for (const c of wss.clients) c.terminate();
+  relaunch(ROOT);
+  setTimeout(() => process.exit(0), 400);
+}
+
 app.get('/api/version', wrap(async req => {
   const force = req.query.force === '1';
   if (force || Date.now() - latest.checkedAt > 6 * 3600 * 1000) {
@@ -389,6 +582,10 @@ function snapshot() {
     kickRelayStatus: kickRelay.status,
     alertHistory,
     alertsPaused,
+    chatStatus: twitchChat.status,
+    chatLog: chatFeatures.log.slice(-30),
+    music: music.state(),
+    ttsAvailable: tts.available,
     version: VERSION
   };
 }
@@ -405,10 +602,20 @@ wss.on('connection', (ws, req) => {
   const origin = req.headers.origin;
   if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) { ws.close(); return; }
   ws.send(JSON.stringify(snapshot()));
+  // Las páginas /music.html cuentan como reproductores (el panel avisa si no hay ninguno o hay varios).
+  const isPlayer = new URL(req.url, 'http://x').searchParams.get('role') === 'music';
+  if (isPlayer) {
+    music.players++;
+    music.changed();
+    ws.on('close', () => { music.players--; music.changed(); });
+  }
   ws.on('message', raw => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
-    if (msg.type === 'level' && typeof msg.source === 'string') {
+    if (msg.type === 'musicProgress' && isPlayer) {
+      // El reproductor informa por dónde va la canción (para las tarjetas «sonando ahora» sin audio).
+      broadcast({ type: 'musicProgress', id: String(msg.id || ''), t: Number(msg.t) || 0, d: Number(msg.d) || 0 });
+    } else if (msg.type === 'level' && typeof msg.source === 'string') {
       const patch = { speaking: !!msg.speaking, shouting: !!msg.shouting && !!msg.speaking, level: Math.max(0, Math.min(1, Number(msg.level) || 0)) };
       if (typeof msg.muted === 'boolean') patch.muted = msg.muted;
       setState(msg.source, patch);
@@ -439,10 +646,17 @@ server.listen(PORT, HOST, async () => {
   }
   if (cfg().obs.autoConnect) obs.connect(cfg().obs).catch(e => console.warn('[obs]', e.message));
   if (cfg().twitch.autoConnect && cfg().twitch.auth) twitch.connect(cfg().twitch.auth).catch(e => console.warn('[twitch]', e.message));
+  connectTwitchChat();
   if (cfg().kick.autoConnect && cfg().kick.channel) kick.connect(cfg().kick.channel).catch(e => console.warn('[kick]', e.message)).finally(connectKickRelay);
 });
 
+let listenRetries = 0;
 server.on('error', err => {
+  // Tras una actualización, la copia anterior puede tardar un momento en liberar el puerto.
+  if (err.code === 'EADDRINUSE' && process.env.ONDA_RESTARTED && listenRetries++ < 20) {
+    setTimeout(() => server.listen(PORT, HOST), 500);
+    return;
+  }
   if (err.code === 'EADDRINUSE') console.error(`El puerto ${PORT} ya está en uso. ¿Ya hay otra copia abierta?`);
   else console.error(err);
   process.exit(1);
@@ -454,6 +668,7 @@ const shutdown = async () => {
   twitch.disconnect();
   kick.disconnect();
   kickRelay.disconnect();
+  twitchChat.disconnect();
   process.exit(0);
 };
 process.on('SIGINT', shutdown);

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, normalizeAlerts } from '../public/shared/defaults.js';
+import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic } from '../public/shared/defaults.js';
 
 // Guarda la configuración en data/config.json (escritura atómica y con retardo).
 export class Store {
@@ -19,6 +19,8 @@ export class Store {
     this.config.avatars = (this.config.avatars || []).map(normalizeAvatar);
     this.config.scenes = (this.config.scenes || []).map(normalizeScene);
     this.config.alerts = normalizeAlerts(this.config.alerts);
+    this.config.chat = normalizeChat(this.config.chat);
+    this.config.music = normalizeMusic(this.config.music);
   }
 
   save() {
@@ -42,6 +44,7 @@ export class Store {
     delete c.obs.password;
     const t = c.twitch.auth;
     c.twitch.login = t?.login || '';
+    c.twitch.canChat = !!t?.scopes?.includes('chat:edit');
     delete c.twitch.auth;
     c.kick.hasRelayKey = !!c.kick.relayKey;
     delete c.kick.relayKey;

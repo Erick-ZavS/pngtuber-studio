@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import crypto from 'node:crypto';
 import WebSocket from 'ws';
+import { kickParts } from './chat.js';
 
 // Conexión con Kick usando el canal público en tiempo real que usa la propia web de kick.com
 // (Centrifugo con token de invitado). No necesita cuenta ni claves, pero es una API no oficial:
@@ -159,6 +160,21 @@ export class KickBridge extends EventEmitter {
     const ev = String(msg?.event || '').replace(/^App\\Events\\/, '');
     const d = parse(msg?.data) || {};
     let alert = null;
+    if (ev === 'ChatMessageEvent') {
+      const s = d.sender || {};
+      const badges = (s.identity?.badges || []).map(b => b.type);
+      const content = String(d.content || '');
+      if (!content || this.dedupe(`chat:${d.id}`)) return;
+      this.emit('chat', {
+        id: d.id, platform: 'kick', user: s.username || '', color: s.identity?.color || '',
+        text: content.replace(/\[emote:\d+:([^\]]+)\]/g, '$1'), parts: kickParts(content),
+        roles: {
+          broadcaster: badges.includes('broadcaster'), mod: badges.includes('moderator'),
+          vip: badges.includes('vip'), sub: badges.includes('subscriber') || badges.includes('og') || badges.includes('founder')
+        }
+      });
+      return;
+    }
     if (ev === 'SubscriptionEvent') {
       alert = { type: 'sub', user: d.username, amount: Number(d.months) || 1 };
     } else if (ev === 'GiftedSubscriptionsEvent') {

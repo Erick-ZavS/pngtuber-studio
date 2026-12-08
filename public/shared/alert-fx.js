@@ -186,6 +186,17 @@ const DRAW = {
     g.fillStyle = grd;
     g.fillRect(0, 0, W, H);
   },
+  emote(g, p, k) {
+    if (!p.img.complete || !p.img.naturalWidth) return;
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = k < 0.06 ? k / 0.06 : fadeOut(k);
+    const r = p.img.naturalHeight / p.img.naturalWidth || 1;
+    g.save();
+    g.translate(p.x, p.y);
+    g.rotate(Math.sin(p.age * 2 + p.phase) * 0.3);
+    g.drawImage(p.img, -p.size / 2, -p.size * r / 2, p.size, p.size * r);
+    g.restore();
+  },
   rocket(g, p) {
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha = 1;
@@ -281,6 +292,18 @@ const EFFECTS = {
     if (coins) em.push(e.emit({ delay: 400, ms: Math.min(ms, 5000), rate: 28 * k, spawn: rainCoin(1.1) }));
     return em;
   },
+  // Lluvia de emotes del chat: estallido inicial y luego caen desde arriba
+  emotes(e, { box, k, ms, images }) {
+    if (!images?.length) return [];
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    for (let i = 0; i < Math.round(14 * k); i++) {
+      const a = rand(-Math.PI * 0.95, -Math.PI * 0.05), s = rand(500, 1100);
+      e.add({ kind: 'emote', img: pickOf(images), x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 0.985, grav: 1100, life: 3.5, size: rand(56, 96), phase: rand(0, TAU) });
+    }
+    return [e.emit({
+      delay: 300, ms: Math.min(ms, 9000), rate: 9 * k, spawn: en => en.add({ back: true, kind: 'emote', img: pickOf(images), x: rand(40, W - 40), y: -60, vx: rand(-40, 40), vy: rand(160, 320), drag: 0.995, grav: 260, life: 7, size: rand(48, 92), phase: rand(0, TAU) })
+    })];
+  },
   // 2000+: explosión doble, más fuegos artificiales y lluvia continua
   mega(e, o) {
     const { box, colors, k, ms, coins } = o, c = [...colors, ...PARTY];
@@ -341,12 +364,17 @@ function blast(e, x, y, colors, k, scale = 1, coins = false) {
 const glitter = colors => en => en.add({ kind: 'spark', x: rand(0, W), y: rand(0, H), vy: rand(-40, 10), life: rand(0.6, 1.4), size: rand(6, 16), vr: rand(-3, 3), color: pickOf([...colors, '#ffffff', '#ffe680']) });
 
 // Lanza un efecto. Devuelve { stop() } para dejar de generar partículas (las que ya hay se desvanecen solas).
-export function runEffect(stage, name, { box, colors = ['#ffffff'], intensity = 1, duration = 5000, coins = false } = {}) {
+export function runEffect(stage, name, { box, colors = ['#ffffff'], intensity = 1, duration = 5000, coins = false, images = null } = {}) {
   const fx = EFFECTS[name];
   if (!fx || !stage) return { stop() {} };
   let e = engines.get(stage);
   if (!e) { e = new Engine(stage); engines.set(stage, e); }
-  const ems = fx(e, { box, colors, k: intensity, ms: duration, coins }) || [];
+  const ems = fx(e, { box, colors, k: intensity, ms: duration, coins, images }) || [];
   e.start();
   return { stop() { for (const em of ems) em.stopped = true; } };
+}
+
+// Precarga imágenes de emotes para la lluvia (se dibujan cuando terminan de cargar).
+export function loadImages(urls) {
+  return (urls || []).slice(0, 8).map(u => { const i = new Image(); i.src = u; return i; });
 }

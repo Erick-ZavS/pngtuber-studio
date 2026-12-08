@@ -25,9 +25,9 @@ Herramientas para tu stream en OBS, todo en tu PC:
 
 ## Actualizar
 
-El panel avisa con **⬆ Nueva versión** (arriba) cuando hay una versión nueva en GitHub. Para actualizar:
-- Si usaste git: `git pull` y vuelve a abrir la app.
-- Si descargaste el ZIP: descarga el nuevo y copia dentro tu carpeta `data/` (ahí están tus avatares y ajustes).
+Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en el panel (también puedes hacer clic en el número de versión para buscar). Pulsa **Actualizar ahora**: la app descarga la versión nueva, instala lo necesario y se reinicia sola.
+- Si la carpeta es un clon de git, usa `git pull`. Si la descargaste como ZIP, baja el ZIP nuevo y copia los archivos encima.
+- Nunca se tocan tu carpeta `data/` (avatares, alertas, ajustes y sesiones) ni el archivo `Iniciar Onda Studio.bat`.
 
 ## Versión en internet
 
@@ -39,9 +39,17 @@ El panel avisa con **⬆ Nueva versión** (arriba) cuando hay una versión nueva
 - La primera vez que se abre la app aparecen **Michi** (un gato, reacciona a tu micrófono) y **Boo** (un fantasma, para un usuario de Discord). Ambos tienen todas sus imágenes: reposo, hablando, parpadeo y silenciado.
 - Puedes volver a añadirlos cuando quieras desde “Personajes de ejemplo”, en la barra lateral. Las imágenes están en `public/samples/`.
 
+**Subir un paquete de imágenes**
+- Botón **📦 Subir paquete de imágenes** (o arrastra los archivos encima): elige varias imágenes, un `.zip` o una carpeta y el avatar se arma solo.
+- Se detecta por el nombre del archivo, en español o inglés: `callado`/`idle`, `hablando`/`talking`, `parpadeo`/`blink` (`hablando_parpadeo.png` para hablar con los ojos cerrados), `grito`/`shout`, `silencio`/`mute`.
+- Los demás nombres se convierten en expresiones: `feliz.png` y `feliz_hablando.png` crean la expresión «feliz».
+- Cada subcarpeta de un `.zip` crea un avatar distinto. El nombre se toma de la carpeta, del `.zip` o de lo que tengan en común los archivos (`Michi_callado.png` → «Michi»).
+
 **Escenas**
 - Junta tu avatar y los de tus amigos de Discord en el **mismo lienzo** (1920×1080, vertical o cuadrado).
 - Arrástralos libremente, cambia su tamaño con el círculo de la esquina y ajusta giro, opacidad, volteo y orden de capas.
+- **Plantillas de escena**: fila abajo, principal + invitados, esquinas, a los lados, centro o cuadrícula. Colocan a todos de una vez.
+- Por avatar: **posición** en una cuadrícula de 9 puntos (esquinas, lados, centro) y **tamaño** pequeño, mediano, grande o máximo. Las coordenadas exactas siguen disponibles si las necesitas.
 - Se ajustan al centro y a los bordes, y con las flechas los mueves píxel a píxel.
 - Opción para ocultar a una persona de Discord cuando no está en el canal de voz.
 - En OBS basta **una sola fuente Navegador**: `/overlay.html?scene=<id>`.
@@ -87,6 +95,8 @@ El panel avisa con **⬆ Nueva versión** (arriba) cuando hay una versión nueva
 - **GIF en todas las alertas** (también PNG, WebP animado y vídeo WebM/MP4 con transparencia). El GIF empieza desde el primer fotograma en cada alerta.
 - Efectos de sonido llamativos incluidos (épico, ta-dá, caja registradora, cascada de monedas, subir de nivel, magia, campanas, bocina, explosión, cohete) y **música propia** que suena mientras dura la alerta, con fundido de entrada y salida.
 - Por cada variante: texto con variables (`{user}`, `{amount}`, `{message}`, `{reward}`…), posición, tamaño, sonido incluido o propio (MP3/OGG/WAV), volumen y duración. Por alerta: mínimo para ignorar montos pequeños.
+- **Voz (TTS)**: lee en voz alta el mensaje de quien envió los bits, la sub o el canje. Usa las voces de Windows (eliges voz, velocidad, volumen y qué se lee, p. ej. `{user} dice: {message}`). La alerta dura lo que tarde en leerse.
+- **Lluvia de emotes**: los emotes del mensaje (o los más usados en el chat en ese momento) caen por la pantalla. Viene activada en bits/KICKs de 100+, subs de 12+ meses, regalos de 5+ y raids.
 - Cola de alertas con pausa, saltar e historial con «Repetir».
 - En OBS: una fuente **Navegador** de 1920×1080 con `/alerts.html` (o el botón «Añadir a OBS»). Con `?types=follow,sub` puedes repartir alertas en varias fuentes.
 
@@ -104,6 +114,23 @@ El panel avisa con **⬆ Nueva versión** (arriba) cuando hay una versión nueva
 **Conectar Kick**: escribe el nombre de tu canal en Conexiones → Kick. Sin nada más llegan subs, regalos y hosts por el canal en tiempo real de la web de Kick (no oficial).
 
 **Seguidores, KICKs y canjes de Kick**: Kick solo los envía a una dirección pública. Para eso está el **receptor gratuito en Cloudflare** de la carpeta [`relay/`](relay/README.md): lo instala una persona y sus amigos solo pegan la URL y la clave.
+
+## Qué incluye — Chat
+
+En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o el canal que escribas) y el de Kick (al conectar tu canal en Conexiones → Kick).
+
+**Chat en pantalla** (fuente de navegador `/chat-overlay.html`, 1920×1080)
+- `!sticker Kappa`: cualquier espectador pone un emote de Twitch o Kick en la escena. Puede añadir `arriba`, `abajo`, `izquierda`, `derecha` o `centro`.
+- **Stickers propios**: sube tus imágenes o GIF con un nombre y el chat los usa con `!sticker nombre`.
+- `!decir Hola a todos`: un mensaje corto en un globo, con los emotes incluidos (los enlaces se ocultan).
+- Comandos, quién puede usarlos (todos, subs o mods), espera por persona, duración y cuántos a la vez, configurables.
+- **Racha de emotes**: si varias personas mandan el mismo emote seguido aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti.
+
+**Música** (fuente de navegador `/music.html`, con «Controlar audio mediante OBS»)
+- `!sr canción o enlace` busca en YouTube y la añade a la cola. `!skip` salta (tú, los mods y quien la pidió al instante; el resto vota), `!cola`, `!cancion` y `!quitar`.
+- Desde el panel: añadir, pausar, saltar, reordenar, quitar, volumen y límites (canciones por persona, duración máxima, votos).
+- Tarjeta elegante «sonando ahora» con miniatura, título y progreso: eliges en el panel su posición (esquinas, lados, arriba o abajo al centro) y su tamaño. `?widget=0` deja solo el audio y `/music.html?audio=0` muestra solo la tarjeta (para ponerla en otra escena).
+- El bot responde en el chat de Twitch. Si ya habías iniciado sesión antes de esta versión, vuelve a iniciar sesión en Conexiones → Twitch para darle el permiso de chat. En Kick solo se lee el chat.
 
 ## Crear el bot de Discord
 
@@ -123,6 +150,8 @@ El panel avisa con **⬆ Nueva versión** (arriba) cuando hay una versión nueva
 | Cambiar expresión | `/api/trigger/expression/<avatarId>/<expresionId o none>` |
 | Silenciar | `/api/trigger/mute/toggle` (o `on`, `off`) |
 | Alertas | `/alerts.html` (opcional `?types=follow,sub`, `?mute=1`) |
+| Chat en pantalla | `/chat-overlay.html` (opcional `?show=sticker,text,streak`) |
+| Música | `/music.html` (opcional `?widget=0`; solo tarjeta: `?audio=0`) |
 | Controlar alertas | `/api/trigger/alerts/skip` (o `pause`, `resume`, `toggle`, `clear`) |
 
 Opciones del grupo: `size`, `gap`, `names=0`, `align=left|right`, `vertical=1`, `unmapped=0`, `onlySpeaking=1`, `me=<id>` y `accent=%23hex`.

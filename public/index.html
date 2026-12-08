@@ -16,6 +16,7 @@
     <nav class="features" role="tablist">
       <button class="feature active" data-feature="pngtuber">🎭 PNGTuber</button>
       <button class="feature local-only" data-feature="alerts">🔔 Alertas</button>
+      <button class="feature local-only" data-feature="chat">💬 Chat</button>
       <button class="feature" data-feature="connections">🔌 Conexiones</button>
       <button class="feature" data-feature="help">❔ Ayuda</button>
     </nav>
@@ -40,6 +41,8 @@
     <button class="tab" data-feature="pngtuber" data-tab="mic">Micrófono</button>
     <button class="tab" data-feature="alerts" data-tab="alerts">Editor de alertas</button>
     <button class="tab" data-feature="alerts" data-tab="alert-history">Historial</button>
+    <button class="tab local-only" data-feature="chat" data-tab="chat">Chat en pantalla</button>
+    <button class="tab local-only" data-feature="chat" data-tab="music">Música</button>
     <button class="tab" data-feature="connections" data-tab="discord">Discord</button>
     <button class="tab" data-feature="connections" data-tab="obs">OBS</button>
     <button class="tab local-only" data-feature="connections" data-tab="twitch">Twitch</button>
@@ -53,6 +56,16 @@
       <aside class="avatar-list">
         <div id="avatar-items"></div>
         <button class="btn primary block" id="btn-new-avatar">+ Nuevo avatar</button>
+        <div class="pack-box local-only" id="pack-drop">
+          <button class="btn block" id="btn-pack" title="Sube varias imágenes o un .zip y el avatar se arma solo según el nombre de cada archivo">📦 Subir paquete de imágenes</button>
+          <button class="btn sm ghost block" id="btn-pack-folder">o elegir una carpeta</button>
+          <input type="file" id="pack-files" multiple accept="image/png,image/gif,image/webp,image/jpeg,.zip" hidden>
+          <input type="file" id="pack-folder" webkitdirectory multiple hidden>
+          <details class="small muted">
+            <summary>¿Cómo se nombran los archivos?</summary>
+            <p>Se detecta por el nombre: <code>callado</code>/<code>idle</code>, <code>hablando</code>/<code>talk</code>, <code>parpadeo</code>/<code>blink</code> (p. ej. <code>hablando_parpadeo.png</code>), <code>grito</code>/<code>shout</code>, <code>silencio</code>/<code>mute</code>. Otros nombres (<code>feliz.png</code>, <code>feliz_hablando.png</code>) se vuelven expresiones. Cada subcarpeta del .zip crea un avatar distinto.</p>
+          </details>
+        </div>
         <section class="samples-box">
           <h4>Personajes de ejemplo</h4>
           <p class="muted small">Listos para probar. Se añaden una sola vez a tu lista y después puedes editarlos.</p>
@@ -176,6 +189,19 @@
             <div class="row gap"><select id="scene-add-avatar" class="grow"></select><button class="btn primary" id="btn-scene-add">Añadir</button></div>
           </div>
 
+          <div class="card">
+            <h3>Plantillas de escena</h3>
+            <p class="muted small">Coloca todos los avatares visibles de una vez.</p>
+            <div class="tpl-grid" id="scene-templates">
+              <button data-t="row"><span class="tpl tpl-row"><i></i><i></i><i></i></span>Fila abajo</button>
+              <button data-t="main"><span class="tpl tpl-main"><i></i><i></i><i></i></span>Principal + invitados</button>
+              <button data-t="corners"><span class="tpl tpl-corners"><i></i><i></i><i></i><i></i></span>Esquinas</button>
+              <button data-t="sides"><span class="tpl tpl-sides"><i></i><i></i></span>A los lados</button>
+              <button data-t="center"><span class="tpl tpl-center"><i></i></span>Centro</button>
+              <button data-t="grid"><span class="tpl tpl-grid"><i></i><i></i><i></i><i></i></span>Cuadrícula</button>
+            </div>
+          </div>
+
           <div class="card" id="scene-props">
             <p class="muted small" id="scene-props-empty">Haz clic en un avatar del lienzo para editarlo.</p>
             <div id="scene-props-body" class="hidden">
@@ -183,12 +209,31 @@
                 <h3 class="grow" id="sp-name" style="margin:0"></h3>
                 <button class="btn sm" id="sp-edit" title="Editar imágenes y efectos">Editar avatar</button>
               </div>
-              <div class="sp-grid mt">
-                <label>X<input type="number" id="sp-x"></label>
-                <label>Y<input type="number" id="sp-y"></label>
-                <label>Ancho<input type="number" id="sp-w" min="20"></label>
-                <label>Alto<input type="number" id="sp-h" min="20"></label>
+              <div class="place-row mt">
+                <div>
+                  <div class="muted small">Posición</div>
+                  <div class="anchor-grid" id="sp-anchor">
+                    <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
+                    <button data-a="ml" title="Izquierda">←</button><button data-a="mc" title="Centro">●</button><button data-a="mr" title="Derecha">→</button>
+                    <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
+                  </div>
+                </div>
+                <div class="grow">
+                  <div class="muted small">Tamaño</div>
+                  <div class="seg" id="sp-size">
+                    <button data-s="0.3">Pequeño</button><button data-s="0.5">Mediano</button><button data-s="0.75">Grande</button><button data-s="1">Máximo</button>
+                  </div>
+                </div>
               </div>
+              <details class="mt coords">
+                <summary class="small">Coordenadas exactas</summary>
+                <div class="sp-grid mt">
+                  <label>X<input type="number" id="sp-x"></label>
+                  <label>Y<input type="number" id="sp-y"></label>
+                  <label>Ancho<input type="number" id="sp-w" min="20"></label>
+                  <label>Alto<input type="number" id="sp-h" min="20"></label>
+                </div>
+              </details>
               <div class="effects mt" id="sp-sliders"></div>
               <div class="sp-checks">
                 <label class="check"><input type="checkbox" id="sp-flip"> Voltear horizontal</label>
@@ -377,6 +422,19 @@
         <aside class="alerts-side">
           <div class="al-types" id="al-types"></div>
           <div class="card" id="al-type-editor"></div>
+          <details class="card" id="al-tts">
+            <summary><b>🗣 Voz de las alertas (TTS)</b></summary>
+            <p class="small muted">Se usa en las alertas que tienen activado «Leer el mensaje en voz alta». Solo se lee si quien la envió escribió un mensaje.</p>
+            <label>Voz<select id="tts-voice"><option value="">Predeterminada</option></select></label>
+            <div class="form-grid mt">
+              <label>Velocidad<input type="range" id="tts-rate" min="-5" max="5" step="1"></label>
+              <label>Volumen<input type="range" id="tts-volume" min="0" max="1" step="0.05"></label>
+            </div>
+            <label class="mt">Qué se lee<input type="text" id="tts-template" placeholder="{user} dice: {message}"></label>
+            <p class="small muted">Puedes usar <code>{user}</code>, <code>{message}</code>, <code>{amount}</code>, <code>{currency}</code>, <code>{reward}</code>.</p>
+            <div class="row gap"><label class="inline">Máx. caracteres <input type="number" id="tts-max" min="20" max="500" style="width:80px"></label><span class="grow"></span><button class="btn sm" id="tts-test">🔊 Probar voz</button></div>
+            <p class="small muted" id="tts-note"></p>
+          </details>
         </aside>
       </div>
     </section>
@@ -386,6 +444,141 @@
         <div class="card">
           <div class="row gap"><h3 class="grow">Últimas alertas</h3><span class="muted small">Se guardan mientras la app está abierta</span></div>
           <div id="al-history"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CHAT EN PANTALLA ============ -->
+    <section class="page" id="page-chat">
+      <div class="two-col">
+        <div class="col">
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Chat en vivo</h3><label class="check"><input type="checkbox" id="ch-enabled"> Activado</label></div>
+            <p class="status-line" id="ch-status"></p>
+            <div class="row gap wrap">
+              <label class="grow">Canal de Twitch a leer<input type="text" id="ch-channel" class="mono" placeholder="(el de tu sesión de Twitch)" autocomplete="off" spellcheck="false"></label>
+              <button class="btn" id="ch-reconnect">Reconectar</button>
+            </div>
+            <p class="small muted" id="ch-reply-note"></p>
+            <p class="small muted">El chat de Kick se lee solo al conectar tu canal en <b>Conexiones → Kick</b> (Kick no permite que el bot responda).</p>
+            <div class="chat-log" id="ch-log"></div>
+          </div>
+          <div class="card">
+            <h3>Probar</h3>
+            <p class="small muted">Simula un mensaje como si viniera del chat. La palabra <code>Kappa</code> se convierte en emote.</p>
+            <div class="row gap wrap">
+              <input type="text" id="ch-test-text" class="grow" value="!sticker Kappa">
+              <button class="btn primary" id="ch-test">Enviar</button>
+            </div>
+            <div class="row gap wrap mt">
+              <button class="btn sm" data-test="!sticker Kappa">Sticker</button>
+              <button class="btn sm" data-test="!decir Hola a todos Kappa">Texto</button>
+              <button class="btn sm" id="ch-test-streak">Racha de emotes</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Añadir a OBS</h3>
+            <p class="muted small">Fuente de navegador de 1920 × 1080 encima de todo.</p>
+            <div class="row gap"><input type="text" readonly id="ch-url" class="mono grow"><button class="btn" id="ch-copy">Copiar</button></div>
+            <div class="row gap mt"><button class="btn" id="ch-obs">Enviar a OBS</button><button class="btn ghost" id="ch-open">Abrir overlay</button></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Stickers y mensajes en pantalla</h3><label class="check"><input type="checkbox" id="st-enabled"> Activado</label></div>
+            <p class="small muted">Los espectadores escriben <code id="st-help-cmd">!sticker</code> con un emote de Twitch o Kick (o el nombre de un sticker tuyo) y aparece en la escena. Pueden añadir <i>arriba, abajo, izquierda, derecha</i> o <i>centro</i> al final. Con <code id="st-help-text">!decir</code> ponen un mensaje corto.</p>
+            <div class="form-grid">
+              <label>Comando de sticker<input type="text" id="st-command" class="mono"></label>
+              <label>Comando de texto<input type="text" id="st-text" class="mono"></label>
+              <label>Quién puede<select id="st-who"><option value="all">Todos</option><option value="subs">Subs, VIP y mods</option><option value="mods">Solo mods</option></select></label>
+              <label>Espera por persona (s)<input type="number" id="st-cooldown" min="0" max="3600"></label>
+              <label>Duración en pantalla (s)<input type="number" id="st-duration" min="2" max="60"></label>
+              <label>Máximo a la vez<input type="number" id="st-max" min="1" max="30"></label>
+              <label>Tamaño del sticker (px)<input type="number" id="st-size" min="48" max="600"></label>
+            </div>
+            <h4>Stickers propios</h4>
+            <p class="small muted">Sube imágenes o GIF y dales un nombre: <code>!sticker nombre</code>.</p>
+            <div id="st-custom" class="sticker-list"></div>
+            <div class="row gap mt">
+              <input type="text" id="st-new-name" placeholder="nombre (sin espacios)" class="mono" style="width:180px">
+              <button class="btn" id="st-new">+ Subir sticker</button>
+              <input type="file" id="st-file" accept="image/png,image/gif,image/webp,image/jpeg" hidden>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Racha de emotes</h3><label class="check"><input type="checkbox" id="sk-enabled"> Activada</label></div>
+            <p class="small muted">Cuando varias personas mandan el mismo emote seguido, aparece un contador animado.</p>
+            <div class="form-grid">
+              <label>Empieza con<input type="number" id="sk-min" min="2" max="50"></label>
+              <label>Se corta tras (s sin repetir)<input type="number" id="sk-gap" min="5" max="300"></label>
+            </div>
+            <label class="check mt"><input type="checkbox" id="sk-strict"> Estricta: cualquier mensaje sin ese emote corta la racha</label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MÚSICA ============ -->
+    <section class="page" id="page-music">
+      <div class="two-col">
+        <div class="col">
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Sonando</h3><span class="pill" id="mu-players"></span></div>
+            <div class="now-playing" id="mu-now"></div>
+            <div class="row gap wrap mt">
+              <button class="btn" id="mu-pause">⏸ Pausar</button>
+              <button class="btn" id="mu-skip">⏭ Saltar</button>
+              <label class="grow">Volumen<input type="range" id="mu-volume" min="0" max="1" step="0.05"></label>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Cola</h3><button class="btn sm ghost danger" id="mu-clear">Vaciar</button></div>
+            <div class="row gap"><input type="text" id="mu-add-text" class="grow" placeholder="Nombre de la canción o enlace de YouTube"><button class="btn primary" id="mu-add">Añadir</button></div>
+            <div id="mu-queue" class="queue mt"></div>
+          </div>
+          <div class="card">
+            <h3>Añadir a OBS</h3>
+            <p class="muted small">Fuente de navegador que reproduce la música (con el audio controlado por OBS) y muestra una tarjeta “sonando ahora”. Añade <code>?widget=0</code> para solo audio. Abre <b>una sola</b> o sonará repetida. Puedes moverla y escalarla en OBS como cualquier fuente.</p>
+            <div class="row gap"><input type="text" readonly id="mu-url" class="mono grow"><button class="btn" id="mu-copy">Copiar</button></div>
+            <div class="row gap mt"><button class="btn" id="mu-obs">Enviar a OBS</button><button class="btn ghost" id="mu-open">Abrir reproductor</button></div>
+          </div>
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Tarjeta «sonando ahora»</h3><label class="check"><input type="checkbox" id="mu-w-show"> Mostrar</label></div>
+            <p class="small muted">Miniatura, título, quién la pidió y barra de progreso, sobre el lienzo de 1920 × 1080. Aparece sola cuando suena algo.</p>
+            <div class="place-row">
+              <div>
+                <div class="muted small">Posición</div>
+                <div class="anchor-grid" id="mu-w-pos">
+                  <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
+                  <button data-a="ml" title="Izquierda">←</button><button disabled></button><button data-a="mr" title="Derecha">→</button>
+                  <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
+                </div>
+              </div>
+              <label class="grow">Tamaño<input type="range" id="mu-w-scale" min="0.5" max="2" step="0.05"></label>
+            </div>
+            <p class="small muted mt">¿La quieres en otra escena distinta de donde suena el audio? Añade también esta fuente, que muestra solo la tarjeta (sin sonido):</p>
+            <div class="row gap"><input type="text" readonly id="mu-card-url" class="mono grow"><button class="btn" id="mu-card-copy">Copiar</button></div>
+            <div class="row gap mt"><button class="btn" id="mu-card-obs">Enviar a OBS</button><button class="btn ghost" id="mu-card-open">Ver tarjeta</button></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Pedidos desde el chat</h3><label class="check"><input type="checkbox" id="mu-enabled"> Activado</label></div>
+            <p class="small muted">Busca en YouTube sin claves. El bot responde en el chat de Twitch si iniciaste sesión con permiso de chat.</p>
+            <div class="form-grid">
+              <label>Pedir canción<input type="text" id="mu-c-request" class="mono"></label>
+              <label>Saltar (votación)<input type="text" id="mu-c-skip" class="mono"></label>
+              <label>Ver la cola<input type="text" id="mu-c-queue" class="mono"></label>
+              <label>Canción actual<input type="text" id="mu-c-song" class="mono"></label>
+              <label>Quitar la mía<input type="text" id="mu-c-remove" class="mono"></label>
+              <label>Quién puede pedir<select id="mu-who"><option value="all">Todos</option><option value="subs">Subs, VIP y mods</option><option value="mods">Solo mods</option></select></label>
+              <label>Canciones por persona<input type="number" id="mu-max-user" min="1" max="50"></label>
+              <label>Duración máxima (min)<input type="number" id="mu-max-min" min="1" max="180"></label>
+              <label>Votos para saltar<input type="number" id="mu-votes" min="1" max="100"></label>
+            </div>
+            <label class="check mt"><input type="checkbox" id="mu-replies"> Responder en el chat</label>
+            <p class="small muted">Los mods, tú y quien pidió la canción la saltan al instante; el resto vota.</p>
+          </div>
         </div>
       </div>
     </section>
@@ -495,6 +688,20 @@
     </section>
   </main>
 
+  <dialog class="modal" id="update-dialog">
+    <h3 id="up-title">Actualizar Onda Studio</h3>
+    <p class="small" id="up-versions"></p>
+    <div id="up-changes" class="up-changes small"></div>
+    <p class="status-line" id="up-status"></p>
+    <p class="small muted">Tus avatares, alertas y ajustes (carpeta <code>data</code>) no se tocan. La app se reinicia sola al terminar.</p>
+    <div class="row gap mt">
+      <button class="btn primary" id="up-go">Actualizar ahora</button>
+      <button class="btn" id="up-check">Buscar de nuevo</button>
+      <span class="grow"></span>
+      <a class="btn ghost" id="up-github" target="_blank" rel="noopener">Ver en GitHub</a>
+      <button class="btn ghost" id="up-close">Cerrar</button>
+    </div>
+  </dialog>
   <div id="toast" class="toast"></div>
   <script type="module" src="/panel.js"></script>
 </body>

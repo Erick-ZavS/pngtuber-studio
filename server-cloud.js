@@ -77,7 +77,7 @@ function publicConfig(u) {
   const c = structuredClone(u.config);
   delete c.discord.token;
   // Las alertas y conexiones con Twitch/Kick solo existen en la versión local.
-  delete c.twitch; delete c.kick; delete c.alerts;
+  delete c.twitch; delete c.kick; delete c.alerts; delete c.chat; delete c.music;
   return c;
 }
 

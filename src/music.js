@@ -1,0 +1,177 @@
+import { EventEmitter } from 'node:events';
+import { allowed } from './chat-features.js';
+
+// Bot de música: el chat pide canciones de YouTube, se forma una cola y la página /music.html
+// (fuente de navegador en OBS) las reproduce con el reproductor oficial de YouTube.
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36';
+
+export function videoIdFrom(text) {
+  const s = String(text || '').trim();
+  const m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/|music\.youtube\.com\/watch\?(?:.*&)?v=)([\w-]{11})/i.exec(s);
+  if (m) return m[1];
+  return /^[\w-]{11}$/.test(s) && /\d|[A-Z]/.test(s) && /[a-z]/.test(s) ? s : null;
+}
+
+const toSeconds = t => String(t || '').split(':').reduce((a, x) => a * 60 + (Number(x) || 0), 0);
+
+// Busca en YouTube sin clave de API (lee los resultados de la página de búsqueda).
+export async function searchYouTube(query) {
+  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=EgIQAQ%253D%253D`;
+  const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8' }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`YouTube respondió ${r.status}`);
+  const html = await r.text();
+  const start = html.indexOf('var ytInitialData = ');
+  if (start < 0) throw new Error('No se pudo leer la búsqueda de YouTube.');
+  const end = html.indexOf(';</script>', start);
+  const data = JSON.parse(html.slice(start + 20, end));
+  const found = [];
+  const walk = o => {
+    if (!o || typeof o !== 'object' || found.length >= 5) return;
+    if (o.videoRenderer?.videoId) { found.push(o.videoRenderer); return; }
+    for (const v of Object.values(o)) walk(v);
+  };
+  walk(data);
+  for (const v of found) {
+    if (!v.lengthText) continue; // directos
+    return {
+      videoId: v.videoId,
+      title: v.title?.runs?.map(x => x.text).join('') || 'Sin título',
+      author: v.ownerText?.runs?.[0]?.text || '',
+      duration: toSeconds(v.lengthText.simpleText)
+    };
+  }
+  throw new Error('No encontré esa canción en YouTube.');
+}
+
+async function videoInfo(videoId) {
+  const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000) });
+  if (r.status === 401 || r.status === 403) throw new Error('Ese video no se puede reproducir fuera de YouTube.');
+  if (!r.ok) throw new Error('Ese video no existe o es privado.');
+  const j = await r.json();
+  return { videoId, title: j.title || 'Sin título', author: j.author_name || '', duration: 0 };
+}
+
+const fmt = s => (s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '');
+
+export class MusicBot extends EventEmitter {
+  // deps: { cfg: () => config.music, reply(platform, text) }
+  constructor(deps) {
+    super();
+    this.deps = deps;
+    this.queue = [];
+    this.current = null;
+    this.paused = false;
+    this.votes = new Set();
+    this.players = 0; // páginas /music.html abiertas
+    this.seq = 0;
+  }
+
+  state() {
+    return { current: this.current, queue: this.queue, paused: this.paused, volume: this.deps.cfg().volume, widget: this.deps.cfg().widget, players: this.players, votes: this.votes.size };
+  }
+
+  changed() { this.emit('state', this.state()); }
+
+  reply(m, text) { if (m && this.deps.cfg().replies) this.deps.reply(m.platform, text); }
+
+  // Añade una canción (desde el chat o desde el panel).
+  async add(query, by = { user: 'Panel', platform: 'panel', roles: { broadcaster: true } }) {
+    const c = this.deps.cfg();
+    query = String(query || '').trim().slice(0, 200);
+    if (!query) throw new Error('Escribe el nombre de la canción o un enlace de YouTube.');
+    const privileged = by.roles?.broadcaster || by.roles?.mod;
+    if (!privileged) {
+      const mine = this.queue.filter(s => s.user.toLowerCase() === by.user.toLowerCase()).length;
+      if (mine >= c.maxPerUser) throw new Error(`ya tienes ${mine} canciones en la cola (máximo ${c.maxPerUser}).`);
+    }
+    const id = videoIdFrom(query);
+    const info = id ? await videoInfo(id) : await searchYouTube(query);
+    if (!privileged && info.duration && info.duration > c.maxMinutes * 60) throw new Error(`«${info.title}» dura ${fmt(info.duration)}; el máximo es ${c.maxMinutes} min.`);
+    const song = { id: `s${++this.seq}`, ...info, user: by.user, platform: by.platform, addedAt: Date.now() };
+    this.queue.push(song);
+    if (!this.current) this.next();
+    else this.changed();
+    return song;
+  }
+
+  next() {
+    this.current = this.queue.shift() || null;
+    this.votes.clear();
+    this.paused = false;
+    this.changed();
+  }
+
+  skip() { this.next(); }
+  remove(id) { this.queue = this.queue.filter(s => s.id !== id); this.changed(); }
+  clear() { this.queue = []; this.changed(); }
+  setPaused(p) { this.paused = !!p; this.changed(); }
+  move(id, dir) {
+    const i = this.queue.findIndex(s => s.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= this.queue.length) return;
+    [this.queue[i], this.queue[j]] = [this.queue[j], this.queue[i]];
+    this.changed();
+  }
+
+  // El reproductor avisa cuando termina, falla o sabe la duración real.
+  ended(id) { if (this.current?.id === id) this.next(); }
+  failed(id, code) {
+    if (this.current?.id !== id) return;
+    const s = this.current;
+    this.emit('notice', `No se pudo reproducir «${s.title}» (${code === 101 || code === 150 ? 'el autor no permite reproducirlo fuera de YouTube' : `error ${code}`}). Paso a la siguiente.`);
+    if (s.platform !== 'panel') this.deps.reply(s.platform, `@${s.user} no se pudo reproducir «${s.title}»; paso a la siguiente.`);
+    this.next();
+  }
+  duration(id, seconds) {
+    const c = this.deps.cfg();
+    if (this.current?.id !== id || !seconds) return;
+    this.current.duration = Math.round(seconds);
+    if (seconds > c.maxMinutes * 60 + 5 && this.current.platform !== 'panel') {
+      this.deps.reply(this.current.platform, `«${this.current.title}» es demasiado larga (${fmt(seconds)}); el máximo es ${c.maxMinutes} min.`);
+      this.next();
+    } else this.changed();
+  }
+
+  // Comandos del chat. Devuelve true si el mensaje era un comando de música.
+  onCommand(command, args, m) {
+    const c = this.deps.cfg();
+    if (!c.enabled) return false;
+    const can = allowed(c.who, m.roles);
+    if (command === c.request) {
+      if (!can) return true;
+      if (!args) { this.reply(m, `@${m.user} escribe ${c.request} y el nombre de la canción o un enlace de YouTube.`); return true; }
+      this.add(args, m).then(
+        s => this.reply(m, `@${m.user} añadida: «${s.title}»${s.duration ? ` (${fmt(s.duration)})` : ''} · posición ${this.current?.id === s.id ? 'sonando ahora' : this.queue.indexOf(s) + 1}`),
+        e => this.reply(m, `@${m.user} ${e.message}`)
+      );
+      return true;
+    }
+    if (command === c.skip) {
+      if (!this.current) return true;
+      const own = this.current.user.toLowerCase() === m.user.toLowerCase() && this.current.platform === m.platform;
+      if (m.roles.broadcaster || m.roles.mod || own) { this.reply(m, `Saltando «${this.current.title}».`); this.skip(); return true; }
+      if (!can) return true;
+      this.votes.add(`${m.platform}:${m.user.toLowerCase()}`);
+      if (this.votes.size >= c.voteSkip) { this.reply(m, `Votación completa: saltando «${this.current.title}».`); this.skip(); } else {
+        this.reply(m, `@${m.user} voto para saltar: ${this.votes.size}/${c.voteSkip}.`);
+        this.changed();
+      }
+      return true;
+    }
+    if (command === c.queue) {
+      const list = this.queue.slice(0, 4).map((s, i) => `${i + 1}. ${s.title} (${s.user})`).join(' · ');
+      this.reply(m, this.queue.length ? `Cola (${this.queue.length}): ${list}` : 'La cola está vacía.');
+      return true;
+    }
+    if (command === c.song) {
+      this.reply(m, this.current ? `Sonando: «${this.current.title}» pedida por ${this.current.user} · https://youtu.be/${this.current.videoId}` : 'No hay ninguna canción sonando.');
+      return true;
+    }
+    if (command === c.remove) {
+      const mine = this.queue.filter(s => s.user.toLowerCase() === m.user.toLowerCase());
+      const last = mine.at(-1);
+      if (last) { this.remove(last.id); this.reply(m, `@${m.user} quité «${last.title}» de la cola.`); }
+      return true;
+    }
+    return false;
+  }
+}

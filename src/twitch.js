@@ -4,7 +4,8 @@ import WebSocket from 'ws';
 // Conexión con Twitch: inicio de sesión con «Device Code Flow» (no necesita secreto ni URL pública)
 // y eventos en tiempo real por EventSub WebSocket. Requiere el Client ID de una aplicación
 // «Pública» creada por el usuario en https://dev.twitch.tv/console/apps.
-export const TWITCH_SCOPES = ['moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'channel:read:redemptions'];
+// chat:read y chat:edit permiten al bot de música leer y responder en el chat.
+export const TWITCH_SCOPES = ['moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'channel:read:redemptions', 'chat:read', 'chat:edit'];
 
 const ID = 'https://id.twitch.tv/oauth2';
 const HELIX = 'https://api.twitch.tv/helix';
@@ -107,6 +108,7 @@ export class TwitchBridge extends EventEmitter {
     const v = await this.validate();
     this.auth.login = v.login;
     this.auth.userId = v.user_id;
+    this.auth.scopes = v.scopes || [];
     this.emit('tokens', { ...this.auth });
   }
 
@@ -157,7 +159,13 @@ export class TwitchBridge extends EventEmitter {
     this.retry = 0;
     this.setStatus({ state: 'connecting', login: this.auth.login || '', error: '' });
     try {
-      try { await this.validate(); } catch (e) { if (e.expired) await this.refresh(); else throw e; }
+      try {
+        const v = await this.validate();
+        if (JSON.stringify(v.scopes || []) !== JSON.stringify(this.auth.scopes || [])) {
+          this.auth.scopes = v.scopes || [];
+          this.emit('tokens', { ...this.auth });
+        }
+      } catch (e) { if (e.expired) await this.refresh(); else throw e; }
     } catch (err) {
       this.stopped = true;
       this.setStatus({ state: 'error', error: err.message });

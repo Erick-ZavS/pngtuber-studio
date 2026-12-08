@@ -25,8 +25,80 @@ export const DEFAULT_CONFIG = {
   obs: { host: '127.0.0.1', port: 4455, password: '', autoConnect: false, width: 800, height: 800 },
   twitch: { clientId: '', auth: null, autoConnect: true },
   kick: { channel: '', autoConnect: true, relayUrl: '', relayKey: '' },
-  alerts: null // se rellena con normalizeAlerts()
+  alerts: null, // se rellena con normalizeAlerts()
+  chat: null,   // normalizeChat()
+  music: null   // normalizeMusic()
 };
+
+// ---------------- Chat de Twitch / Kick: stickers, textos y rachas de emotes ----------------
+const WHO = ['all', 'subs', 'mods'];
+export const DEFAULT_CHAT = {
+  enabled: true,
+  twitchChannel: '',  // vacío = el canal con el que iniciaste sesión en Twitch
+  stickers: { enabled: true, command: '!sticker', textCommand: '!decir', who: 'all', cooldown: 20, duration: 8, max: 6, size: 200, custom: [] },
+  streak: { enabled: true, min: 3, gapSec: 25, strict: false }
+};
+
+const cmd = (v, def) => (/^![a-z0-9áéíóúñ_]{1,20}$/i.test(String(v || '').trim()) ? String(v).trim().toLowerCase() : def);
+
+export function normalizeChat(c = {}) {
+  const o = fillDefaults(structuredClone(isObj(c) ? c : {}), structuredClone(DEFAULT_CHAT));
+  const d = DEFAULT_CHAT;
+  return {
+    enabled: o.enabled !== false,
+    twitchChannel: String(o.twitchChannel || '').trim().toLowerCase().replace(/^#/, '').replace(/[^a-z0-9_]/g, '').slice(0, 25),
+    stickers: {
+      enabled: o.stickers.enabled !== false,
+      command: cmd(o.stickers.command, d.stickers.command),
+      textCommand: cmd(o.stickers.textCommand, d.stickers.textCommand),
+      who: WHO.includes(o.stickers.who) ? o.stickers.who : 'all',
+      cooldown: num(o.stickers.cooldown, 20, 0, 3600),
+      duration: num(o.stickers.duration, 8, 2, 60),
+      max: num(o.stickers.max, 6, 1, 30),
+      size: num(o.stickers.size, 200, 48, 600),
+      custom: (Array.isArray(o.stickers.custom) ? o.stickers.custom : []).slice(0, 100)
+        .map(x => ({ name: String(x?.name || '').trim().toLowerCase().replace(/\s+/g, '').slice(0, 30), url: String(x?.url || '').slice(0, 500) }))
+        .filter(x => x.name && x.url)
+    },
+    streak: {
+      enabled: o.streak.enabled !== false,
+      min: num(o.streak.min, 3, 2, 50),
+      gapSec: num(o.streak.gapSec, 25, 5, 300),
+      strict: !!o.streak.strict
+    }
+  };
+}
+
+// ---------------- Bot de música (YouTube) ----------------
+export const MUSIC_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br'];
+
+export const DEFAULT_MUSIC = {
+  enabled: true, who: 'all',
+  request: '!sr', skip: '!skip', queue: '!cola', song: '!cancion', remove: '!quitar',
+  maxPerUser: 3, maxMinutes: 10, voteSkip: 3, volume: 0.4, replies: true,
+  widget: { show: true, position: 'bl', scale: 1 } // tarjeta «sonando ahora» en el lienzo de 1920x1080
+};
+
+export function normalizeMusic(m = {}) {
+  const o = fillDefaults(structuredClone(isObj(m) ? m : {}), structuredClone(DEFAULT_MUSIC));
+  const d = DEFAULT_MUSIC;
+  return {
+    enabled: o.enabled !== false,
+    who: WHO.includes(o.who) ? o.who : 'all',
+    request: cmd(o.request, d.request), skip: cmd(o.skip, d.skip), queue: cmd(o.queue, d.queue),
+    song: cmd(o.song, d.song), remove: cmd(o.remove, d.remove),
+    maxPerUser: num(o.maxPerUser, 3, 1, 50),
+    maxMinutes: num(o.maxMinutes, 10, 1, 180),
+    voteSkip: num(o.voteSkip, 3, 1, 100),
+    volume: num(o.volume, 0.4, 0, 1),
+    replies: o.replies !== false,
+    widget: {
+      show: o.widget.show !== false,
+      position: MUSIC_POSITIONS.includes(o.widget.position) ? o.widget.position : 'bl',
+      scale: num(o.widget.scale, 1, 0.5, 2)
+    }
+  };
+}
 
 export function uid() {
   return (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 8);
@@ -164,6 +236,7 @@ const V = (box, o) => ({
   effect: 'none', intensity: 1, textAnim: 'rise',
   sound: 'chime', volume: 0.7,
   music: '', musicVolume: 0.5,
+  tts: false, emoteRain: false,
   ...o,
   style: {
     theme: 'glass', font: 'Poppins', titleSize: 40, messageSize: 24,
@@ -179,41 +252,41 @@ const ALERT_PRESETS = {
       style: { theme: 'banner', titleSize: 38, messageSize: 22, accent: '#ff7aa8', accent2: '#ffb36b' } })
   ],
   sub: [
-    V([610, 40, 700, 300], { layout: 'top', animIn: 'drop', animOut: 'soft', duration: 7000, title: '¡{user} se suscribió!', message: 'Mes {amount} · {message}', icon: 'star', effect: 'sparkles', sound: 'tada',
+    V([610, 40, 700, 300], { tts: true, layout: 'top', animIn: 'drop', animOut: 'soft', duration: 7000, title: '¡{user} se suscribió!', message: 'Mes {amount} · {message}', icon: 'star', effect: 'sparkles', sound: 'tada',
       style: { theme: 'minimal', titleSize: 44, messageSize: 26, accent: '#ffd27a', accent2: '#ff9f5a', align: 'center' } }),
-    V([460, 220, 1000, 480], { name: 'Aniversario', from: 12, layout: 'top', animIn: 'pop', animOut: 'blur', duration: 9000, title: '¡{user} cumple {amount} meses!', message: '{message}', icon: 'crown', effect: 'confetti', intensity: 1.2, sound: 'epic', textAnim: 'letters',
+    V([460, 220, 1000, 480], { tts: true, emoteRain: true, name: 'Aniversario', from: 12, layout: 'top', animIn: 'pop', animOut: 'blur', duration: 9000, title: '¡{user} cumple {amount} meses!', message: '{message}', icon: 'crown', effect: 'confetti', intensity: 1.2, sound: 'epic', textAnim: 'letters',
       style: { theme: 'minimal', titleSize: 60, messageSize: 30, accent: '#ffd27a', accent2: '#ff7ab6', align: 'center', font: 'Montserrat' } })
   ],
   gift: [
     V([1340, 220, 540, 140], { animIn: 'from-right', animOut: 'from-right', duration: 6000, title: '{user}', message: 'regaló {amount} subs', icon: 'gift', effect: 'sparkles', intensity: 0.7, sound: 'levelup',
       style: { theme: 'banner', titleSize: 36, messageSize: 22, accent: '#ff9fdc', accent2: '#b98bff' } }),
-    V([560, 60, 800, 330], { name: 'Lluvia de subs', from: 5, layout: 'top', animIn: 'pop', animOut: 'soft', duration: 8000, title: '¡{user} regaló {amount} subs!', message: '¡Gracias por tanto cariño!', icon: 'gift', effect: 'confetti', sound: 'tada',
+    V([560, 60, 800, 330], { emoteRain: true, name: 'Lluvia de subs', from: 5, layout: 'top', animIn: 'pop', animOut: 'soft', duration: 8000, title: '¡{user} regaló {amount} subs!', message: '¡Gracias por tanto cariño!', icon: 'gift', effect: 'confetti', sound: 'tada',
       style: { titleSize: 46, messageSize: 26, accent: '#ff9fdc', accent2: '#ffd27a', align: 'center' } }),
-    V([410, 240, 1100, 520], { name: 'Mega regalo', from: 20, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 10000, title: '¡{user} regaló {amount} subs!', message: '¡Esto es una locura!', icon: 'gift', effect: 'explosion', intensity: 1.3, sound: 'epic', textAnim: 'letters',
+    V([410, 240, 1100, 520], { emoteRain: true, name: 'Mega regalo', from: 20, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 10000, title: '¡{user} regaló {amount} subs!', message: '¡Esto es una locura!', icon: 'gift', effect: 'explosion', intensity: 1.3, sound: 'epic', textAnim: 'letters',
       style: { titleSize: 66, messageSize: 32, accent: '#ff9fdc', accent2: '#ffd27a', align: 'center', font: 'Montserrat' } })
   ],
   cheer: [
-    V([1400, 300, 480, 124], { animIn: 'from-right', animOut: 'from-right', duration: 5000, title: '{user}', message: 'envió {amount} {currency}', icon: 'auto', effect: 'sparkles', intensity: 0.5, sound: 'cash',
+    V([1400, 300, 480, 124], { tts: true, animIn: 'from-right', animOut: 'from-right', duration: 5000, title: '{user}', message: 'envió {amount} {currency}', icon: 'auto', effect: 'sparkles', intensity: 0.5, sound: 'cash',
       style: { theme: 'banner', titleSize: 34, messageSize: 22, accent: '#ffd23f', accent2: '#53fc18' } }),
-    V([1240, 260, 640, 210], { name: 'Buen apoyo', from: 100, animIn: 'from-right', animOut: 'from-right', duration: 7000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'coins', intensity: 0.7, sound: 'coins',
+    V([1240, 260, 640, 210], { tts: true, emoteRain: true, name: 'Buen apoyo', from: 100, animIn: 'from-right', animOut: 'from-right', duration: 7000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'coins', intensity: 0.7, sound: 'coins',
       style: { titleSize: 38, messageSize: 24, accent: '#ffd23f', accent2: '#53fc18' } }),
-    V([410, 250, 1100, 500], { name: 'Lluvia de oro', from: 1000, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 11000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'explosion', intensity: 1.5, sound: 'epic', textAnim: 'letters',
+    V([410, 250, 1100, 500], { tts: true, emoteRain: true, name: 'Lluvia de oro', from: 1000, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 11000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'explosion', intensity: 1.5, sound: 'epic', textAnim: 'letters',
       style: { theme: 'minimal', titleSize: 72, messageSize: 30, accent: '#ffd23f', accent2: '#ff7ab6', align: 'center', font: 'Montserrat' } }),
-    V([360, 200, 1200, 600], { name: 'Tormenta dorada', from: 2000, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 12000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'mega', intensity: 1.5, sound: 'epic', textAnim: 'wave',
+    V([360, 200, 1200, 600], { tts: true, emoteRain: true, name: 'Tormenta dorada', from: 2000, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 12000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'mega', intensity: 1.5, sound: 'epic', textAnim: 'wave',
       style: { theme: 'minimal', titleSize: 80, messageSize: 32, accent: '#ffd23f', accent2: '#ff9f1c', align: 'center', font: 'Montserrat' } }),
-    V([310, 170, 1300, 660], { name: 'Supernova', from: 5000, layout: 'top', animIn: 'slam', animOut: 'blur', duration: 14000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'supernova', intensity: 1.5, sound: 'supernova', textAnim: 'wave',
+    V([310, 170, 1300, 660], { tts: true, emoteRain: true, name: 'Supernova', from: 5000, layout: 'top', animIn: 'slam', animOut: 'blur', duration: 14000, title: '¡{user} envió {amount} {currency}!', message: '{message}', icon: 'auto', effect: 'supernova', intensity: 1.5, sound: 'supernova', textAnim: 'wave',
       style: { theme: 'minimal', titleSize: 88, messageSize: 34, accent: '#ffd23f', accent2: '#ff4fd8', align: 'center', font: 'Montserrat' } }),
-    V([260, 140, 1400, 720], { name: 'Legendario', from: 10000, layout: 'top', animIn: 'slam', animOut: 'blur', duration: 16000, title: '¡{user} envió {amount} {currency}!', message: '¡LEGENDARIO! {message}', icon: 'auto', effect: 'legendary', intensity: 1.6, sound: 'legendary', textAnim: 'wave',
+    V([260, 140, 1400, 720], { tts: true, emoteRain: true, name: 'Legendario', from: 10000, layout: 'top', animIn: 'slam', animOut: 'blur', duration: 16000, title: '¡{user} envió {amount} {currency}!', message: '¡LEGENDARIO! {message}', icon: 'auto', effect: 'legendary', intensity: 1.6, sound: 'legendary', textAnim: 'wave',
       style: { theme: 'minimal', titleSize: 96, messageSize: 36, accent: '#ffe066', accent2: '#7cf7ff', align: 'center', font: 'Montserrat' } })
   ],
   raid: [
-    V([510, 300, 900, 380], { layout: 'top', animIn: 'rise', animOut: 'blur', duration: 8000, title: '¡Raid de {user}!', message: 'Llegan {amount} espectadores', icon: 'rocket', effect: 'fireworks', intensity: 0.8, sound: 'airhorn',
+    V([510, 300, 900, 380], { emoteRain: true, layout: 'top', animIn: 'rise', animOut: 'blur', duration: 8000, title: '¡Raid de {user}!', message: 'Llegan {amount} espectadores', icon: 'rocket', effect: 'fireworks', intensity: 0.8, sound: 'airhorn',
       style: { titleSize: 54, messageSize: 28, accent: '#ff7b6b', accent2: '#ffd27a', align: 'center', font: 'Montserrat' } }),
-    V([410, 250, 1100, 500], { name: 'Gran raid', from: 50, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 10000, title: '¡Raid de {user}!', message: '¡Llegan {amount} espectadores!', icon: 'rocket', effect: 'explosion', intensity: 1.2, sound: 'epic', textAnim: 'letters',
+    V([410, 250, 1100, 500], { emoteRain: true, name: 'Gran raid', from: 50, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 10000, title: '¡Raid de {user}!', message: '¡Llegan {amount} espectadores!', icon: 'rocket', effect: 'explosion', intensity: 1.2, sound: 'epic', textAnim: 'letters',
       style: { titleSize: 70, messageSize: 32, accent: '#ff7b6b', accent2: '#ffd27a', align: 'center', font: 'Montserrat' } })
   ],
   redeem: [
-    V([40, 900, 600, 130], { animIn: 'from-left', animOut: 'from-left', duration: 5000, title: '{user} canjeó {reward}', message: '{message}', icon: 'sparkle', effect: 'none', sound: 'bell',
+    V([40, 900, 600, 130], { tts: true, animIn: 'from-left', animOut: 'from-left', duration: 5000, title: '{user} canjeó {reward}', message: '{message}', icon: 'sparkle', effect: 'none', sound: 'bell',
       style: { theme: 'banner', titleSize: 32, messageSize: 22, accent: '#7dffa8', accent2: '#7cf7ff' } })
   ]
 };
@@ -265,6 +338,8 @@ export function normalizeAlertVariant(v, d, isBase) {
     volume: num(o.volume, 0.7, 0, 1),
     music: String(o.music || '').slice(0, 500),
     musicVolume: num(o.musicVolume, 0.5, 0, 1),
+    tts: !!o.tts,
+    emoteRain: !!o.emoteRain,
     style: {
       theme: pick(o.style.theme, ALERT_THEMES, d.style.theme),
       font: pick(o.style.font, ALERT_FONTS, d.style.font),
@@ -308,12 +383,22 @@ export function normalizeAlertType(key, t = {}) {
   };
 }
 
+export const DEFAULT_TTS = { voice: '', rate: 0, volume: 0.9, template: '{user} dice: {message}', maxChars: 200 };
+
 export function normalizeAlerts(a = {}) {
   const o = isObj(a) ? a : {};
+  const t = { ...DEFAULT_TTS, ...(isObj(o.tts) ? o.tts : {}) };
   return {
     enabled: o.enabled !== false,
     volume: num(o.volume, 0.8, 0, 1),
     gapMs: num(o.gapMs, 700, 0, 10000),
+    tts: {
+      voice: String(t.voice || '').slice(0, 120),
+      rate: num(t.rate, 0, -5, 5),
+      volume: num(t.volume, 0.9, 0, 1),
+      template: String(t.template ?? DEFAULT_TTS.template).slice(0, 200),
+      maxChars: num(t.maxChars, 200, 20, 500)
+    },
     types: Object.fromEntries(ALERT_TYPES.map(t => [t.key, normalizeAlertType(t.key, o.types?.[t.key])]))
   };
 }

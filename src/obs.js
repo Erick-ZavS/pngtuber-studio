@@ -40,11 +40,11 @@ export class ObsBridge extends EventEmitter {
   }
 
   // Crea (o actualiza) una fuente de navegador en la escena actual.
-  async upsertBrowserSource({ name, url, width, height }) {
+  async upsertBrowserSource({ name, url, width, height, audio = false }) {
     this.ensure();
     const { currentProgramSceneName: sceneName } = await this.obs.call('GetCurrentProgramScene');
     const { inputs } = await this.obs.call('GetInputList');
-    const settings = { url, width, height, shutdown: false, restart_when_active: false, reroute_audio: false };
+    const settings = { url, width, height, shutdown: false, restart_when_active: false, reroute_audio: audio };
     if (inputs.some(i => i.inputName === name)) {
       await this.obs.call('SetInputSettings', { inputName: name, inputSettings: settings });
       return { created: false, sceneName };
