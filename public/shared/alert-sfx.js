@@ -155,7 +155,47 @@ const SFX = {
   coin(c, o) { tone(c, o, { f: 987.8, d: 0.09, type: 'square', vol: 0.2 }); tone(c, o, { f: 1318.5, t: 0.08, d: 0.4, type: 'square', vol: 0.2 }); },
   fanfare(c, o) { [N.C5, N.E5, N.G5].forEach((f, i) => brass(c, o, f, i * 0.15, 0.16)); brass(c, o, N.C6, 0.45, 0.8); },
   sparkle(c, o) { [1568, 2093, 2637, 3136].forEach((f, i) => tone(c, o, { f, t: i * 0.07, d: 0.3 + i * 0.08, vol: 0.4 })); },
-  whoosh(c, o) { noise(c, o, { d: 0.7, vol: 0.6, f: 300, f2: 3000, q: 1.2, attack: 0.3 }); }
+  whoosh(c, o) { noise(c, o, { d: 0.7, vol: 0.6, f: 300, f2: 3000, q: 1.2, attack: 0.3 }); },
+
+  // ---- lanzamientos al avatar ----
+  // Silbido corto de algo que pasa volando.
+  swish(c, o) { noise(c, o, { d: 0.32, vol: 0.5, f: 700, f2: 2600, q: 1.6, attack: 0.12 }); },
+  // Golpe blando y húmedo (pastel, crema).
+  splat(c, o) {
+    noise(c, o, { d: 0.35, vol: 0.9, type: 'lowpass', f: 1800, f2: 200, attack: 0.002 });
+    noise(c, o, { t: 0.02, d: 0.18, vol: 0.35, f: 900, q: 3 });
+    tone(c, o, { f: 140, f2: 60, d: 0.22, vol: 0.6, attack: 0.002 });
+    for (let i = 0; i < 4; i++) noise(c, o, { t: 0.08 + i * 0.05 + Math.random() * 0.03, d: 0.05, vol: 0.15, f: 1500 + Math.random() * 1500, q: 6 });
+  },
+  // Aplastón más jugoso (tomate).
+  squish(c, o) {
+    noise(c, o, { d: 0.25, vol: 0.8, type: 'lowpass', f: 2600, f2: 300, attack: 0.002 });
+    tone(c, o, { f: 320, f2: 90, d: 0.16, type: 'triangle', vol: 0.4, attack: 0.002 });
+    noise(c, o, { t: 0.05, d: 0.2, vol: 0.25, f: 1200, f2: 500, q: 5 });
+  },
+  // Golpe de dibujos animados (pelota, zapato).
+  bonk(c, o) {
+    tone(c, o, { f: 520, f2: 180, d: 0.16, type: 'triangle', vol: 0.7, attack: 0.002 });
+    tone(c, o, { f: 1040, f2: 360, d: 0.09, type: 'square', vol: 0.12, attack: 0.002 });
+    noise(c, o, { d: 0.04, vol: 0.5, f: 3000, q: 1 });
+  },
+  // Muelle.
+  boing(c, o) { tone(c, o, { f: 140, f2: 520, d: 0.5, type: 'triangle', vol: 0.5, vibrato: 30 }); },
+  // Golpe seco y grave.
+  thud(c, o) {
+    tone(c, o, { f: 110, f2: 45, d: 0.3, vol: 0.9, attack: 0.002 });
+    noise(c, o, { d: 0.12, vol: 0.4, type: 'lowpass', f: 600, attack: 0.002 });
+  },
+  // Bofetada.
+  smack(c, o) {
+    noise(c, o, { d: 0.09, vol: 0.9, type: 'highpass', f: 1500, attack: 0.001 });
+    noise(c, o, { d: 0.2, vol: 0.4, type: 'lowpass', f: 900, f2: 200, attack: 0.002 });
+  },
+  // Cáscara que se rompe (huevo).
+  crack(c, o) {
+    for (let i = 0; i < 5; i++) noise(c, o, { t: i * 0.018, d: 0.03, vol: 0.5, f: 2500 + Math.random() * 3000, q: 4, attack: 0.001 });
+    noise(c, o, { t: 0.06, d: 0.3, vol: 0.5, type: 'lowpass', f: 1500, f2: 250 });
+  }
 };
 
 export const BUILTIN_SOUNDS = Object.keys(SFX);

@@ -1,6 +1,6 @@
 {
   "name": "onda-studio",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Onda Studio: PNGTuber con micrófono y Discord, y alertas de Twitch y Kick para OBS",
   "type": "module",
   "main": "server.js",

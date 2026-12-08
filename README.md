@@ -80,6 +80,15 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 - Lista en vivo de las personas del canal, con un botón para **crear un avatar** a partir de su foto.
 - Overlay de **grupo**: muestra a todos los del canal. Quien no tiene avatar propio aparece con su foto de perfil y un brillo al hablar.
 
+**Lanzamientos al avatar** (pestaña PNGTuber → Lanzamientos)
+- Los espectadores **canjean puntos del canal** (Twitch o Kick) y le lanzan cosas al avatar: pasteles, tomates, huevos, pelotas, zapatos, corazones, estrellas, flores… o una **imagen propia**.
+- El objeto entra volando en arco desde un borde (girando y con estela), golpea al avatar y **se aplasta dejando una mancha**, **se queda pegado** o **rebota y cae**. Las manchas se quedan unos segundos y escurren.
+- **Reacción del avatar**: retroceso, temblor, aplastado o vuelta completa, con la fuerza que elijas, y opcionalmente cambia a una **expresión** (por ejemplo «Dolor») durante unos segundos.
+- **Ráfagas**: un mismo canje puede lanzar hasta 50 objetos seguidos (por ejemplo «Lluvia de tomates ×10»).
+- **Sonidos personalizables**: uno al lanzar y otro al golpear, eligiendo entre los incluidos (plaf, aplastón, bonk, boing, crack…) o **subiendo tu propio audio**.
+- Se conecta poniendo a la recompensa del canal **el mismo nombre** que el lanzamiento (no importan mayúsculas ni tildes). Opcionalmente oculta la alerta normal de «canje».
+- Sale en **cualquier fuente de OBS que muestre al avatar** (la del avatar o la de una escena), sin añadir nada. Enfriamiento por lanzamiento y URL para Stream Deck.
+
 **OBS**
 - Opción A: fuente **Navegador** con la URL del avatar. El fondo es transparente.
 - Opción B: conexión con **obs-websocket** (OBS 28 o posterior), que crea las fuentes en la escena y las recarga por ti.
@@ -151,6 +160,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 | Grupo de Discord | `/overlay.html?group=discord&size=180&names=1` |
 | Cambiar expresión | `/api/trigger/expression/<avatarId>/<expresionId o none>` |
 | Silenciar | `/api/trigger/mute/toggle` (o `on`, `off`) |
+| Lanzar al avatar | `/api/trigger/throw/<id>?user=Nombre` (sin lanzamientos en una fuente: `&throws=0` en su URL) |
 | Alertas | `/alerts.html` (opcional `?types=follow,sub`, `?mute=1`) |
 | Pantalla de moderadores | `/chat-overlay.html` (opcional `?show=board,streak`) · control: `/mod.html` |
 | Música | `/music.html` (opcional `?widget=0`; solo tarjeta: `?audio=0`) |

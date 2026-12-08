@@ -27,7 +27,8 @@ export const DEFAULT_CONFIG = {
   kick: { channel: '', autoConnect: true, relayUrl: '', relayKey: '' },
   alerts: null, // se rellena con normalizeAlerts()
   chat: null,   // normalizeChat()
-  music: null   // normalizeMusic()
+  music: null,  // normalizeMusic()
+  throws: null  // normalizeThrows()
 };
 
 // ---------------- Chat y pantalla de moderadores ----------------
@@ -105,6 +106,84 @@ export function normalizeMusic(m = {}) {
       scale: num(o.widget.scale, 1, 0.5, 2)
     }
   };
+}
+
+// ---------------- Lanzamientos al avatar ----------------
+// Los espectadores canjean puntos de canal (Twitch o Kick) y le lanzan cosas al avatar.
+export const THROW_IMAGES = ['pastel', 'tomate', 'huevo', 'corazon', 'estrella', 'pelota', 'zapato', 'flor'];
+export const THROW_SPLATS = ['crema', 'tomate', 'huevo', 'estrellas', 'corazones'];
+export const THROW_IMPACTS = ['splat', 'stick', 'bounce'];      // se aplasta (mancha) | se queda pegado | rebota y cae
+export const THROW_REACTIONS = ['knock', 'shake', 'squash', 'spin', 'none'];
+export const THROW_FROM = ['sides', 'left', 'right', 'bottom', 'top', 'any'];
+export const THROW_SOUNDS = ['swish', 'whoosh', 'splat', 'squish', 'bonk', 'boing', 'thud', 'smack', 'crack', 'pop', 'sparkle', 'coin', 'none'];
+export const MAX_THROWS = 30;
+
+const THROW_BASE = {
+  name: 'Lanzamiento', enabled: true, reward: '', platforms: { twitch: true, kick: true },
+  image: 'pastel', impact: 'splat', splat: 'crema', stickSec: 4,
+  count: 1, gapMs: 180, from: 'sides', size: 30, spin: true,
+  reaction: 'knock', strength: 1, expression: '', expressionMs: 1500,
+  launchSound: 'swish', hitSound: 'splat', volume: 0.8, showName: true, cooldownSec: 0
+};
+export const DEFAULT_THROW_ITEMS = [
+  { name: 'Pastelazo', reward: 'Lanzar un pastel', image: 'pastel', impact: 'splat', splat: 'crema', size: 34, hitSound: 'splat', strength: 1.2 },
+  { name: 'Lluvia de tomates', reward: 'Lluvia de tomates', image: 'tomate', impact: 'splat', splat: 'tomate', count: 10, gapMs: 160, size: 18, hitSound: 'squish', reaction: 'shake', stickSec: 3 },
+  { name: 'Huevazo', reward: 'Lanzar un huevo', image: 'huevo', impact: 'splat', splat: 'huevo', size: 18, hitSound: 'crack', reaction: 'knock', strength: 0.8 },
+  { name: 'Pelotazo', reward: 'Pelotazo', image: 'pelota', impact: 'bounce', splat: '', size: 24, hitSound: 'bonk', reaction: 'knock', strength: 1.6 },
+  { name: 'Lluvia de corazones', reward: 'Lluvia de corazones', image: 'corazon', impact: 'stick', splat: '', count: 15, gapMs: 120, size: 14, from: 'any', launchSound: 'none', hitSound: 'pop', reaction: 'squash', strength: 0.5, stickSec: 2 }
+];
+export const DEFAULT_THROWS = { enabled: true, avatarId: '', hideAlert: true, volume: 0.8, items: null };
+
+const okMedia = v => (/^\/uploads\/[\w.-]+$/.test(String(v || '')) ? String(v) : '');
+
+export function normalizeThrowItem(it = {}) {
+  const o = fillDefaults(structuredClone(isObj(it) ? it : {}), structuredClone(THROW_BASE));
+  const sound = (v, def) => (THROW_SOUNDS.includes(v) ? v : okMedia(v) || def);
+  return {
+    id: /^[\w-]{1,20}$/.test(String(o.id || '')) ? String(o.id) : uid(),
+    name: String(o.name || '').trim().slice(0, 40) || 'Lanzamiento',
+    enabled: o.enabled !== false,
+    reward: String(o.reward || '').trim().slice(0, 45),
+    platforms: { twitch: o.platforms.twitch !== false, kick: o.platforms.kick !== false },
+    image: THROW_IMAGES.includes(o.image) ? o.image : okMedia(o.image) || 'pastel',
+    impact: pick(o.impact, THROW_IMPACTS, 'splat'),
+    splat: THROW_SPLATS.includes(o.splat) ? o.splat : okMedia(o.splat),
+    stickSec: num(o.stickSec, 4, 0.5, 30),
+    count: Math.round(num(o.count, 1, 1, 50)),
+    gapMs: Math.round(num(o.gapMs, 180, 40, 2000)),
+    from: pick(o.from, THROW_FROM, 'sides'),
+    size: num(o.size, 30, 5, 100),
+    spin: o.spin !== false,
+    reaction: pick(o.reaction, THROW_REACTIONS, 'knock'),
+    strength: num(o.strength, 1, 0.1, 3),
+    expression: String(o.expression || '').slice(0, 40),
+    expressionMs: Math.round(num(o.expressionMs, 1500, 200, 10000)),
+    launchSound: sound(o.launchSound, 'swish'),
+    hitSound: sound(o.hitSound, 'splat'),
+    volume: num(o.volume, 0.8, 0, 1),
+    showName: o.showName !== false,
+    cooldownSec: num(o.cooldownSec, 0, 0, 3600)
+  };
+}
+
+export function normalizeThrows(t = {}) {
+  const o = isObj(t) ? t : {};
+  const items = Array.isArray(o.items) ? o.items : DEFAULT_THROW_ITEMS;
+  return {
+    enabled: o.enabled !== false,
+    avatarId: /^[\w-]{1,40}$/.test(String(o.avatarId || '')) ? String(o.avatarId) : '',
+    hideAlert: o.hideAlert !== false,
+    volume: num(o.volume, 0.8, 0, 1),
+    items: items.slice(0, MAX_THROWS).map(normalizeThrowItem)
+  };
+}
+
+// Busca el lanzamiento que corresponde a un canje de puntos (por el nombre de la recompensa).
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+export function throwForReward(throws, reward, platform) {
+  const r = fold(reward);
+  if (!r) return null;
+  return throws.items.find(i => i.enabled && i.reward && fold(i.reward) === r && i.platforms[platform] !== false) || null;
 }
 
 export function uid() {

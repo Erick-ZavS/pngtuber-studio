@@ -21,7 +21,7 @@ import { Tts, ttsText } from './src/tts.js';
 import { updateApp, relaunch } from './src/updater.js';
 import { classify, groupByFolder, unzip, IMG } from './src/avatar-pack.js';
 import os from 'node:os';
-import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, throwForReward, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -309,6 +309,8 @@ const alertHistory = []; // últimas alertas, la más reciente primero
 let alertsPaused = false;
 
 function pushAlert(ev, { force = false } = {}) {
+  // Un canje de puntos cuyo nombre coincide con un lanzamiento: se lanza al avatar.
+  if (ev.type === 'redeem' && !force && fireThrowForRedeem(ev) && cfg().throws.hideAlert) return null;
   const a = cfg().alerts;
   const t = a.types[ev.type];
   if (!t) return null;
@@ -392,6 +394,46 @@ app.post('/api/twitch/login', wrap(async req => {
 app.post('/api/twitch/cancel', wrap(() => twitch.cancelLogin()));
 app.post('/api/twitch/connect', wrap(() => twitch.connect(cfg().twitch.auth)));
 app.post('/api/twitch/disconnect', wrap(() => twitch.disconnect()));
+// ---- Lanzamientos al avatar (canjes de puntos) ----
+const throwCooldown = new Map(); // itemId -> momento en que se puede volver a lanzar
+function fireThrow(item, { user = '', platform = '', test = false } = {}) {
+  const t = cfg().throws;
+  const avatarId = cfg().avatars.some(a => a.id === t.avatarId) ? t.avatarId : cfg().avatars[0]?.id;
+  if (!avatarId) throw new Error('Crea un avatar primero.');
+  broadcast({ type: 'throw', throw: { id: uid(), avatarId, user: String(user).slice(0, 40), platform, test, volume: t.volume, item } });
+  return { ok: true, avatarId };
+}
+function fireThrowForRedeem(ev) {
+  const t = cfg().throws;
+  if (!t.enabled) return false;
+  const item = throwForReward(t, ev.reward, ev.platform);
+  if (!item) return false;
+  const now = Date.now();
+  if ((throwCooldown.get(item.id) || 0) > now) return true; // en enfriamiento: no se lanza, pero tampoco sale la alerta
+  throwCooldown.set(item.id, now + item.cooldownSec * 1000);
+  try { fireThrow(item, { user: ev.user, platform: ev.platform }); } catch { /* sin avatares */ }
+  return true;
+}
+const findThrow = id => {
+  const item = cfg().throws.items.find(i => i.id === id);
+  if (!item) throw new Error('Ese lanzamiento no existe.');
+  return item;
+};
+app.put('/api/throws', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().throws = normalizeThrows(req.body);
+  configChanged();
+  return cfg().throws;
+}));
+// Prueba desde el panel: se manda lo que se está editando, aunque aún no se haya guardado.
+app.post('/api/throws/test', wrap(req => {
+  const b = req.body || {};
+  const item = isObj(b.item) ? normalizeThrows({ items: [b.item] }).items[0] : findThrow(String(b.id || ''));
+  return fireThrow(item, { user: String(b.user || 'Espectador'), platform: 'twitch', test: true });
+}));
+// GET /api/trigger/throw/<id>?user=Nombre (Stream Deck, macros…)
+app.get('/api/trigger/throw/:id', wrap(req => fireThrow(findThrow(req.params.id), { user: String(req.query.user || ''), platform: '' })));
+
 app.post('/api/twitch/logout', wrap(() => twitch.logout()));
 
 // ---- Kick ----

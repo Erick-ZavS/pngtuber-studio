@@ -39,6 +39,7 @@
     <button class="tab active" data-feature="pngtuber" data-tab="avatars">Avatares</button>
     <button class="tab" data-feature="pngtuber" data-tab="scene">Escena</button>
     <button class="tab" data-feature="pngtuber" data-tab="mic">Micrófono</button>
+    <button class="tab local-only" data-feature="pngtuber" data-tab="throws">Lanzamientos</button>
     <button class="tab" data-feature="alerts" data-tab="alerts">Editor de alertas</button>
     <button class="tab" data-feature="alerts" data-tab="alert-history">Historial</button>
     <button class="tab local-only" data-feature="chat" data-tab="chat">Pantalla de moderadores</button>
@@ -579,6 +580,46 @@
       </div>
     </section>
 
+    <!-- ============ LANZAMIENTOS AL AVATAR ============ -->
+    <section class="page" id="page-throws">
+      <div class="two-col wide-left">
+        <div class="col">
+          <div class="card">
+            <div class="row gap wrap">
+              <h3 class="grow">Vista previa</h3>
+              <label class="check" title="Solo para las pruebas. En directo los sonidos salen por OBS."><input type="checkbox" id="th-panel-sound"> Oír las pruebas aquí</label>
+            </div>
+            <div class="th-preview checker" id="th-preview"><div class="th-preview-avatar" id="th-preview-avatar"></div></div>
+            <p class="small muted">Los lanzamientos salen en <b>cualquier fuente de OBS que muestre al avatar elegido</b> (la del avatar o la de una escena), sin añadir nada más. Los objetos entran desde el borde de esa fuente: en una <b>escena</b> de pantalla completa vuelan desde los bordes de la pantalla. Si no quieres verlos en una fuente, añade <code>&amp;throws=0</code> a su URL.</p>
+          </div>
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Ajustes generales</h3><label class="check"><input type="checkbox" id="th-enabled"> Activados</label></div>
+            <div class="form-grid">
+              <label>Avatar que recibe los golpes<select id="th-avatar"></select></label>
+              <label>Volumen general<input type="range" id="th-volume" min="0" max="1" step="0.05"></label>
+            </div>
+            <label class="check mt"><input type="checkbox" id="th-hide-alert"> No mostrar la alerta normal de «canje» cuando el canje es un lanzamiento</label>
+            <details class="mt">
+              <summary class="small"><b>Cómo conectarlo con los puntos del canal</b></summary>
+              <ol class="small muted">
+                <li><b>Twitch:</b> Panel de creador → Comunidad → Puntos del canal → <i>Administrar recompensas</i> → Añadir recompensa personalizada.<br><b>Kick:</b> Panel de creador → Recompensas del canal.</li>
+                <li>Ponle <b>exactamente el mismo nombre</b> que la recompensa del lanzamiento (no importan mayúsculas ni tildes) y el precio que quieras.</li>
+                <li>Twitch necesita la sesión iniciada en <b>Conexiones → Twitch</b>. Kick necesita el <b>receptor oficial</b> conectado en <b>Conexiones → Kick</b>.</li>
+              </ol>
+              <p class="small muted">También puedes lanzarlos con un Stream Deck o un atajo: cada lanzamiento tiene su URL abajo del todo.</p>
+            </details>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Lanzamientos</h3><button class="btn sm primary" id="th-add">+ Nuevo</button></div>
+            <div class="th-list" id="th-list"></div>
+          </div>
+          <div class="card" id="th-editor"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ TWITCH ============ -->
     <section class="page" id="page-twitch">
       <div class="narrow">
@@ -699,6 +740,8 @@
     </div>
   </dialog>
   <div id="toast" class="toast"></div>
+  <input type="file" id="th-file" accept="image/png,image/gif,image/webp,image/jpeg" hidden>
+  <input type="file" id="th-sound-file" accept="audio/*" hidden>
   <script type="module" src="/panel.js"></script>
 </body>
 </html>

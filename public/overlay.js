@@ -2,6 +2,7 @@ import { AvatarView } from '/shared/renderer.js';
 import { connect } from '/shared/client.js';
 import { sourceKey, DEFAULT_EFFECTS } from '/shared/defaults.js';
 import { SceneView } from '/shared/scene.js';
+import { ThrowFx } from '/shared/throws.js';
 
 // Parámetros de URL:
 //   ?avatar=<id>                 un avatar
@@ -13,6 +14,7 @@ import { SceneView } from '/shared/scene.js';
 //     &onlySpeaking=1            muestra solo a quien está hablando
 //     &accent=%2323a55a          color del resplandor para fotos de perfil
 //   ?scene=<id>                  escena: varios avatares colocados libremente en un lienzo
+//   &throws=0                    no mostrar aquí los lanzamientos al avatar (canjes de puntos)
 const q = new URLSearchParams(location.search);
 const stage = document.getElementById('stage');
 const mode = q.get('scene') ? 'scene' : q.get('group') === 'discord' ? 'group' : (q.get('avatars') ? 'multi' : 'single');
@@ -156,6 +158,15 @@ function applyStates() {
   }
 }
 
+// Lanzamientos: cualquier overlay que muestre el avatar elegido los dibuja.
+const throwFx = q.get('throws') === '0' ? null : new ThrowFx({
+  targets: avatarId => {
+    const list = [...views.values()].filter(v => v.avatar?.id === avatarId).map(v => v.view);
+    if (sceneView) for (const e of sceneView.entries.values()) if (e.avatar?.id === avatarId) list.push(e.view);
+    return list;
+  }
+});
+
 if (mode === 'group' && q.get('onlySpeaking') !== '1') hint('Esperando a Discord…');
 
 connect(msg => {
@@ -168,6 +179,7 @@ connect(msg => {
       render();
       break;
     case 'config': config = msg.config; render(); break;
+    case 'throw': throwFx?.play(msg.throw); break;
     case 'discordMembers': members = msg.members; render(); break;
     case 'state':
       states[msg.source] = { speaking: msg.speaking, shouting: !!msg.shouting, level: msg.level, muted: msg.muted };

@@ -47,6 +47,10 @@ export class AvatarView {
     this.state = { speaking: false, shouting: false, level: 0, muted: false };
     this.expressionId = null;
     this.p = { talk: 0, shout: 0, lvl: 0, avg: 0, y: 0, vy: 0, jx: 0, jy: 0, lastHop: -1, nextHop: 0.45 };
+    // Golpes recibidos (lanzamientos): retroceso, giro, aplastado, temblor y destello.
+    this.h = { x: 0, vx: 0, r: 0, vr: 0, s: 0, vs: 0, flash: 0, shake: 0, shakeAmp: 0, spin: -1, spinDir: 1, sx: 0, sy: 0 };
+    this.tempExpr = null;
+    this.tempTimer = null;
     this.blinking = false;
     this.nextBlink = performance.now() / 1000 + rand(2, 5);
     this.height = 300;
@@ -56,6 +60,7 @@ export class AvatarView {
   }
 
   destroy() {
+    clearTimeout(this.tempTimer);
     views.delete(this);
     this.ro.disconnect();
     this.el.remove();
@@ -90,9 +95,43 @@ export class AvatarView {
     this.applyImages();
   }
 
+  // Muestra una expresión (por id o por nombre) durante unos milisegundos y vuelve a la que había.
+  flashExpression(idOrName, ms) {
+    const key = String(idOrName || '').trim().toLowerCase();
+    const expr = key && this.avatar?.expressions?.find(e => e.id === idOrName || e.name.trim().toLowerCase() === key);
+    if (!expr) return false;
+    clearTimeout(this.tempTimer);
+    this.tempExpr = expr.id;
+    this.applyImages();
+    this.tempTimer = setTimeout(() => { this.tempExpr = null; this.applyImages(); }, ms);
+    return true;
+  }
+
+  // Golpe de un objeto lanzado. dir: hacia dónde empuja (-1 izquierda, 1 derecha).
+  hit({ dir = 1, strength = 1, kind = 'knock' } = {}) {
+    const h = this.h, H = this.height, k = Math.max(0.1, strength);
+    h.flash = Math.min(1, h.flash + 0.7);
+    if (kind === 'knock') {
+      h.vx += dir * H * 1.6 * k;
+      h.vr += dir * 160 * k;
+      h.vs -= 2.5 * k;
+    } else if (kind === 'shake') {
+      // Golpes seguidos (ráfagas) suman temblor, con tope.
+      h.shakeAmp = Math.min(0.08 * H, (h.shake > 0 ? h.shakeAmp : 0) + 0.03 * H * k * (h.shake > 0 ? 0.3 : 1));
+      h.shake = Math.max(h.shake, 0.25 + 0.2 * k);
+      h.vs -= 1.5 * k;
+    } else if (kind === 'squash') {
+      h.vs -= 6 * k;
+    } else if (kind === 'spin') {
+      // En una ráfaga no se reinicia la vuelta en cada golpe.
+      if (h.spin < 0) { h.spin = 0; h.spinDir = dir; }
+      h.vx += dir * H * 0.6 * k;
+    }
+  }
+
   images() {
     const base = this.avatar?.images || {};
-    const expr = this.avatar?.expressions?.find(e => e.id === this.expressionId);
+    const expr = this.avatar?.expressions?.find(e => e.id === (this.tempExpr || this.expressionId));
     if (!expr) return base;
     // Una expresión reemplaza reposo/hablar; sin parpadeo propio para no mezclar caras.
     return { idle: expr.idle || base.idle, talking: expr.talking || expr.idle || base.talking, idleBlink: '', talkingBlink: '', shouting: base.shouting, muted: base.muted };
@@ -189,6 +228,31 @@ export class AvatarView {
       p.jy = ease(p.jy, rand(-amp, amp), 30, dt);
       x += p.jx; y += p.jy;
     }
+    // Golpes: muelles amortiguados para el retroceso, el giro y el aplastado.
+    const h = this.h;
+    h.vx += (-170 * h.x - 13 * h.vx) * dt; h.x += h.vx * dt;
+    h.vr += (-170 * h.r - 12 * h.vr) * dt; h.r += h.vr * dt;
+    h.vs += (-320 * h.s - 11 * h.vs) * dt; h.s += h.vs * dt;
+    h.s = Math.max(-0.35, Math.min(0.35, h.s));
+    x += h.x;
+    rot += Math.max(-35, Math.min(35, h.r));
+    sy *= 1 + h.s;
+    sx *= 1 - h.s * 0.6;
+    if (h.shake > 0) {
+      h.shake -= dt;
+      const a = h.shakeAmp * Math.max(0, Math.min(1, h.shake / 0.25));
+      h.sx = ease(h.sx, rand(-a, a), 40, dt);
+      h.sy = ease(h.sy, rand(-a, a), 40, dt);
+      x += h.sx; y += h.sy;
+    }
+    if (h.spin >= 0) {
+      h.spin += dt / 0.7;
+      const t = Math.min(1, h.spin), back = 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2); // easeOutBack
+      rot += h.spinDir * 360 * back;
+      if (t >= 1) h.spin = -1;
+    }
+    h.flash = Math.max(0, h.flash - dt * 4);
+
     if (this.layout.flip) sx *= -1;
 
     this.motion.style.transform =
@@ -200,6 +264,7 @@ export class AvatarView {
     if (f.dim.enabled) bright *= 1 - f.dim.amount * (1 - p.talk);
     if (f.glow.enabled) bright *= 1 + f.glow.brightness * p.talk * (1 + f.shout.glow * sh);
     if (s.muted && f.muted.style === 'gray' && !this.images().muted) { filters.push('grayscale(1)'); bright *= 0.7; }
+    if (h.flash > 0.01) bright *= 1 + 0.7 * h.flash;
     if (Math.abs(bright - 1) > 0.002) filters.push(`brightness(${bright.toFixed(3)})`);
     if (f.glow.enabled && p.talk > 0.01) {
       const r = (f.glow.size / 100) * H * (0.6 + 0.4 * p.lvl) * p.talk * (1 + f.shout.glow * sh);

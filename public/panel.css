@@ -321,3 +321,23 @@ dialog.modal h3 { margin: 0 0 6px; }
 .mod-list .md .nm { font-weight: 600; flex: 1; min-width: 120px; }
 .mod-list .md .on { width: 8px; height: 8px; border-radius: 50%; background: #444; }
 .mod-list .md .on.live { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+/* ---- lanzamientos al avatar ---- */
+.th-preview { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; }
+.th-preview-avatar { position: absolute; left: 30%; right: 30%; top: 12%; bottom: 0; }
+.th-list .th { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.th-list .th:hover { background: #ffffff08; }
+.th-list .th.sel { border-color: var(--accent); background: rgba(124,108,255,.1); }
+.th-list .th.off { opacity: .5; }
+.th-list .th img { width: 38px; height: 38px; object-fit: contain; flex: none; }
+.th-list .th .meta { flex: 1; min-width: 0; }
+.th-list .th .meta div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.th-list .th .badge { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--accent); color: #fff; }
+.th-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.th-pick button { width: 56px; height: 56px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; color: var(--muted); font: inherit; font-size: 11px; }
+.th-pick button:hover { border-color: var(--accent); }
+.th-pick button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; background: rgba(124,108,255,.15); }
+.th-pick img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.th-sound { display: flex; gap: 6px; align-items: center; }
+.th-sound select { flex: 1; min-width: 0; }
+#th-editor h4:first-child { margin-top: 0; }
