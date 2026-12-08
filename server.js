@@ -19,13 +19,17 @@ import crypto from 'node:crypto';
 import { MusicBot } from './src/music.js';
 import { Tts, ttsText } from './src/tts.js';
 import { updateApp, relaunch } from './src/updater.js';
+import { resolveDataDir } from './src/data-dir.js';
+import { spawn } from 'node:child_process';
 import { classify, groupByFolder, unzip, IMG } from './src/avatar-pack.js';
 import os from 'node:os';
 import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, throwForReward, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const DATA = process.env.PNGTUBER_DATA ? path.resolve(process.env.PNGTUBER_DATA) : path.join(ROOT, 'data');
+// Los datos viven fuera de la carpeta de la app (ver src/data-dir.js): actualizar o descomprimir
+// una versión nueva no los toca. PNGTUBER_DATA permite usar otra carpeta.
+const { dir: DATA } = resolveDataDir(ROOT);
 const UPLOADS = path.join(DATA, 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
 
@@ -791,6 +795,12 @@ function restartApp() {
   setTimeout(() => process.exit(0), 400);
 }
 
+// Abre la carpeta de datos en el explorador de archivos (solo la de esta app, sin parámetros).
+app.post('/api/data/open', wrap(() => {
+  const cmd = process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+  spawn(cmd, [DATA], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+}));
+
 app.get('/api/version', wrap(async req => {
   const force = req.query.force === '1';
   if (force || Date.now() - latest.checkedAt > 6 * 3600 * 1000) {
@@ -802,7 +812,8 @@ app.get('/api/version', wrap(async req => {
   return {
     version: VERSION, latest: latest.version || null,
     updateAvailable: !!latest.version && newer(latest.version, VERSION),
-    url: `https://github.com/${REPO}`
+    url: `https://github.com/${REPO}`,
+    dataDir: DATA
   };
 }));
 

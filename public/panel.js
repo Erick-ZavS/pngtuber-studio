@@ -197,6 +197,7 @@ function fillUpdateDialog() {
   $('#up-versions').textContent = r.latest ? `Tienes la ${r.version} · en GitHub está la ${r.latest}` : `Tienes la ${r.version} · no se pudo consultar GitHub`;
   $('#up-go').textContent = r.updateAvailable ? 'Actualizar ahora' : 'Reinstalar la última versión';
   $('#up-github').href = r.url;
+  if (r.dataDir) $('#up-data').textContent = r.dataDir;
 }
 
 async function openUpdateDialog() {
@@ -215,6 +216,7 @@ async function openUpdateDialog() {
 $('#update-badge').addEventListener('click', e => { if (mode !== 'cloud') { e.preventDefault(); openUpdateDialog(); } });
 $('#app-version').addEventListener('click', openUpdateDialog);
 $('#up-close').onclick = () => $('#update-dialog').close();
+$('#up-open-data').onclick = run(() => api('POST', '/api/data/open'));
 $('#up-check').onclick = run(async () => { $('#up-status').textContent = 'Buscando…'; await checkVersion(null, true); $('#up-status').textContent = ''; });
 $('#up-go').onclick = run(async () => {
   if (!confirm('Se descargará la última versión desde GitHub y la app se reiniciará. ¿Continuar?')) return;

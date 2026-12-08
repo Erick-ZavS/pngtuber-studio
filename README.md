@@ -27,7 +27,9 @@ Herramientas para tu stream en OBS, todo en tu PC:
 
 Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en el panel (también puedes hacer clic en el número de versión para buscar). Pulsa **Actualizar ahora**: la app descarga la versión nueva, instala lo necesario y se reinicia sola.
 - Si la carpeta es un clon de git, usa `git pull`. Si la descargaste como ZIP, baja el ZIP nuevo y copia los archivos encima.
-- Nunca se tocan tu carpeta `data/` (avatares, alertas, ajustes y sesiones) ni el archivo `Iniciar Onda Studio.bat`.
+- Nunca se tocan tus datos (avatares, alertas, ajustes, imágenes y sesiones) ni el archivo `Iniciar Onda Studio.bat`.
+- **Desde la 2.7 tus datos se guardan fuera de la carpeta de la app**, en `%APPDATA%\Onda Studio` (botón «Abrir carpeta de datos» en la ventana de actualizar). Así puedes descomprimir una versión nueva en otra carpeta o borrar la vieja sin perder nada.
+- **Si vienes de una versión anterior a la 2.3** (sin el botón «Actualizar ahora»): descomprime la versión nueva **en la misma carpeta que la vieja** (por ejemplo, las dos en Descargas). Al abrirla por primera vez copia sola los datos de la versión anterior. Si la pusiste en otro sitio, copia la carpeta `data` de la versión vieja dentro de la nueva antes de abrirla.
 
 ## Versión en internet
 
@@ -178,6 +180,7 @@ Opciones del grupo: `size`, `gap`, `names=0`, `align=left|right`, `vertical=1`, 
 
 ## Dónde se guardan las cosas
 
-- Configuración: `data/config.json`. El token del bot y la sesión de Twitch se guardan aquí, así que **no compartas este archivo**.
-- Imágenes y sonidos subidos: `data/uploads/`.
+- Todo está en `%APPDATA%\Onda Studio` (en Windows: escribe esa ruta en la barra del Explorador). En versiones anteriores a la 2.7 estaba en la carpeta `data` de la app; la primera vez se copia sola y la carpeta vieja se queda como copia de seguridad.
+- Configuración: `config.json`. El token del bot y la sesión de Twitch se guardan aquí, así que **no compartas este archivo**.
+- Imágenes y sonidos subidos: `uploads/`.
 - El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede acceder.
