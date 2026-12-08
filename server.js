@@ -13,6 +13,9 @@ import { KickBridge } from './src/kick.js';
 import { KickRelay } from './src/kick-relay.js';
 import { TwitchChat, twitchEmoteUrl } from './src/chat.js';
 import { ChatFeatures } from './src/chat-features.js';
+import { Board } from './src/board.js';
+import { ModRelay } from './src/mod-relay.js';
+import crypto from 'node:crypto';
 import { MusicBot } from './src/music.js';
 import { Tts, ttsText } from './src/tts.js';
 import { updateApp, relaunch } from './src/updater.js';
@@ -427,6 +430,7 @@ app.post('/api/kick/relay', wrap(req => {
   if (!k.relayUrl) k.relayKey = '';
   configChanged();
   connectKickRelay();
+  connectModRelay();
   return { relayUrl: k.relayUrl, hasRelayKey: !!k.relayKey };
 }));
 
@@ -463,7 +467,8 @@ function connectTwitchChat() {
 app.put('/api/chat', wrap(req => {
   if (!isObj(req.body)) throw new Error('Datos inválidos.');
   const prev = cfg().chat;
-  cfg().chat = normalizeChat({ ...prev, ...req.body });
+  // Los moderadores y la sala se cambian solo con /api/mods.
+  cfg().chat = normalizeChat({ ...prev, ...req.body, mods: prev.mods });
   configChanged();
   if (prev.twitchChannel !== cfg().chat.twitchChannel || prev.enabled !== cfg().chat.enabled) connectTwitchChat();
   return cfg().chat;
@@ -477,6 +482,123 @@ app.post('/api/chat/test', wrap(req => {
   for (const w of text.split(/(\s+)/)) parts.push(w === 'Kappa' ? emote : { t: 'text', v: w });
   chatFeatures.onMessage({ id: uid(), platform: req.body?.platform === 'kick' ? 'kick' : 'twitch', user: String(req.body?.user || 'Espectador_Prueba').slice(0, 25), color: '#9b8cff', text, parts, roles: { broadcaster: true, mod: false, vip: false, sub: true } });
 }));
+
+// ---- Pantalla de moderadores (chat-overlay) ----
+// Solo el streamer (desde este PC) y las personas con enlace de moderador pueden escribir o poner stickers.
+const board = new Board({ cfg: () => cfg().chat, uploads: UPLOADS, emotes: () => chatFeatures.recentEmotes });
+const modRelay = new ModRelay();
+const modConns = new Map(); // conexión del receptor -> { modId, name, sent: Set(urls ya enviadas como miniatura) }
+const newToken = () => crypto.randomBytes(16).toString('hex');
+if (!cfg().chat.mods.room) { cfg().chat.mods.room = newToken(); store.save(); }
+
+function sameToken(a, b) {
+  const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || ''));
+  return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+}
+function boardInfo(name) {
+  return {
+    type: 'boardInfo', name,
+    stickers: cfg().chat.board.stickers,
+    emotes: [...chatFeatures.recentEmotes].slice(-40).reverse().map(([n, url]) => ({ name: n, url })),
+    duration: cfg().chat.board.duration
+  };
+}
+// Los moderadores de fuera no pueden abrir /uploads de este PC: se les manda una copia de cada imagen una vez.
+function sendThumbs(conn, s, urls) {
+  for (const url of urls) {
+    if (s.sent.has(url) || !/^\/(uploads|samples)\//.test(url)) continue;
+    s.sent.add(url);
+    try {
+      const base = url.startsWith('/uploads/') ? UPLOADS : path.join(ROOT, 'public', 'samples');
+      const file = path.resolve(base, url.replace(/^\/(uploads|samples)\//, ''));
+      if (!file.startsWith(base + path.sep)) continue;
+      const st = fs.statSync(file);
+      if (st.size > 700 * 1024) continue; // por el receptor caben mensajes de hasta 1 MiB
+      const ext = path.extname(file).slice(1).toLowerCase();
+      const mime = { svg: 'image/svg+xml', jpg: 'image/jpeg', jpeg: 'image/jpeg' }[ext] || `image/${ext}`;
+      modRelay.send(conn, { type: 'thumb', url, data: `data:${mime};base64,${fs.readFileSync(file).toString('base64')}` });
+    } catch { /* archivo borrado */ }
+  }
+}
+function sendBoardRemote(conn, s) {
+  sendThumbs(conn, s, board.items.filter(i => i.url).map(i => i.url));
+  modRelay.send(conn, { type: 'board', items: board.items });
+}
+function modsOnline() {
+  broadcast({ type: 'modsOnline', names: [...new Set([...modConns.values()].map(c => c.name))] });
+}
+board.on('change', items => {
+  broadcast({ type: 'board', items });
+  for (const [conn, st] of modConns) sendBoardRemote(conn, st);
+});
+modRelay.on('status', s => broadcast({ type: 'modRelayStatus', status: s }));
+modRelay.on('message', (conn, msg) => {
+  if (msg.a === 'leave') { if (modConns.delete(conn)) modsOnline(); return; }
+  if (msg.a === 'join') return;
+  const user = cfg().chat.mods.users.find(u => sameToken(u.token, msg.t));
+  if (!user) {
+    modRelay.send(conn, { type: 'denied' });
+    if (modConns.delete(conn)) modsOnline();
+    return;
+  }
+  let st = modConns.get(conn);
+  if (!st || st.modId !== user.id || st.token !== user.token) {
+    st = { modId: user.id, token: user.token, name: user.name, sent: new Set() };
+    modConns.set(conn, st);
+    modsOnline();
+  }
+  if (msg.a === 'hello') {
+    const info = boardInfo(user.name);
+    sendThumbs(conn, st, info.stickers.map(x => x.url));
+    modRelay.send(conn, info);
+    sendBoardRemote(conn, st);
+    return;
+  }
+  try {
+    board.act(msg, user.name);
+    modRelay.send(conn, { type: 'ok', ref: msg.ref });
+  } catch (e) {
+    modRelay.send(conn, { type: 'error', ref: msg.ref, text: e.message });
+  }
+});
+function connectModRelay() {
+  const k = cfg().kick;
+  if (k.relayUrl && k.relayKey) modRelay.connect({ url: k.relayUrl, key: k.relayKey, room: cfg().chat.mods.room });
+  else modRelay.disconnect();
+}
+// Quitar a alguien o cambiar su enlace lo desconecta al momento.
+function dropRevoked() {
+  const valid = new Set(cfg().chat.mods.users.map(u => `${u.id}:${u.token}`));
+  for (const [conn, st] of [...modConns]) {
+    if (!valid.has(`${st.modId}:${st.token}`)) { modRelay.send(conn, { type: 'denied' }); modConns.delete(conn); }
+  }
+  modsOnline();
+}
+app.post('/api/mods', wrap(req => {
+  const name = String(req.body?.name || '').trim().slice(0, 40);
+  if (!name) throw new Error('Escribe el nombre del moderador.');
+  const users = cfg().chat.mods.users;
+  if (users.length >= 50) throw new Error('Máximo 50 moderadores.');
+  const u = { id: uid(), name, token: newToken() };
+  users.push(u);
+  configChanged();
+  return u;
+}));
+app.post('/api/mods/:id/reset', wrap(req => {
+  const u = cfg().chat.mods.users.find(x => x.id === req.params.id);
+  if (!u) throw new Error('Ese moderador no existe.');
+  u.token = newToken();
+  configChanged();
+  dropRevoked();
+  return u;
+}));
+app.delete('/api/mods/:id', wrap(req => {
+  cfg().chat.mods.users = cfg().chat.mods.users.filter(x => x.id !== req.params.id);
+  configChanged();
+  dropRevoked();
+}));
+app.get('/api/board/info', wrap(() => boardInfo('Streamer')));
+app.post('/api/board', wrap(req => board.act(req.body, 'Streamer')));
 
 // ---- Música ----
 app.put('/api/music', wrap(req => {
@@ -537,7 +659,7 @@ app.post('/api/update', wrap(async () => {
 function restartApp() {
   store.flush();
   console.log('\n  Onda Studio se reinició en una ventana nueva. Ya puedes cerrar esta ventana.\n');
-  twitch.disconnect(); kick.disconnect(); kickRelay.disconnect(); twitchChat.disconnect();
+  twitch.disconnect(); kick.disconnect(); kickRelay.disconnect(); twitchChat.disconnect(); modRelay.disconnect();
   server.close();
   for (const c of wss.clients) c.terminate();
   relaunch(ROOT);
@@ -585,6 +707,9 @@ function snapshot() {
     chatStatus: twitchChat.status,
     chatLog: chatFeatures.log.slice(-30),
     music: music.state(),
+    board: board.items,
+    modRelayStatus: modRelay.status,
+    modsOnline: [...new Set([...modConns.values()].map(c => c.name))],
     ttsAvailable: tts.available,
     version: VERSION
   };
@@ -647,6 +772,7 @@ server.listen(PORT, HOST, async () => {
   if (cfg().obs.autoConnect) obs.connect(cfg().obs).catch(e => console.warn('[obs]', e.message));
   if (cfg().twitch.autoConnect && cfg().twitch.auth) twitch.connect(cfg().twitch.auth).catch(e => console.warn('[twitch]', e.message));
   connectTwitchChat();
+  connectModRelay();
   if (cfg().kick.autoConnect && cfg().kick.channel) kick.connect(cfg().kick.channel).catch(e => console.warn('[kick]', e.message)).finally(connectKickRelay);
 });
 
@@ -669,6 +795,7 @@ const shutdown = async () => {
   kick.disconnect();
   kickRelay.disconnect();
   twitchChat.disconnect();
+  modRelay.disconnect();
   process.exit(0);
 };
 process.on('SIGINT', shutdown);

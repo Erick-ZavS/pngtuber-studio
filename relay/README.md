@@ -12,6 +12,11 @@ que de verdad vienen de Kick y se los pasa a la app Onda Studio de cada streamer
 Kick ──webhook──▶ Receptor (Cloudflare) ──WebSocket──▶ Onda Studio en el PC de cada streamer ──▶ OBS
 ```
 
+También aloja la **pantalla de moderadores**: los moderadores abren su enlace privado (`https://<receptor>/mod#…`)
+y lo que escriben o colocan llega a la app del streamer por este mismo receptor. El receptor solo reenvía
+mensajes (no guarda nada); la app de cada streamer comprueba el enlace de cada moderador. Para esta función
+basta con `RELAY_KEY`; las credenciales de Kick solo hacen falta para los webhooks de Kick.
+
 ## Qué necesitas
 
 - Una cuenta de **Kick** con la verificación en dos pasos (2FA) activada.
@@ -97,4 +102,4 @@ Si Kick ve que el receptor falla durante más de un día, cancela las suscripcio
 
 ## Actualizar el receptor
 
-Cuando descargues una versión nueva de Onda Studio, entra en esta carpeta y ejecuta `npx wrangler deploy` otra vez. Los secretos se conservan.
+Cuando descargues una versión nueva de Onda Studio, entra en esta carpeta y ejecuta `npx wrangler deploy` otra vez. Los secretos se conservan. (La versión 2.4 añade la sala de moderadores: hay que publicarla para usar la pantalla de moderadores desde fuera.)

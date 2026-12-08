@@ -117,14 +117,16 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 
 ## Qué incluye — Chat
 
-En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o el canal que escribas) y el de Kick (al conectar tu canal en Conexiones → Kick).
+En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o el canal que escribas) y el de Kick (al conectar tu canal en Conexiones → Kick) para el bot de música, las rachas y la lluvia de emotes.
 
-**Chat en pantalla** (fuente de navegador `/chat-overlay.html`, 1920×1080)
-- `!sticker Kappa`: cualquier espectador pone un emote de Twitch o Kick en la escena. Puede añadir `arriba`, `abajo`, `izquierda`, `derecha` o `centro`.
-- **Stickers propios**: sube tus imágenes o GIF con un nombre y el chat los usa con `!sticker nombre`.
-- `!decir Hola a todos`: un mensaje corto en un globo, con los emotes incluidos (los enlaces se ocultan).
-- Comandos, quién puede usarlos (todos, subs o mods), espera por persona, duración y cuántos a la vez, configurables.
-- **Racha de emotes**: si varias personas mandan el mismo emote seguido aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti.
+**Pantalla de moderadores** (fuente de navegador `/chat-overlay.html`, 1920×1080)
+- Tú y las personas a las que des un **enlace privado** (por ejemplo tus moderadores) pueden **escribir textos** y **poner stickers, emotes o imágenes** encima del stream, sin usar comandos del chat. **El chat normal no puede escribir en esta pantalla.**
+- Desde el panel (Chat → Pantalla de moderadores) o desde el enlace, en el ordenador o el móvil: vista previa en vivo, tocar para colocar, arrastrar para mover, cambiar tamaño, girar, traer al frente, quitar y borrar todo.
+- Textos con color, letra, fondo y tamaño; los nombres de emotes recientes del chat se ven como emote. Imágenes propias de hasta 700 KB (1 MB desde tu PC). Cada cosa dura lo que elijas o hasta que se borre.
+- **Stickers propios**: tu biblioteca de imágenes y GIF, a mano para ti y tus moderadores.
+- Cada moderador tiene su propio enlace. Si le quitas o le cambias el enlace, pierde el acceso al momento.
+- Para que entren desde fuera de tu PC hace falta el [receptor en internet](relay/README.md) (el mismo de Kick; si ya lo tenías, vuelve a publicarlo con `npx wrangler deploy` para añadir esta función). El receptor solo reenvía; tu app comprueba cada enlace.
+- **Racha de emotes**: si varias personas mandan el mismo emote seguido en el chat aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti.
 
 **Música** (fuente de navegador `/music.html`, con «Controlar audio mediante OBS»)
 - `!sr canción o enlace` busca en YouTube y la añade a la cola. `!skip` salta (tú, los mods y quien la pidió al instante; el resto vota), `!cola`, `!cancion` y `!quitar`.
@@ -150,7 +152,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 | Cambiar expresión | `/api/trigger/expression/<avatarId>/<expresionId o none>` |
 | Silenciar | `/api/trigger/mute/toggle` (o `on`, `off`) |
 | Alertas | `/alerts.html` (opcional `?types=follow,sub`, `?mute=1`) |
-| Chat en pantalla | `/chat-overlay.html` (opcional `?show=sticker,text,streak`) |
+| Pantalla de moderadores | `/chat-overlay.html` (opcional `?show=board,streak`) · control: `/mod.html` |
 | Música | `/music.html` (opcional `?widget=0`; solo tarjeta: `?audio=0`) |
 | Controlar alertas | `/api/trigger/alerts/skip` (o `pause`, `resume`, `toggle`, `clear`) |
 

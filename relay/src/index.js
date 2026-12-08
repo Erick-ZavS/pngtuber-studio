@@ -8,8 +8,14 @@
 // Variables (secretos de Cloudflare):
 //   KICK_CLIENT_ID, KICK_CLIENT_SECRET  credenciales de tu app de Kick (kick.com/settings/developer)
 //   RELAY_KEY                           clave que pegan en Onda Studio quienes pueden usar el receptor
+//
+// También aloja la «pantalla de moderadores»: /mod es la página que abren los moderadores con su
+// enlace privado y /room/<sala> conecta esa página con la app del streamer (el receptor solo
+// reenvía mensajes; la app comprueba la clave de cada moderador).
 // Solo para pruebas locales (.dev.vars): KICK_PUBLIC_KEY_PEM, DEV_SKIP_KICK_API=1
 import { DurableObject } from 'cloudflare:workers';
+// Página de la pantalla de moderadores (la misma que sirve la app en /mod.html).
+import MOD_PAGE from '../../public/mod.html';
 
 const KICK_API = 'https://api.kick.com/public/v1';
 const KICK_ID = 'https://id.kick.com';
@@ -31,6 +37,9 @@ export default {
     try {
       if (url.pathname === '/kick/webhook' && request.method === 'POST') return await onWebhook(request, env);
       if (url.pathname === '/ws') return await onConnect(request, env, url);
+      if (url.pathname === '/mod' || url.pathname === '/mod.html') return modPage();
+      const room = /^\/room\/([a-f0-9]{32})$/.exec(url.pathname);
+      if (room) return await onRoom(request, env, url, room[1]);
       if (url.pathname === '/' || url.pathname === '/health') {
         return json({ ok: true, app: 'onda-studio-relay', configured: !!(env.KICK_CLIENT_ID && env.KICK_CLIENT_SECRET && env.RELAY_KEY) });
       }
@@ -158,6 +167,94 @@ async function onConnect(request, env, url) {
   const fwd = new Request(request);
   fwd.headers.set('X-Onda-Hello', JSON.stringify({ type: 'hello', channel: channel.slug, broadcasterId: channel.id, ...subs }));
   return stub.fetch(fwd);
+}
+
+// ---------------- pantalla de moderadores ----------------
+function modPage() {
+  return new Response(MOD_PAGE, {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      'Referrer-Policy': 'no-referrer',
+      'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com; connect-src 'self'"
+    }
+  });
+}
+
+async function onRoom(request, env, url, room) {
+  if (request.headers.get('Upgrade') !== 'websocket') return json({ error: 'se esperaba un WebSocket' }, 426);
+  if (!env.RELAY_KEY) return json({ error: 'El receptor no está configurado.' }, 503);
+  const role = url.searchParams.get('role') === 'app' ? 'app' : 'mod';
+  // Solo la app del streamer (con la clave del receptor) puede ocupar el lado «app» de la sala.
+  if (role === 'app' && !(await sameKey(url.searchParams.get('key'), env.RELAY_KEY))) return json({ error: 'Clave incorrecta.' }, 401);
+  const stub = env.ROOMS.get(env.ROOMS.idFromName(room));
+  const fwd = new Request(request);
+  fwd.headers.set('X-Onda-Role', role);
+  return stub.fetch(fwd);
+}
+
+// Una sala por streamer. Mensajes de un moderador -> app: { from, msg } · app -> moderador: { to, msg }
+const MAX_MSG = 1_000_000;   // Cloudflare no acepta mensajes de más de 1 MiB (una imagen de 700 KB en base64 cabe)
+const RATE = { n: 40, ms: 10000 };
+export class Room extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  apps() { return this.ctx.getWebSockets('app'); }
+  mods() { return this.ctx.getWebSockets('mod'); }
+  toApps(obj) { const m = JSON.stringify(obj); for (const ws of this.apps()) { try { ws.send(m); } catch { /* */ } } }
+  toMods(obj) { const m = JSON.stringify(obj); for (const ws of this.mods()) { try { ws.send(m); } catch { /* */ } } }
+
+  async fetch(request) {
+    const role = request.headers.get('X-Onda-Role');
+    const pair = new WebSocketPair();
+    const ws = pair[1];
+    if (role === 'app') {
+      this.ctx.acceptWebSocket(ws, ['app']);
+      this.toMods({ type: 'status', online: true });
+    } else {
+      if (this.mods().length >= 60) return json({ error: 'Sala llena.' }, 429);
+      const id = crypto.randomUUID();
+      this.ctx.acceptWebSocket(ws, ['mod', id]);
+      ws.serializeAttachment({ id, hits: [] });
+      ws.send(JSON.stringify({ type: 'status', online: this.apps().length > 0 }));
+    }
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  async webSocketMessage(ws, raw) {
+    const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
+    if (text.length > MAX_MSG) { ws.close(1009, 'Mensaje demasiado grande'); return; }
+    let m;
+    try { m = JSON.parse(text); } catch { return; }
+    const tags = this.ctx.getTags(ws);
+    if (tags.includes('app')) {
+      if (!m || typeof m.to !== 'string') return;
+      const out = JSON.stringify(m.msg);
+      const targets = m.to === '*' ? this.mods() : this.ctx.getWebSockets(m.to);
+      for (const t of targets) { try { t.send(out); } catch { /* */ } }
+      return;
+    }
+    // Moderador: límite de ritmo por conexión.
+    const att = ws.deserializeAttachment() || { id: tags[1], hits: [] };
+    const now = Date.now();
+    att.hits = att.hits.filter(t => now - t < RATE.ms);
+    if (att.hits.length >= RATE.n) { ws.send(JSON.stringify({ type: 'error', text: 'Vas muy rápido; espera unos segundos.' })); return; }
+    att.hits.push(now);
+    ws.serializeAttachment(att);
+    if (!this.apps().length) { ws.send(JSON.stringify({ type: 'status', online: false })); return; }
+    this.toApps({ from: att.id, msg: m });
+  }
+
+  async webSocketClose(ws, code) {
+    const tags = this.ctx.getTags(ws);
+    try { ws.close(code === 1005 ? 1000 : code); } catch { /* ya cerrado */ }
+    if (tags.includes('app')) { if (!this.apps().some(x => x !== ws)) this.toMods({ type: 'status', online: false }); }
+    else this.toApps({ from: tags[1], msg: { a: 'leave' } });
+  }
 }
 
 // ---------------- un objeto por canal: guarda los WebSockets abiertos ----------------

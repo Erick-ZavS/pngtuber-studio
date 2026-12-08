@@ -30,35 +30,40 @@ export const DEFAULT_CONFIG = {
   music: null   // normalizeMusic()
 };
 
-// ---------------- Chat de Twitch / Kick: stickers, textos y rachas de emotes ----------------
+// ---------------- Chat y pantalla de moderadores ----------------
+// El chat se lee para el bot de música, las rachas de emotes y la lluvia de emotes de las alertas.
+// En la «pantalla de moderadores» (chat-overlay) solo escriben y ponen stickers las personas
+// a las que el streamer da un enlace privado; el chat normal no puede.
 const WHO = ['all', 'subs', 'mods'];
 export const DEFAULT_CHAT = {
   enabled: true,
   twitchChannel: '',  // vacío = el canal con el que iniciaste sesión en Twitch
-  stickers: { enabled: true, command: '!sticker', textCommand: '!decir', who: 'all', cooldown: 20, duration: 8, max: 6, size: 200, custom: [] },
+  board: { stickers: [], duration: 15, maxItems: 20 },
+  mods: { room: '', users: [] }, // users: [{ id, name, token }]
   streak: { enabled: true, min: 3, gapSec: 25, strict: false }
 };
 
-const cmd = (v, def) => (/^![a-z0-9áéíóúñ_]{1,20}$/i.test(String(v || '').trim()) ? String(v).trim().toLowerCase() : def);
+const cleanStickers = list => (Array.isArray(list) ? list : []).slice(0, 200)
+  .map(x => ({ name: String(x?.name || '').trim().toLowerCase().replace(/\s+/g, '').slice(0, 30), url: String(x?.url || '').slice(0, 500) }))
+  .filter(x => x.name && x.url);
 
 export function normalizeChat(c = {}) {
   const o = fillDefaults(structuredClone(isObj(c) ? c : {}), structuredClone(DEFAULT_CHAT));
-  const d = DEFAULT_CHAT;
+  // Versión 2.3: los stickers propios estaban en chat.stickers.custom
+  const old = isObj(c?.stickers) ? c.stickers.custom : null;
   return {
     enabled: o.enabled !== false,
     twitchChannel: String(o.twitchChannel || '').trim().toLowerCase().replace(/^#/, '').replace(/[^a-z0-9_]/g, '').slice(0, 25),
-    stickers: {
-      enabled: o.stickers.enabled !== false,
-      command: cmd(o.stickers.command, d.stickers.command),
-      textCommand: cmd(o.stickers.textCommand, d.stickers.textCommand),
-      who: WHO.includes(o.stickers.who) ? o.stickers.who : 'all',
-      cooldown: num(o.stickers.cooldown, 20, 0, 3600),
-      duration: num(o.stickers.duration, 8, 2, 60),
-      max: num(o.stickers.max, 6, 1, 30),
-      size: num(o.stickers.size, 200, 48, 600),
-      custom: (Array.isArray(o.stickers.custom) ? o.stickers.custom : []).slice(0, 100)
-        .map(x => ({ name: String(x?.name || '').trim().toLowerCase().replace(/\s+/g, '').slice(0, 30), url: String(x?.url || '').slice(0, 500) }))
-        .filter(x => x.name && x.url)
+    board: {
+      stickers: cleanStickers(o.board.stickers.length ? o.board.stickers : old),
+      duration: num(o.board.duration, 15, 0, 3600), // 0 = hasta que se borre
+      maxItems: num(o.board.maxItems, 20, 1, 60)
+    },
+    mods: {
+      room: /^[a-f0-9]{32}$/.test(o.mods.room) ? o.mods.room : '',
+      users: (Array.isArray(o.mods.users) ? o.mods.users : []).slice(0, 50)
+        .map(u => ({ id: String(u?.id || '').slice(0, 20), name: String(u?.name || '').trim().slice(0, 40), token: String(u?.token || '') }))
+        .filter(u => u.id && u.name && /^[a-f0-9]{32}$/.test(u.token))
     },
     streak: {
       enabled: o.streak.enabled !== false,
@@ -68,6 +73,8 @@ export function normalizeChat(c = {}) {
     }
   };
 }
+
+const cmd = (v, def) => (/^![a-z0-9áéíóúñ_]{1,20}$/i.test(String(v || '').trim()) ? String(v).trim().toLowerCase() : def);
 
 // ---------------- Bot de música (YouTube) ----------------
 export const MUSIC_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br'];

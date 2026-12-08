@@ -1,16 +1,14 @@
-// Panel: chat en pantalla (stickers, mensajes, rachas) y bot de música.
+// Panel: pantalla de moderadores (enlaces, stickers propios, rachas), chat en vivo y bot de música.
 export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected }) {
   const $ = s => document.querySelector(s);
-  let chat = null, music = null, twitch = {}, status = {}, mstate = null;
+  let chat = null, music = null, twitch = {}, kick = {}, status = {}, mstate = null, relayStatus = {}, online = [];
   const fmt = s => (s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '');
 
   // ---------------- ajustes del chat ----------------
   const saveChat = debounce(() => api('PUT', '/api/chat', chat).then(c => { chat = c; fillChatHelp(); }).catch(e => toast(e.message, true)), 400);
   const bindings = [
     ['#ch-enabled', 'enabled', 'check'], ['#ch-channel', 'twitchChannel', 'text'],
-    ['#st-enabled', 'stickers.enabled', 'check'], ['#st-command', 'stickers.command', 'text'], ['#st-text', 'stickers.textCommand', 'text'],
-    ['#st-who', 'stickers.who', 'text'], ['#st-cooldown', 'stickers.cooldown', 'num'], ['#st-duration', 'stickers.duration', 'num'],
-    ['#st-max', 'stickers.max', 'num'], ['#st-size', 'stickers.size', 'num'],
+    ['#bd-duration', 'board.duration', 'num'], ['#bd-max', 'board.maxItems', 'num'],
     ['#sk-enabled', 'streak.enabled', 'check'], ['#sk-min', 'streak.min', 'num'], ['#sk-gap', 'streak.gapSec', 'num'], ['#sk-strict', 'streak.strict', 'check']
   ];
   const get = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
@@ -41,8 +39,6 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
   bind(bindings, () => chat, saveChat);
 
   function fillChatHelp() {
-    $('#st-help-cmd').textContent = chat.stickers.command;
-    $('#st-help-text').textContent = chat.stickers.textCommand;
     $('#ch-channel').placeholder = twitch.login ? `${twitch.login} (tu sesión de Twitch)` : 'nombre del canal';
     $('#ch-reply-note').innerHTML = !twitch.login
       ? 'Sin sesión de Twitch el chat se lee en modo invitado y el bot no puede responder.'
@@ -53,21 +49,21 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
   }
 
   function renderStickers() {
-    $('#st-custom').innerHTML = chat.stickers.custom.length
-      ? chat.stickers.custom.map((s, i) => `<div class="st"><img src="${esc(s.url)}" alt=""><code>${esc(s.name)}</code><button class="btn sm ghost danger" data-del="${i}">Quitar</button></div>`).join('')
+    $('#st-custom').innerHTML = chat.board.stickers.length
+      ? chat.board.stickers.map((s, i) => `<div class="st"><img src="${esc(s.url)}" alt=""><code>${esc(s.name)}</code><button class="btn sm ghost danger" data-del="${i}">Quitar</button></div>`).join('')
       : '<p class="small muted">Aún no tienes stickers propios.</p>';
   }
   $('#st-custom').addEventListener('click', e => {
     const i = e.target.dataset?.del;
     if (i == null) return;
-    chat.stickers.custom.splice(Number(i), 1);
+    chat.board.stickers.splice(Number(i), 1);
     renderStickers();
     saveChat();
   });
   $('#st-new').onclick = () => {
     const name = $('#st-new-name').value.trim().toLowerCase().replace(/\s+/g, '');
     if (!/^[a-z0-9_áéíóúñ]{2,24}$/i.test(name)) { toast('Ponle un nombre de 2 a 24 letras o números, sin espacios.', true); return; }
-    if (chat.stickers.custom.some(s => s.name === name)) { toast('Ya hay un sticker con ese nombre.', true); return; }
+    if (chat.board.stickers.some(s => s.name === name)) { toast('Ya hay un sticker con ese nombre.', true); return; }
     $('#st-file').click();
   };
   $('#st-file').addEventListener('change', run(async e => {
@@ -75,7 +71,7 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
     e.target.value = '';
     if (!f) return;
     const url = await uploadFile(f);
-    chat.stickers.custom.push({ name: $('#st-new-name').value.trim().toLowerCase().replace(/\s+/g, ''), url });
+    chat.board.stickers.push({ name: $('#st-new-name').value.trim().toLowerCase().replace(/\s+/g, ''), url });
     $('#st-new-name').value = '';
     renderStickers();
     saveChat();
@@ -105,13 +101,58 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
 
   $('#ch-reconnect').onclick = run(() => api('POST', '/api/chat/reconnect'));
   const test = text => api('POST', '/api/chat/test', { text });
-  $('#ch-test').onclick = run(() => test($('#ch-test-text').value));
-  $('#ch-test-text').addEventListener('keydown', e => { if (e.key === 'Enter') $('#ch-test').click(); });
-  document.querySelectorAll('#page-chat [data-test]').forEach(b => b.addEventListener('click', run(() => {
-    const [cmd, ...rest] = b.dataset.test.split(' ');
-    const real = cmd === '!sticker' ? chat.stickers.command : cmd === '!decir' ? chat.stickers.textCommand : cmd;
-    return test([real, ...rest].join(' '));
-  })));
+
+  // ---------------- moderadores ----------------
+  const modLink = u => `${kick.relayUrl}/mod#r=${chat.mods.room}&t=${u.token}`;
+  function renderMods() {
+    if (!chat) return;
+    const users = chat.mods.users;
+    const hasRelay = !!(kick.relayUrl && kick.hasRelayKey);
+    const r = relayStatus || {};
+    const el = $('#md-relay');
+    if (!hasRelay) {
+      el.innerHTML = '⚠ Para que entren desde fuera de tu PC hace falta el <b>receptor en internet</b> (el mismo de Kick: Conexiones → Kick → «Receptor en internet»). Sin él solo puedes usar la pantalla tú, desde aquí.';
+      el.className = 'status-line bad';
+    } else {
+      el.textContent = r.state === 'connected' ? `Receptor conectado: tus moderadores pueden entrar.` : r.error || (r.state === 'connecting' ? 'Conectando con el receptor…' : 'Receptor sin conectar.');
+      el.className = `status-line ${r.state === 'connected' ? 'ok' : r.error ? 'bad' : ''}`;
+    }
+    $('#md-list').innerHTML = users.length
+      ? users.map(u => `<div class="md"><span class="on${online.includes(u.name) ? ' live' : ''}" title="${online.includes(u.name) ? 'Conectado ahora' : 'Sin conectar'}"></span><span class="nm">${esc(u.name)}</span>
+          <button class="btn sm" data-copy="${esc(u.id)}" ${hasRelay ? '' : 'disabled'}>Copiar enlace</button>
+          <button class="btn sm ghost" data-reset="${esc(u.id)}" title="El enlace anterior deja de funcionar">Nuevo enlace</button>
+          <button class="btn sm ghost danger" data-del="${esc(u.id)}">Quitar</button></div>`).join('')
+      : '<p class="small muted">Aún no has añadido a nadie.</p>';
+    const p = $('#md-online');
+    p.textContent = online.length ? `En línea: ${online.join(', ')}` : 'Ningún moderador conectado';
+    p.className = `pill ${online.length ? 'ok' : ''}`;
+  }
+  $('#md-list').addEventListener('click', run(async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const u = chat.mods.users.find(x => x.id === (b.dataset.copy || b.dataset.reset || b.dataset.del));
+    if (!u) return;
+    if (b.dataset.copy) await copy(modLink(u));
+    else if (b.dataset.reset) {
+      if (!confirm(`¿Crear un enlace nuevo para ${u.name}? El anterior dejará de funcionar.`)) return;
+      const nu = await api('POST', `/api/mods/${u.id}/reset`);
+      await copy(modLink(nu));
+      toast(`Enlace nuevo de ${u.name} copiado`);
+    } else if (confirm(`¿Quitar a ${u.name}? Perderá el acceso al momento.`)) await api('DELETE', `/api/mods/${u.id}`);
+  }));
+  $('#md-add').onclick = run(async () => {
+    const name = $('#md-name').value.trim();
+    if (!name) { toast('Escribe un nombre.', true); return; }
+    const u = await api('POST', '/api/mods', { name });
+    $('#md-name').value = '';
+    chat.mods.users.push(u);
+    renderMods();
+    if (kick.relayUrl && kick.hasRelayKey) { await copy(modLink(u)); toast(`Enlace de ${u.name} copiado: envíaselo por privado`); }
+  });
+  addEventListener('message', e => {
+    if (e.origin === location.origin && e.source === $('#md-frame').contentWindow && e.data?.ondaModHeight) $('#md-frame').style.height = `${Math.min(1400, e.data.ondaModHeight + 4)}px`;
+  });
+  $('#md-name').addEventListener('keydown', e => { if (e.key === 'Enter') $('#md-add').click(); });
   $('#ch-test-streak').onclick = run(async () => {
     const n = Math.max(chat.streak.min, 5);
     for (let i = 0; i < n; i++) { await test('Kappa'); await new Promise(r => setTimeout(r, 350)); }
@@ -204,7 +245,9 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
   // ---------------- mensajes del servidor ----------------
   function onConfig(c) {
     twitch = c.twitch || {};
+    kick = c.kick || {};
     if (c.chat && !saveChat.pending()) { chat = c.chat; fillFields(bindings, chat); fillChatHelp(); }
+    renderMods();
     if (c.music && !saveMusic.pending()) { music = c.music; fillFields(musicBindings, music); fillWidget(); }
     $('#ch-url').value = chatUrl();
     $('#mu-url').value = musicUrl();
@@ -222,7 +265,12 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
         (msg.chatLog || []).forEach(addLog);
         mstate = msg.music;
         renderMusic();
+        relayStatus = msg.modRelayStatus || {};
+        online = msg.modsOnline || [];
+        renderMods();
         break;
+      case 'modRelayStatus': relayStatus = msg.status; renderMods(); break;
+      case 'modsOnline': online = msg.names; renderMods(); break;
       case 'config': if (msg.config.chat) onConfig(msg.config); break;
       case 'chatStatus': status = msg.status; renderStatus(); break;
       case 'chatMessage': addLog(msg.message); break;

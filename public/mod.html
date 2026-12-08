@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Onda Studio · Pantalla de moderadores</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Bebas+Neue&family=Montserrat:wght@800&family=Playfair+Display:wght@900&family=Poppins:wght@500;600;800&display=swap">
+  <style>
+    :root { --bg: #0f1115; --card: #1d212a; --line: #2a2f3a; --text: #e7e9ee; --muted: #8d94a3; --accent: #7c6cff; --ok: #2fbf71; --bad: #e5534b; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 Poppins, system-ui, sans-serif; }
+    body.embedded { background: transparent; }
+    header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+    body.embedded header { display: none; }
+    header b { font-size: 15px; }
+    .grow { flex: 1; }
+    .pill { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: #ffffff12; color: var(--muted); white-space: nowrap; }
+    .pill.ok { background: #2fbf7126; color: var(--ok); } .pill.bad { background: #e5534b26; color: #ff8a84; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; padding: 14px; max-width: 1400px; margin: 0 auto; }
+    body.embedded main { padding: 0; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+    .btn { background: #ffffff12; border: 1px solid var(--line); color: var(--text); padding: 7px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; }
+    .btn:hover { background: #ffffff1c; } .btn:disabled { opacity: .5; cursor: default; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.danger { color: #ff8a84; } .btn.sm { padding: 4px 8px; font-size: 12px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .muted { color: var(--muted); } .small { font-size: 12px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    textarea, select, input[type=text] { background: #0f1218; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 8px; font: inherit; }
+    textarea { width: 100%; resize: vertical; min-height: 64px; }
+    input[type=range] { accent-color: var(--accent); width: 100%; }
+    input[type=color] { width: 34px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: none; padding: 2px; }
+
+    /* vista previa: lienzo de 1920x1080 escalado */
+    .preview-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; border: 1px solid var(--line);
+      background: repeating-conic-gradient(#262a33 0 25%, #1c1f27 0 50%) 0 0 / 24px 24px; touch-action: none; }
+    .preview-wrap.placing { cursor: crosshair; outline: 2px dashed var(--accent); outline-offset: -2px; }
+    .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+    .bd-item { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); cursor: grab; user-select: none; }
+    .bd-item.sel { outline: 4px solid var(--accent); outline-offset: 6px; border-radius: 8px; }
+    .bd-item img { display: block; pointer-events: none; }
+    .bd-text { white-space: pre-wrap; text-align: center; max-width: 1500px; font-weight: 800; line-height: 1.15; text-shadow: 0 4px 14px rgba(0,0,0,.55); }
+    .bd-text.bg { padding: .25em .6em; border-radius: .45em; text-shadow: none; }
+    .bd-text img { display: inline-block; height: 1.15em; vertical-align: -0.2em; }
+    .hint { position: absolute; left: 50%; bottom: 10px; translate: -50% 0; background: rgba(0,0,0,.7); padding: 5px 12px; border-radius: 99px; font-size: 12px; pointer-events: none; display: none; }
+    .placing .hint { display: block; }
+
+    .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+    .tabs button { flex: 1; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 6px; cursor: pointer; font: inherit; font-size: 13px; }
+    .tabs button.on { background: var(--accent); color: #fff; border-color: transparent; }
+    .pane { display: none; } .pane.on { display: grid; gap: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; max-height: 260px; overflow: auto; }
+    .grid button { background: #0f1218; border: 1px solid var(--line); border-radius: 8px; padding: 4px; cursor: pointer; color: var(--muted); font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; overflow: hidden; }
+    .grid button.on { border-color: var(--accent); background: #7c6cff22; }
+    .grid img { width: 52px; height: 52px; object-fit: contain; }
+    .swatches { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    .swatches button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+    .swatches button.on { border-color: #fff; }
+    .selbar { display: none; } .selbar.on { display: flex; }
+    .toast { position: fixed; left: 50%; bottom: 18px; translate: -50% 0; background: #222; border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; }
+    .toast.show { opacity: 1; } .toast.bad { border-color: var(--bad); color: #ff8a84; }
+    .gate { max-width: 460px; margin: 80px auto; text-align: center; }
+  </style>
+</head>
+<body>
+  <header><b>Pantalla de moderadores</b><span class="muted" id="who"></span><span class="grow"></span><span class="pill" id="status">Conectando…</span></header>
+  <div class="gate card" id="gate" hidden></div>
+  <main id="app" hidden>
+    <section>
+      <div class="preview-wrap" id="wrap"><div class="stage" id="stage"></div><div class="hint">Toca donde quieras ponerlo</div></div>
+      <div class="row" style="margin-top:8px">
+        <div class="row selbar" id="selbar">
+          <span class="small muted">Seleccionado:</span>
+          <button class="btn sm" data-act="smaller" title="Más pequeño">−</button>
+          <button class="btn sm" data-act="bigger" title="Más grande">+</button>
+          <button class="btn sm" data-act="left" title="Girar">↺</button>
+          <button class="btn sm" data-act="right" title="Girar">↻</button>
+          <button class="btn sm" data-act="front">Al frente</button>
+          <button class="btn sm danger" data-act="remove">Quitar</button>
+        </div>
+        <span class="grow"></span>
+        <span class="small muted" id="count"></span>
+        <button class="btn sm danger" id="clear">Borrar todo</button>
+      </div>
+      <p class="small muted">Arrastra lo que ya está en pantalla para moverlo. Toca un elemento para seleccionarlo.</p>
+    </section>
+    <aside class="card">
+      <div class="tabs">
+        <button data-tab="text" class="on">Texto</button><button data-tab="stickers">Stickers</button><button data-tab="emotes">Emotes</button><button data-tab="upload">Imagen</button>
+      </div>
+      <div class="pane on" data-pane="text">
+        <textarea id="text" maxlength="200" placeholder="Escribe lo que se verá en pantalla. Los nombres de emotes recientes se convierten en emote."></textarea>
+        <div class="swatches" id="colors"></div>
+        <div class="row">
+          <label class="grow">Letra<select id="font"><option>Poppins</option><option>Bebas Neue</option><option>Baloo 2</option><option>Montserrat</option><option>Playfair Display</option></select></label>
+          <label>Fondo<select id="bg"><option value="">Sin fondo</option><option value="#111827">Oscuro</option><option value="#7c6cff">Morado</option><option value="#ffffff">Blanco</option><option value="#e5534b">Rojo</option></select></label>
+        </div>
+        <label>Tamaño <input type="range" id="tsize" min="24" max="180" value="72"></label>
+      </div>
+      <div class="pane" data-pane="stickers">
+        <div class="grid" id="stickers"></div>
+      </div>
+      <div class="pane" data-pane="emotes">
+        <p class="small muted" style="margin:0">Emotes usados hace poco en el chat.</p>
+        <div class="grid" id="emotes"></div>
+        <button class="btn sm" id="refresh-emotes">Actualizar</button>
+      </div>
+      <div class="pane" data-pane="upload">
+        <p class="small muted" style="margin:0" id="upload-note">PNG, GIF, WEBP o JPG de hasta 1 MB.</p>
+        <input type="file" id="file" accept="image/png,image/gif,image/webp,image/jpeg">
+        <div class="grid" id="recent"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="grow" id="isize-row" hidden>Tamaño de la imagen <input type="range" id="isize" min="60" max="700" value="240"></label>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label class="grow">Cuánto dura<select id="dur"><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="300">5 min</option><option value="0">Hasta borrarlo</option></select></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary grow" id="place">Elegir dónde ponerlo</button>
+        <button class="btn" id="center">Al centro</button>
+      </div>
+    </aside>
+  </main>
+  <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const W = 1920, H = 1080;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const params = new URLSearchParams(location.hash.slice(1));
+  const remote = !!(params.get('r') && params.get('t'));
+  if (new URLSearchParams(location.search).get('embed') === '1') {
+    document.body.classList.add('embedded');
+    // Dentro del panel: avisar de la altura para que el marco no deje huecos.
+    new ResizeObserver(() => parent.postMessage({ ondaModHeight: document.documentElement.scrollHeight }, location.origin)).observe(document.body);
+  }
+
+  let items = [], info = { stickers: [], emotes: [], duration: 15 }, thumbs = new Map(), recent = [];
+  let selected = null, pending = null, color = '#ffffff', online = false;
+  const pendingRefs = new Map();
+
+  let toastTimer;
+  function toast(text, bad) {
+    const t = $('toast');
+    t.textContent = text;
+    t.className = `toast show${bad ? ' bad' : ''}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), bad ? 4000 : 1800);
+  }
+  const src = url => thumbs.get(url) || (remote && /^\/(uploads|samples)\//.test(url) ? '' : url);
+
+  // ---------------- conexión ----------------
+  // En tu PC (/mod.html) habla directamente con la app. Desde fuera (/mod#r=..&t=..) va por el receptor.
+  let ws, send, refSeq = 0;
+  function setStatus(text, cls) { const s = $('status'); s.textContent = text; s.className = `pill ${cls || ''}`; }
+  function gate(html) { $('gate').innerHTML = html; $('gate').hidden = false; $('app').hidden = true; }
+
+  function act(msg) {
+    return new Promise((resolve, reject) => {
+      if (!remote) {
+        fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg) })
+          .then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Error ${r.status}`); resolve(d); })
+          .catch(reject);
+        return;
+      }
+      if (!online) { reject(new Error('El streamer no está conectado ahora mismo.')); return; }
+      const ref = ++refSeq;
+      pendingRefs.set(ref, { resolve, reject });
+      setTimeout(() => { if (pendingRefs.delete(ref)) reject(new Error('Sin respuesta del streamer.')); }, 15000);
+      send({ ...msg, ref });
+    }).catch(e => { toast(e.message, true); throw e; });
+  }
+
+  function connectRemote() {
+    const room = params.get('r'), token = params.get('t');
+    let retry = 0;
+    const open = () => {
+      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/room/${encodeURIComponent(room)}`);
+      send = m => ws.readyState === 1 && ws.send(JSON.stringify({ ...m, t: token }));
+      ws.onopen = () => { retry = 0; send({ a: 'hello' }); };
+      ws.onmessage = e => {
+        if (e.data === 'pong') return;
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m.type === 'status') {
+          online = m.online;
+          setStatus(online ? 'Conectado' : 'El streamer no está en línea', online ? 'ok' : 'bad');
+          if (online) send({ a: 'hello' });
+        } else if (m.type === 'denied') {
+          ws.onclose = null; ws.close();
+          setStatus('Sin acceso', 'bad');
+          gate('<h2>Este enlace ya no es válido</h2><p class="muted">Pídele al streamer un enlace nuevo.</p>');
+        } else if (m.type === 'boardInfo') {
+          online = true;
+          info = m;
+          $('who').textContent = `· ${m.name}`;
+          $('gate').hidden = true; $('app').hidden = false;
+          setStatus('Conectado', 'ok');
+          renderLibrary();
+        } else if (m.type === 'board') { items = m.items; render(); }
+        else if (m.type === 'thumb') { thumbs.set(m.url, m.data); renderLibrary(); render(); }
+        else if (m.type === 'ok' || m.type === 'error') {
+          const p = pendingRefs.get(m.ref);
+          if (p) { pendingRefs.delete(m.ref); m.type === 'ok' ? p.resolve() : p.reject(new Error(m.text)); }
+          else if (m.type === 'error') toast(m.text, true);
+        }
+      };
+      ws.onclose = () => { setStatus('Reconectando…', 'bad'); online = false; setTimeout(open, Math.min(15000, 1000 * 2 ** retry++)); };
+    };
+    setInterval(() => ws?.readyState === 1 && ws.send('ping'), 25000);
+    open();
+  }
+
+  function connectLocal() {
+    $('gate').hidden = true; $('app').hidden = false;
+    $('who').textContent = '· Streamer';
+    const loadInfo = () => fetch('/api/board/info').then(r => r.json()).then(d => { info = d; renderLibrary(); }).catch(() => {});
+    const open = () => {
+      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+      ws.onopen = () => { setStatus('Conectado', 'ok'); online = true; loadInfo(); };
+      ws.onmessage = e => {
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m.type === 'snapshot') { items = m.board || []; render(); }
+        else if (m.type === 'board') { items = m.items; render(); }
+        else if (m.type === 'config' && m.config.chat) { info.stickers = m.config.chat.board.stickers; info.duration = m.config.chat.board.duration; renderLibrary(); }
+      };
+      ws.onclose = () => { setStatus('Sin conexión', 'bad'); online = false; setTimeout(open, 1500); };
+    };
+    open();
+    $('refresh-emotes').onclick = loadInfo;
+  }
+
+  // ---------------- vista previa ----------------
+  function fit() {
+    const w = $('wrap').clientWidth;
+    $('stage').style.transform = `scale(${w / W})`;
+  }
+  addEventListener('resize', fit);
+  new ResizeObserver(fit).observe($('wrap'));
+
+  function itemHtml(it) {
+    if (it.kind === 'sticker') return `<img src="${esc(src(it.url))}" alt="" style="width:${it.size}px">`;
+    const body = it.parts.map(p => (p.t === 'emote' ? `<img src="${esc(src(p.url))}" alt="${esc(p.name)}">` : esc(p.v))).join('');
+    return `<div class="bd-text${it.bg ? ' bg' : ''}" style="font-size:${it.size}px;color:${it.color};font-family:'${esc(it.font)}';${it.bg ? `background:${it.bg}` : ''}">${body}</div>`;
+  }
+  function render() {
+    const stage = $('stage');
+    const keep = new Set(items.map(i => i.id));
+    for (const el of [...stage.children]) if (!keep.has(el.dataset.id)) el.remove();
+    for (const it of items) {
+      let el = stage.querySelector(`[data-id="${it.id}"]`);
+      const html = itemHtml(it);
+      if (!el) { el = document.createElement('div'); el.className = 'bd-item'; el.dataset.id = it.id; stage.appendChild(el); }
+      if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+      if (!el.dragging) el.style.transform = `translate(${it.x}px, ${it.y}px) translate(-50%, -50%) rotate(${it.rot}deg)`;
+      el.style.zIndex = it.z;
+      el.classList.toggle('sel', it.id === selected);
+    }
+    if (selected && !keep.has(selected)) selected = null;
+    $('selbar').classList.toggle('on', !!selected);
+    $('count').textContent = items.length ? `${items.length} en pantalla` : 'Pantalla vacía';
+  }
+
+  const toCanvas = e => {
+    const r = $('wrap').getBoundingClientRect();
+    return { x: Math.round((e.clientX - r.left) / r.width * W), y: Math.round((e.clientY - r.top) / r.height * H) };
+  };
+
+  // Arrastrar para mover; tocar para seleccionar; tocar el fondo mientras se coloca algo para ponerlo ahí.
+  $('wrap').addEventListener('pointerdown', e => {
+    const el = e.target.closest('.bd-item');
+    if (pending) { e.preventDefault(); placeAt(toCanvas(e)); return; }
+    if (!el) { selected = null; render(); return; }
+    const it = items.find(i => i.id === el.dataset.id);
+    if (!it) return;
+    selected = it.id;
+    render();
+    const start = toCanvas(e), ox = it.x, oy = it.y;
+    let moved = false;
+    try { el.setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ }
+    const move = ev => {
+      const p = toCanvas(ev);
+      const x = Math.max(0, Math.min(W, ox + p.x - start.x)), y = Math.max(0, Math.min(H, oy + p.y - start.y));
+      if (Math.abs(p.x - start.x) + Math.abs(p.y - start.y) > 6) moved = true;
+      el.dragging = true;
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${it.rot}deg)`;
+      el.pos = { x, y };
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.dragging = false;
+      if (moved && el.pos) { Object.assign(it, el.pos); act({ a: 'update', id: it.id, ...el.pos }).catch(() => {}); }
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  });
+
+  $('selbar').addEventListener('click', e => {
+    const a = e.target.dataset.act;
+    const it = items.find(i => i.id === selected);
+    if (!a || !it) return;
+    const k = it.kind === 'text' ? 12 : 40;
+    if (a === 'remove') act({ a: 'remove', id: it.id }).catch(() => {});
+    else if (a === 'smaller') act({ a: 'update', id: it.id, size: it.size - k }).catch(() => {});
+    else if (a === 'bigger') act({ a: 'update', id: it.id, size: it.size + k }).catch(() => {});
+    else if (a === 'left') act({ a: 'update', id: it.id, rot: it.rot - 10 }).catch(() => {});
+    else if (a === 'right') act({ a: 'update', id: it.id, rot: it.rot + 10 }).catch(() => {});
+    else if (a === 'front') act({ a: 'update', id: it.id, front: true }).catch(() => {});
+  });
+  $('clear').onclick = () => { if (items.length && confirm('¿Quitar todo lo que hay en pantalla?')) act({ a: 'clear' }).catch(() => {}); };
+
+  // ---------------- crear ----------------
+  let tab = 'text', chosen = null; // chosen: { url } | { sticker } | { data, url }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === tab));
+    $('isize-row').hidden = tab === 'text';
+    if (tab === 'emotes') $('refresh-emotes').click(); // emotes del chat al momento
+  });
+
+  const COLORS = ['#ffffff', '#ffd23f', '#ff7ab6', '#7c6cff', '#3ddc97', '#4fc3f7', '#ff5a5a', '#111111'];
+  $('colors').innerHTML = COLORS.map(c => `<button data-c="${c}" style="background:${c}" title="${c}"></button>`).join('') + '<input type="color" id="color-custom" value="#ffffff" title="Otro color">';
+  const pickColor = c => { color = c; document.querySelectorAll('#colors button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); };
+  $('colors').addEventListener('click', e => { if (e.target.dataset.c) pickColor(e.target.dataset.c); });
+  $('color-custom').addEventListener('input', e => pickColor(e.target.value));
+  pickColor('#ffffff');
+
+  function grid(el, list, isOn) {
+    el.innerHTML = list.length
+      ? list.map((x, i) => `<button data-i="${i}" class="${isOn(x) ? 'on' : ''}" title="${esc(x.name || '')}"><img src="${esc(src(x.url))}" alt="">${esc(x.name || '')}</button>`).join('')
+      : '<p class="small muted">Nada por aquí todavía.</p>';
+  }
+  function renderLibrary() {
+    grid($('stickers'), info.stickers, x => chosen?.sticker === x.name);
+    grid($('emotes'), info.emotes, x => chosen?.url === x.url && !chosen.sticker);
+    grid($('recent'), recent, x => chosen?.url === x.url);
+    if ([...$('dur').options].some(o => o.value === String(info.duration)) && !$('dur').dataset.touched) $('dur').value = String(info.duration);
+  }
+  $('dur').addEventListener('change', () => { $('dur').dataset.touched = '1'; });
+  $('stickers').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { chosen = { sticker: info.stickers[b.dataset.i].name }; renderLibrary(); } });
+  $('emotes').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { chosen = { url: info.emotes[b.dataset.i].url }; renderLibrary(); } });
+  $('recent').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { chosen = { url: recent[b.dataset.i].url }; renderLibrary(); } });
+  $('file').addEventListener('change', e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    // Por el receptor de Cloudflare caben hasta ~700 KB por mensaje.
+    const max = remote ? 700 * 1024 : 1024 * 1024;
+    if (f.size > max) { toast(`La imagen pesa más de ${remote ? '700 KB' : '1 MB'}.`, true); return; }
+    const r = new FileReader();
+    r.onload = () => { chosen = { data: r.result }; toast('Imagen lista: elige dónde ponerla'); startPlacing(); };
+    r.readAsDataURL(f);
+  });
+
+  function draft() {
+    const duration = Number($('dur').value);
+    if (tab === 'text') {
+      const text = $('text').value.trim();
+      if (!text) { toast('Escribe algo primero.', true); return null; }
+      return { a: 'add', item: { kind: 'text', text, color, bg: $('bg').value, font: $('font').value, size: Number($('tsize').value), duration } };
+    }
+    if (!chosen) { toast('Elige una imagen primero.', true); return null; }
+    const size = Number($('isize').value);
+    if (chosen.data) return { a: 'upload', data: chosen.data, item: { size, duration } };
+    if (chosen.sticker) return { a: 'add', item: { kind: 'sticker', sticker: chosen.sticker, size, duration } };
+    return { a: 'add', item: { kind: 'sticker', url: chosen.url, size, duration } };
+  }
+  function startPlacing() {
+    pending = draft();
+    $('wrap').classList.toggle('placing', !!pending);
+  }
+  async function placeAt(p) {
+    const msg = pending || draft();
+    pending = null;
+    $('wrap').classList.remove('placing');
+    if (!msg) return;
+    msg.item = { ...msg.item, x: p.x, y: p.y };
+    try {
+      await act(msg);
+      if (msg.a === 'upload') { chosen = null; }
+      if (msg.a === 'text' || msg.item.kind === 'text') $('text').value = '';
+    } catch { /* ya se avisó */ }
+  }
+  $('place').onclick = () => { if (pending) { pending = null; $('wrap').classList.remove('placing'); } else startPlacing(); };
+  $('center').onclick = () => placeAt({ x: W / 2, y: H / 2 });
+  // Las imágenes subidas quedan a mano para volver a usarlas.
+  const remember = () => {
+    for (const it of items) if (it.kind === 'sticker' && /^\/uploads\//.test(it.url) && !recent.some(r => r.url === it.url) && !info.stickers.some(s => s.url === it.url)) recent.unshift({ url: it.url, name: '' });
+    recent = recent.slice(0, 24);
+  };
+  const origRender = render;
+  render = function () { origRender(); remember(); grid($('recent'), recent, x => chosen?.url === x.url); };
+
+  fit();
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if (remote) $('upload-note').textContent = 'PNG, GIF, WEBP o JPG de hasta 700 KB.';
+  if (!remote && !local) { setStatus('Sin enlace', 'bad'); gate('<h2>Falta tu enlace de moderador</h2><p class="muted">Abre el enlace completo que te dio el streamer.</p>'); return; }
+  if (remote) gate('<h2>Conectando con el streamer…</h2><p class="muted">Si el streamer no tiene Onda Studio abierto, espera a que lo abra.</p>');
+  if (remote) { $('refresh-emotes').onclick = () => send?.({ a: 'hello' }); connectRemote(); }
+  else connectLocal();
+})();
+</script>
+</body>
+</html>

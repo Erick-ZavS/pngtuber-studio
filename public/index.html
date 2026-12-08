@@ -41,7 +41,7 @@
     <button class="tab" data-feature="pngtuber" data-tab="mic">Micrófono</button>
     <button class="tab" data-feature="alerts" data-tab="alerts">Editor de alertas</button>
     <button class="tab" data-feature="alerts" data-tab="alert-history">Historial</button>
-    <button class="tab local-only" data-feature="chat" data-tab="chat">Chat en pantalla</button>
+    <button class="tab local-only" data-feature="chat" data-tab="chat">Pantalla de moderadores</button>
     <button class="tab local-only" data-feature="chat" data-tab="music">Música</button>
     <button class="tab" data-feature="connections" data-tab="discord">Discord</button>
     <button class="tab" data-feature="connections" data-tab="obs">OBS</button>
@@ -448,71 +448,67 @@
       </div>
     </section>
 
-    <!-- ============ CHAT EN PANTALLA ============ -->
+    <!-- ============ PANTALLA DE MODERADORES ============ -->
     <section class="page" id="page-chat">
-      <div class="two-col">
+      <div class="two-col wide-left">
         <div class="col">
           <div class="card">
-            <div class="row gap"><h3 class="grow">Chat en vivo</h3><label class="check"><input type="checkbox" id="ch-enabled"> Activado</label></div>
-            <p class="status-line" id="ch-status"></p>
-            <div class="row gap wrap">
-              <label class="grow">Canal de Twitch a leer<input type="text" id="ch-channel" class="mono" placeholder="(el de tu sesión de Twitch)" autocomplete="off" spellcheck="false"></label>
-              <button class="btn" id="ch-reconnect">Reconectar</button>
-            </div>
-            <p class="small muted" id="ch-reply-note"></p>
-            <p class="small muted">El chat de Kick se lee solo al conectar tu canal en <b>Conexiones → Kick</b> (Kick no permite que el bot responda).</p>
-            <div class="chat-log" id="ch-log"></div>
-          </div>
-          <div class="card">
-            <h3>Probar</h3>
-            <p class="small muted">Simula un mensaje como si viniera del chat. La palabra <code>Kappa</code> se convierte en emote.</p>
-            <div class="row gap wrap">
-              <input type="text" id="ch-test-text" class="grow" value="!sticker Kappa">
-              <button class="btn primary" id="ch-test">Enviar</button>
-            </div>
-            <div class="row gap wrap mt">
-              <button class="btn sm" data-test="!sticker Kappa">Sticker</button>
-              <button class="btn sm" data-test="!decir Hola a todos Kappa">Texto</button>
-              <button class="btn sm" id="ch-test-streak">Racha de emotes</button>
-            </div>
+            <div class="row gap"><h3 class="grow">Pantalla de moderadores</h3><span class="pill" id="md-online"></span></div>
+            <p class="small muted">Escribe textos y pon stickers o emotes encima de tu stream. Solo tú (desde aquí) y las personas a las que des un enlace pueden hacerlo; el chat no.</p>
+            <iframe class="mod-frame" id="md-frame" src="/mod.html?embed=1" title="Pantalla de moderadores"></iframe>
           </div>
           <div class="card">
             <h3>Añadir a OBS</h3>
-            <p class="muted small">Fuente de navegador de 1920 × 1080 encima de todo.</p>
+            <p class="muted small">Fuente de navegador de 1920 × 1080 encima de todo. También muestra las rachas de emotes del chat.</p>
             <div class="row gap"><input type="text" readonly id="ch-url" class="mono grow"><button class="btn" id="ch-copy">Copiar</button></div>
             <div class="row gap mt"><button class="btn" id="ch-obs">Enviar a OBS</button><button class="btn ghost" id="ch-open">Abrir overlay</button></div>
           </div>
         </div>
         <div class="col">
           <div class="card">
-            <div class="row gap"><h3 class="grow">Stickers y mensajes en pantalla</h3><label class="check"><input type="checkbox" id="st-enabled"> Activado</label></div>
-            <p class="small muted">Los espectadores escriben <code id="st-help-cmd">!sticker</code> con un emote de Twitch o Kick (o el nombre de un sticker tuyo) y aparece en la escena. Pueden añadir <i>arriba, abajo, izquierda, derecha</i> o <i>centro</i> al final. Con <code id="st-help-text">!decir</code> ponen un mensaje corto.</p>
-            <div class="form-grid">
-              <label>Comando de sticker<input type="text" id="st-command" class="mono"></label>
-              <label>Comando de texto<input type="text" id="st-text" class="mono"></label>
-              <label>Quién puede<select id="st-who"><option value="all">Todos</option><option value="subs">Subs, VIP y mods</option><option value="mods">Solo mods</option></select></label>
-              <label>Espera por persona (s)<input type="number" id="st-cooldown" min="0" max="3600"></label>
-              <label>Duración en pantalla (s)<input type="number" id="st-duration" min="2" max="60"></label>
-              <label>Máximo a la vez<input type="number" id="st-max" min="1" max="30"></label>
-              <label>Tamaño del sticker (px)<input type="number" id="st-size" min="48" max="600"></label>
+            <h3>Moderadores</h3>
+            <p class="small muted">Cada persona recibe su propio enlace privado. Lo abren en el navegador (también en el móvil) desde donde estén. Si quitas a alguien o le cambias el enlace, pierde el acceso al momento.</p>
+            <p class="status-line" id="md-relay"></p>
+            <div id="md-list" class="mod-list"></div>
+            <div class="row gap mt">
+              <input type="text" id="md-name" class="grow" maxlength="40" placeholder="Nombre (p. ej. el de su cuenta)">
+              <button class="btn primary" id="md-add">+ Añadir</button>
             </div>
-            <h4>Stickers propios</h4>
-            <p class="small muted">Sube imágenes o GIF y dales un nombre: <code>!sticker nombre</code>.</p>
+          </div>
+          <div class="card">
+            <h3>Stickers propios</h3>
+            <p class="small muted">Imágenes o GIF que tú y tus moderadores tienen a mano en la pantalla de moderadores.</p>
             <div id="st-custom" class="sticker-list"></div>
             <div class="row gap mt">
               <input type="text" id="st-new-name" placeholder="nombre (sin espacios)" class="mono" style="width:180px">
               <button class="btn" id="st-new">+ Subir sticker</button>
               <input type="file" id="st-file" accept="image/png,image/gif,image/webp,image/jpeg" hidden>
             </div>
+            <div class="form-grid mt">
+              <label>Duración por defecto (s, 0 = hasta borrar)<input type="number" id="bd-duration" min="0" max="3600"></label>
+              <label>Máximo en pantalla<input type="number" id="bd-max" min="1" max="60"></label>
+            </div>
           </div>
           <div class="card">
             <div class="row gap"><h3 class="grow">Racha de emotes</h3><label class="check"><input type="checkbox" id="sk-enabled"> Activada</label></div>
-            <p class="small muted">Cuando varias personas mandan el mismo emote seguido, aparece un contador animado.</p>
+            <p class="small muted">Cuando varias personas mandan el mismo emote seguido en el chat, aparece un contador animado en esta pantalla.</p>
             <div class="form-grid">
               <label>Empieza con<input type="number" id="sk-min" min="2" max="50"></label>
               <label>Se corta tras (s sin repetir)<input type="number" id="sk-gap" min="5" max="300"></label>
             </div>
             <label class="check mt"><input type="checkbox" id="sk-strict"> Estricta: cualquier mensaje sin ese emote corta la racha</label>
+            <button class="btn sm mt" id="ch-test-streak">Probar racha</button>
+          </div>
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Chat en vivo</h3><label class="check"><input type="checkbox" id="ch-enabled"> Leer el chat</label></div>
+            <p class="status-line" id="ch-status"></p>
+            <div class="row gap wrap">
+              <label class="grow">Canal de Twitch a leer<input type="text" id="ch-channel" class="mono" placeholder="(el de tu sesión de Twitch)" autocomplete="off" spellcheck="false"></label>
+              <button class="btn" id="ch-reconnect">Reconectar</button>
+            </div>
+            <p class="small muted" id="ch-reply-note"></p>
+            <p class="small muted">El chat se usa para el bot de música, las rachas y la lluvia de emotes. El de Kick se lee al conectar tu canal en <b>Conexiones → Kick</b>.</p>
+            <div class="chat-log" id="ch-log"></div>
           </div>
         </div>
       </div>

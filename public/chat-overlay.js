@@ -1,12 +1,13 @@
-// Chat en pantalla para OBS (fuente de navegador de 1920x1080):
-// stickers y emotes que pone el chat, globos de texto (!decir) y rachas de emotes.
+// Pantalla de moderadores para OBS (fuente de navegador de 1920x1080):
+// textos y stickers que colocan el streamer y sus moderadores (con enlace privado), y rachas de emotes del chat.
+// El chat normal no puede escribir aquí.
 import { connect } from '/shared/client.js';
 import { runEffect } from '/shared/alert-fx.js';
 
 const W = 1920, H = 1080;
 const stage = document.getElementById('stage');
 const q = new URLSearchParams(location.search);
-const only = q.get('show') ? new Set(q.get('show').split(',')) : null; // ?show=sticker,text,streak
+const only = q.get('show') ? new Set(q.get('show').split(',')) : null; // ?show=board,streak
 
 function fit() {
   const s = Math.min(innerWidth / W, innerHeight / H) || 1;
@@ -15,108 +16,50 @@ function fit() {
 addEventListener('resize', fit);
 fit();
 
-const rand = (a, b) => a + Math.random() * (b - a);
-const live = { sticker: [], text: [] };
+// ---------------- pizarra ----------------
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shown = new Map(); // id -> elemento
 
-// Zona de la pantalla para cada posición pedida en el chat.
-function spot(place, w, h) {
-  const m = 40;
-  const zones = {
-    top: [m, W - w - m, m, H * 0.3 - h / 2],
-    bottom: [m, W - w - m, H * 0.7 - h / 2, H - h - m],
-    left: [m, W * 0.3 - w / 2, m, H - h - m],
-    right: [W * 0.7 - w / 2, W - w - m, m, H - h - m],
-    center: [W / 2 - w / 2 - 120, W / 2 - w / 2 + 120, H / 2 - h / 2 - 80, H / 2 - h / 2 + 80],
-    random: [m, W - w - m, m, H - h - m]
-  };
-  const [x1, x2, y1, y2] = zones[place] || zones.random;
-  // Probar varias posiciones y quedarse con la que menos se solapa con lo que ya hay.
-  let best = null, bestScore = Infinity;
-  for (let i = 0; i < 12; i++) {
-    const x = rand(x1, Math.max(x1, x2)), y = rand(y1, Math.max(y1, y2));
-    let score = 0;
-    // La zona de la racha (derecha, al centro) cuenta como ocupada mientras se ve.
-    const busy = streakEl ? [...live.sticker, ...live.text, { x: W - 600, y: H / 2 - 170, w: 600, h: 340 }] : [...live.sticker, ...live.text];
-    for (const o of busy) {
-      const dx = Math.max(0, Math.min(x + w, o.x + o.w) - Math.max(x, o.x)), dy = Math.max(0, Math.min(y + h, o.y + o.h) - Math.max(y, o.y));
-      score += dx * dy;
+function itemHtml(it) {
+  if (it.kind === 'sticker') return `<img src="${esc(it.url)}" alt="" style="width:${it.size}px">`;
+  const body = it.parts.map(p => (p.t === 'emote' ? `<img src="${esc(p.url)}" alt="">` : esc(p.v))).join('');
+  return `<div class="bd-text${it.bg ? ' bg' : ''}" style="font-size:${it.size}px;color:${it.color};font-family:'${esc(it.font)}';${it.bg ? `background:${it.bg}` : ''}">${body}</div>`;
+}
+const place = it => `translate(${it.x}px, ${it.y}px) translate(-50%, -50%) rotate(${it.rot}deg)`;
+
+function renderBoard(items) {
+  if (only && !only.has('board')) return;
+  const keep = new Set(items.map(i => i.id));
+  for (const [id, el] of shown) {
+    if (keep.has(id)) continue;
+    shown.delete(id);
+    const a = el.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.6 }], { duration: 400, easing: 'cubic-bezier(.55,0,.75,.2)', fill: 'forwards' });
+    const done = () => el.remove();
+    a.finished.then(done, done);
+    setTimeout(done, 700);
+  }
+  for (const it of items) {
+    let el = shown.get(it.id);
+    const html = itemHtml(it);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = `bd-item bd-${it.kind}`;
+      el.style.transform = place(it);
+      el.innerHTML = html;
+      el.dataset.html = html;
+      shown.set(it.id, el);
+      stage.appendChild(el);
+      el.animate([
+        { opacity: 0, scale: 0.3, rotate: '-12deg' },
+        { opacity: 1, scale: 1.12, rotate: '4deg', offset: 0.6 },
+        { opacity: 1, scale: 1, rotate: '0deg' }
+      ], { duration: 600, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    } else {
+      if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+      el.style.transform = place(it);
     }
-    if (score < bestScore) { best = { x, y }; bestScore = score; }
+    el.style.zIndex = it.z;
   }
-  return best;
-}
-
-function remove(kind, entry, out) {
-  const i = live[kind].indexOf(entry);
-  if (i < 0) return;
-  live[kind].splice(i, 1);
-  const a = entry.el.animate(out, { duration: 450, easing: 'cubic-bezier(.55,0,.75,.2)', fill: 'forwards' });
-  const done = () => entry.el.remove();
-  a.finished.then(done, done);
-  setTimeout(done, 700);
-}
-
-function addEntry(kind, el, item, w, h) {
-  const p = spot(item.place, w, h);
-  Object.assign(el.style, { left: `${p.x}px`, top: `${p.y}px` });
-  stage.appendChild(el);
-  const entry = { el, x: p.x, y: p.y, w, h };
-  live[kind].push(entry);
-  while (live[kind].length > (item.max || 6)) remove(kind, live[kind][0], [{ opacity: 1 }, { opacity: 0, transform: 'scale(.8)' }]);
-  setTimeout(() => remove(kind, entry, kind === 'sticker'
-    ? [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.3) rotate(25deg)' }]
-    : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-30px)', filter: 'blur(6px)' }]), item.duration * 1000);
-  return entry;
-}
-
-function sticker(item) {
-  const el = document.createElement('div');
-  el.className = 'co-sticker';
-  const img = document.createElement('img');
-  img.src = item.url;
-  img.alt = '';
-  img.style.width = img.style.height = `${item.size}px`;
-  const who = document.createElement('span');
-  who.className = 'who';
-  who.textContent = item.user;
-  el.append(img, who);
-  addEntry('sticker', el, item, item.size, item.size + 36);
-  el.animate([
-    { opacity: 0, transform: 'scale(.2) rotate(-30deg)' },
-    { opacity: 1, transform: 'scale(1.15) rotate(6deg)', offset: 0.6 },
-    { opacity: 1, transform: 'scale(1) rotate(0)' }
-  ], { duration: 650, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-}
-
-function bubble(item) {
-  const el = document.createElement('div');
-  el.className = 'co-text';
-  el.style.setProperty('--c', item.color || '#9b8cff');
-  const who = document.createElement('div');
-  who.className = 'who';
-  who.textContent = item.user;
-  const plat = document.createElement('i');
-  plat.textContent = item.platform === 'kick' ? 'Kick' : 'Twitch';
-  who.appendChild(plat);
-  const msg = document.createElement('div');
-  msg.className = 'msg';
-  for (const p of item.parts) {
-    if (p.t === 'emote') {
-      const img = document.createElement('img');
-      img.src = p.url;
-      img.alt = p.name;
-      msg.appendChild(img);
-    } else msg.appendChild(document.createTextNode(p.v));
-  }
-  el.append(who, msg);
-  stage.appendChild(el);
-  const w = Math.min(620, el.offsetWidth || 400), h = el.offsetHeight || 120;
-  el.remove();
-  addEntry('text', el, { ...item, place: item.place || 'random' }, w, h);
-  el.animate([
-    { opacity: 0, transform: 'translateY(30px) scale(.9)', filter: 'blur(6px)' },
-    { opacity: 1, transform: 'none', filter: 'blur(0)' }
-  ], { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)' });
 }
 
 // ---------------- rachas ----------------
@@ -164,12 +107,11 @@ function endStreak(item) {
 }
 
 connect(msg => {
-  if (msg.type !== 'chatOverlay') return;
-  const item = msg.item;
-  const kind = item.kind === 'streakEnd' ? 'streak' : item.kind;
-  if (only && !only.has(kind)) return;
-  if (item.kind === 'sticker') sticker(item);
-  else if (item.kind === 'text') bubble(item);
-  else if (item.kind === 'streak') streak(item);
-  else if (item.kind === 'streakEnd') endStreak(item);
+  if (msg.type === 'snapshot') renderBoard(msg.board || []);
+  else if (msg.type === 'board') renderBoard(msg.items);
+  else if (msg.type === 'chatOverlay') {
+    if (only && !only.has('streak')) return;
+    if (msg.item.kind === 'streak') streak(msg.item);
+    else if (msg.item.kind === 'streakEnd') endStreak(msg.item);
+  }
 });
