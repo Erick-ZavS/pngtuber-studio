@@ -4,55 +4,95 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Onda Studio</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/shared/renderer.css">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&family=Bebas+Neue&family=Montserrat:wght@500;800;900&family=Outfit:wght@500;800&family=Playfair+Display:wght@600;900&family=Poppins:wght@500;600;800;900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&family=Bebas+Neue&family=Montserrat:wght@500;800;900&family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Playfair+Display:wght@600;900&family=Poppins:wght@500;600;800;900&display=swap">
   <link rel="stylesheet" href="/shared/alerts.css">
   <link rel="stylesheet" href="/panel.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><span class="logo">◉</span> Onda Studio <span class="version" id="app-version"></span></div>
-    <nav class="features" role="tablist">
-      <button class="feature active" data-feature="pngtuber">🎭 PNGTuber</button>
-      <button class="feature local-only" data-feature="alerts">🔔 Alertas</button>
-      <button class="feature local-only" data-feature="chat">💬 Chat</button>
-      <button class="feature" data-feature="connections">🔌 Conexiones</button>
-      <button class="feature" data-feature="help">❔ Ayuda</button>
-    </nav>
-    <a class="update-badge hidden" id="update-badge" target="_blank" rel="noopener">Nueva versión disponible</a>
-    <div class="pills">
-      <span class="pill" id="pill-server" title="Conexión con el servidor local">Servidor</span>
-      <span class="pill" id="pill-mic" title="Micrófono">Mic</span>
-      <span class="pill" id="pill-discord" title="Bot de Discord">Discord</span>
-      <span class="pill local-only" id="pill-obs" title="OBS WebSocket">OBS</span>
-      <span class="pill local-only" id="pill-twitch" title="Twitch">Twitch</span>
-      <span class="pill local-only" id="pill-kick" title="Kick">Kick</span>
-    </div>
-    <div class="user-box cloud-only" id="user-box">
-      <img id="user-avatar" alt="">
-      <span id="user-name"></span>
-      <a href="/auth/logout" class="btn sm ghost">Salir</a>
-    </div>
-  </header>
-  <nav class="subtabs" role="tablist">
-    <button class="tab active" data-feature="pngtuber" data-tab="avatars">Avatares</button>
-    <button class="tab" data-feature="pngtuber" data-tab="scene">Escena</button>
-    <button class="tab" data-feature="pngtuber" data-tab="mic">Micrófono</button>
-    <button class="tab local-only" data-feature="pngtuber" data-tab="throws">Lanzamientos</button>
-    <button class="tab" data-feature="alerts" data-tab="alerts">Editor de alertas</button>
-    <button class="tab" data-feature="alerts" data-tab="alert-history">Historial</button>
-    <button class="tab local-only" data-feature="chat" data-tab="chat">Pantalla de moderadores</button>
-    <button class="tab local-only" data-feature="chat" data-tab="music">Música</button>
-    <button class="tab local-only" data-feature="chat" data-tab="wheel">Ruleta</button>
-    <button class="tab local-only" data-feature="chat" data-tab="voice">Voz del chat</button>
-    <button class="tab" data-feature="connections" data-tab="discord">Discord</button>
-    <button class="tab" data-feature="connections" data-tab="obs">OBS</button>
-    <button class="tab local-only" data-feature="connections" data-tab="twitch">Twitch</button>
-    <button class="tab local-only" data-feature="connections" data-tab="kick">Kick</button>
-    <button class="tab" data-feature="help" data-tab="help">Atajos y trucos</button>
-  </nav>
+  <!-- Iconos de la barra lateral -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-avatar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10v.5M15 10v.5"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/></symbol>
+      <symbol id="i-scene" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="6.5" y="11" width="4" height="5" rx="1"/><rect x="13.5" y="9" width="4" height="7" rx="1"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+      <symbol id="i-throw" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V8.5h4"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2.5"/><path d="M8.5 20.5h7M12 16.5v4"/><path d="M8 12.5l2.5-2.5 2 2 3.5-3.5"/></symbol>
+      <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+      <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13V5M12 13l6.9 4M12 13l-6.9 4"/><path d="M10 2.5h4"/></symbol>
+      <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M9 8v3M12 7v5M15 8.5v2"/></symbol>
+      <symbol id="i-discord" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4.5" height="7" rx="2"/><rect x="16.5" y="13" width="4.5" height="7" rx="2"/></symbol>
+      <symbol id="i-obs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
+      <symbol id="i-twitch" viewBox="0 0 24 24"><path d="M4.5 3h15v10.5L15 18h-3.5l-3 3v-3h-4z"/><path d="M10.5 7.5v4M15 7.5v4"/></symbol>
+      <symbol id="i-kick" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 7.5v9M15.5 7.5 11 12l4.5 4.5"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 17v.3"/></symbol>
+    </defs>
+  </svg>
 
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="/logo.svg" alt="" class="brand-logo">
+      <div class="brand-text"><b>Onda Studio</b><span class="version" id="app-version"></span></div>
+    </div>
+    <nav class="nav" role="tablist">
+      <div class="nav-title">PNGTuber</div>
+      <button class="tab active" data-feature="pngtuber" data-tab="avatars"><svg class="ic"><use href="#i-avatar"/></svg><span>Avatares</span></button>
+      <button class="tab" data-feature="pngtuber" data-tab="scene"><svg class="ic"><use href="#i-scene"/></svg><span>Escena</span></button>
+      <button class="tab" data-feature="pngtuber" data-tab="mic"><svg class="ic"><use href="#i-mic"/></svg><span>Micrófono</span></button>
+      <button class="tab local-only" data-feature="pngtuber" data-tab="throws"><svg class="ic"><use href="#i-throw"/></svg><span>Lanzamientos</span></button>
+
+      <div class="nav-title local-only">Alertas</div>
+      <button class="tab local-only" data-feature="alerts" data-tab="alerts"><svg class="ic"><use href="#i-bell"/></svg><span>Editor de alertas</span></button>
+      <button class="tab local-only" data-feature="alerts" data-tab="alert-history"><svg class="ic"><use href="#i-history"/></svg><span>Historial</span></button>
+
+      <div class="nav-title local-only">Chat</div>
+      <button class="tab local-only" data-feature="chat" data-tab="chat"><svg class="ic"><use href="#i-board"/></svg><span>Moderadores</span></button>
+      <button class="tab local-only" data-feature="chat" data-tab="music"><svg class="ic"><use href="#i-music"/></svg><span>Música</span></button>
+      <button class="tab local-only" data-feature="chat" data-tab="wheel"><svg class="ic"><use href="#i-wheel"/></svg><span>Ruleta</span></button>
+      <button class="tab local-only" data-feature="chat" data-tab="voice"><svg class="ic"><use href="#i-voice"/></svg><span>Voz del chat</span></button>
+
+      <div class="nav-title">Conexiones</div>
+      <button class="tab" data-feature="connections" data-tab="discord"><svg class="ic"><use href="#i-discord"/></svg><span>Discord</span></button>
+      <button class="tab" data-feature="connections" data-tab="obs"><svg class="ic"><use href="#i-obs"/></svg><span>OBS</span></button>
+      <button class="tab local-only" data-feature="connections" data-tab="twitch"><svg class="ic"><use href="#i-twitch"/></svg><span>Twitch</span></button>
+      <button class="tab local-only" data-feature="connections" data-tab="kick"><svg class="ic"><use href="#i-kick"/></svg><span>Kick</span></button>
+
+      <div class="nav-sep"></div>
+      <button class="tab" data-feature="help" data-tab="help"><svg class="ic"><use href="#i-help"/></svg><span>Ayuda y atajos</span></button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <a class="update-badge hidden" id="update-badge" target="_blank" rel="noopener">Nueva versión disponible</a>
+      <div class="status-box">
+        <div class="pills">
+          <span class="pill" id="pill-server" title="Conexión con el servidor local">Servidor</span>
+          <span class="pill" id="pill-mic" title="Micrófono">Mic</span>
+          <span class="pill" id="pill-discord" title="Bot de Discord">Discord</span>
+          <span class="pill local-only" id="pill-obs" title="OBS WebSocket">OBS</span>
+          <span class="pill local-only" id="pill-twitch" title="Twitch">Twitch</span>
+          <span class="pill local-only" id="pill-kick" title="Kick">Kick</span>
+        </div>
+      </div>
+      <div class="user-box cloud-only" id="user-box">
+        <img id="user-avatar" alt="">
+        <span id="user-name" class="grow"></span>
+        <a href="/auth/logout" class="btn sm ghost">Salir</a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+  <header class="pagebar">
+    <div class="grow">
+      <div class="crumb" id="page-crumb">PNGTuber</div>
+      <h1 id="page-title">Avatares</h1>
+    </div>
+    <p class="page-desc" id="page-desc"></p>
+  </header>
   <main>
     <!-- ============ AVATARES ============ -->
     <section class="page active" id="page-avatars">
@@ -87,11 +127,11 @@
           <div class="col">
             <div class="card preview-card">
               <div class="preview checker" id="preview"></div>
-              <div class="row gap">
-                <button class="btn" id="btn-test-talk" title="Mantén pulsado para simular que hablas">🗣 Mantén para probar</button>
+              <div class="row gap wrap">
+                <button class="btn" id="btn-test-talk" title="Mantén pulsado para simular que hablas">🗣 Hablar</button>
                 <button class="btn" id="btn-test-shout" title="Mantén pulsado para simular un grito">😱 Grito</button>
                 <button class="btn" id="btn-test-sing" title="Activa o desactiva el gesto «Cantando» en esta vista previa (en OBS se activa solo cuando suena una canción del bot de música)">🎵 Cantar</button>
-                <select id="preview-bg" title="Fondo de la vista previa">
+                <select id="preview-bg" class="grow" title="Fondo de la vista previa">
                   <option value="checker">Fondo: cuadros</option>
                   <option value="green">Fondo: verde</option>
                   <option value="dark">Fondo: oscuro</option>
@@ -886,28 +926,38 @@
     <!-- ============ AYUDA ============ -->
     <section class="page" id="page-help">
       <div class="narrow">
-        <div class="card small">
-          <h3>Atajos y trucos</h3>
-          <ul>
-            <li><b>M</b>: silenciar / activar tu avatar (con el panel enfocado).</li>
-            <li>Teclas de expresiones: las que asignes en cada avatar. Pulsa otra vez para volver a la cara normal.</li>
-            <li>Atajos globales: el navegador no puede leer teclas cuando usas otra ventana. Usa estas URL desde Stream Deck, Touch Portal o un script:
-              <ul id="trigger-help">
-                <li><code>/api/trigger/expression/&lt;avatarId&gt;/&lt;expresionId|none&gt;</code></li>
-                <li><code>/api/trigger/mute/toggle</code> (o <code>on</code> / <code>off</code>)</li>
-                <li class="local-only"><code>/api/trigger/alerts/skip</code> (o <code>pause</code> / <code>resume</code> / <code>toggle</code> / <code>clear</code>)</li>
-              </ul>
-              El ID de cada expresión aparece al pasar el ratón por su nombre.</li>
-            <li><b>Gritando</b>: sube una imagen en la ranura «Gritando» y ajusta la línea roja del medidor (pestaña Micrófono). Solo funciona con tu micrófono; Discord no informa del volumen.</li>
-            <li>Overlay de alertas: <code>alerts.html?types=follow,sub</code> muestra solo esos tipos (útil para tener alertas en fuentes distintas); <code>?mute=1</code> las muestra sin sonido.</li>
-            <li>Si el avatar parpadea entre hablar/callar con el ruido de fondo, sube el <b>umbral</b> o el <b>tiempo de retención</b>.</li>
-            <li>GIFs animados funcionan en cualquier ranura (por ejemplo, una boca animada en “Hablando”).</li>
-            <li>Parámetros del overlay de grupo: <code>size</code>, <code>gap</code>, <code>names</code>, <code>align</code>, <code>vertical</code>, <code>unmapped</code>, <code>onlySpeaking</code>, <code>me</code>, <code>accent</code>.</li>
+        <div class="card">
+          <h3>Atajos de teclado</h3>
+          <p class="small muted">Funcionan con el panel abierto y enfocado.</p>
+          <div class="kbd-list">
+            <div><kbd>M</kbd><span>Silenciar o activar tu avatar.</span></div>
+            <div><kbd>1</kbd><kbd>2</kbd><kbd>…</kbd><span>Las teclas de expresión que asignes a cada avatar. Pulsa otra vez para volver a la cara normal.</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Control desde Stream Deck o Touch Portal</h3>
+          <p class="small muted">El navegador no lee teclas cuando usas otra ventana. Abre estas URL desde un botón (acción «Abrir sitio web» o «Petición HTTP») o desde un script. El ID de cada expresión aparece al pasar el ratón por su nombre.</p>
+          <ul class="url-list" id="trigger-help">
+            <li><code>/api/trigger/expression/&lt;avatarId&gt;/&lt;expresionId|none&gt;</code></li>
+            <li><code>/api/trigger/mute/toggle</code> (o <code>on</code> / <code>off</code>)</li>
+            <li class="local-only"><code>/api/trigger/alerts/skip</code> (o <code>pause</code> / <code>resume</code> / <code>toggle</code> / <code>clear</code>)</li>
+          </ul>
+          <p class="small muted">Las ruletas, el contador, los lanzamientos y las alertas tienen sus propias URL en sus páginas.</p>
+        </div>
+        <div class="card">
+          <h3>Trucos</h3>
+          <ul class="tips">
+            <li><b>Gritar:</b> sube una imagen en la ranura «Gritando» y ajusta la línea roja del medidor en <b>Micrófono</b>. Con Discord, el umbral está en <b>Conexiones → Discord</b>.</li>
+            <li><b>Si el avatar parpadea</b> entre hablar y callar con el ruido de fondo, sube el <b>umbral</b> o el <b>tiempo de retención</b>.</li>
+            <li><b>GIF animados</b> funcionan en cualquier ranura (por ejemplo, una boca animada en «Hablando»).</li>
+            <li><b>Alertas por separado:</b> <code>alerts.html?types=follow,sub</code> muestra solo esos tipos y <code>?mute=1</code> las muestra sin sonido.</li>
+            <li><b>Overlay de grupo</b> (Discord): admite <code>size</code>, <code>gap</code>, <code>names</code>, <code>align</code>, <code>vertical</code>, <code>unmapped</code>, <code>onlySpeaking</code>, <code>me</code> y <code>accent</code>.</li>
           </ul>
         </div>
       </div>
     </section>
   </main>
+  </div>
 
   <dialog class="modal" id="update-dialog">
     <h3 id="up-title">Actualizar Onda Studio</h3>

@@ -4,13 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Onda Studio — Entrar</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700&display=swap">
   <link rel="stylesheet" href="/panel.css">
   <style>
-    body { align-items: center; justify-content: center; }
-    .box { max-width: 420px; width: calc(100% - 32px); text-align: center; padding: 28px; }
-    .box img { width: 120px; height: 120px; }
-    .discord { display: inline-flex; align-items: center; gap: 10px; background: #5865f2; border-color: #5865f2; color: #fff; padding: 11px 20px; font-size: 15px; text-decoration: none; border-radius: 8px; font-weight: 600; }
-    .discord:hover { background: #4752c4; }
+    body { align-items: center; justify-content: center; background: radial-gradient(900px 500px at 50% -10%, rgba(130,112,255,.18), transparent 70%), var(--bg); }
+    .box { max-width: 420px; width: calc(100% - 32px); text-align: center; padding: 36px 32px 30px; border-radius: 22px; }
+    .box .logo { width: 76px; height: 76px; filter: drop-shadow(0 10px 26px rgba(160,108,245,.45)); }
+    .box h2 { font-size: 26px; margin: 14px 0 6px; }
+    .box p.muted { margin: 0 0 22px; }
+    .discord { display: inline-flex; align-items: center; gap: 10px; background: #5865f2; color: #fff; padding: 12px 22px; font-size: 15px; text-decoration: none; border-radius: 12px; font-weight: 600; box-shadow: 0 6px 20px rgba(88,101,242,.35); }
+    .discord:hover { background: #4752c4; text-decoration: none; }
     .msg { margin-top: 16px; font-size: 13px; }
     .msg.bad { color: #ff8a84; }
     #dev { margin-top: 18px; }
@@ -18,7 +22,7 @@
 </head>
 <body>
   <div class="card box">
-    <img src="/samples/michi/talking.svg" alt="">
+    <img src="/logo.svg" alt="" class="logo">
     <h2>Onda Studio</h2>
     <p class="muted">Tu avatar reacciona a tu voz o a tu canal de Discord, directo en OBS.</p>
     <a class="discord" href="/auth/login">Entrar con Discord</a>

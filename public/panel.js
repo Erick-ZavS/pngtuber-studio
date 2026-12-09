@@ -80,27 +80,44 @@ const throwsUi = createThrowsUi({ api, toast, run, esc, copy, uploadFile, deboun
 const wheelUi = createWheelUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const voiceUi = createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
-// Dos niveles: arriba la función (PNGTuber, Alertas, Conexiones, Ayuda) y debajo sus pestañas.
-const lastTab = JSON.parse(localStorage.getItem('lastTabs') || '{}');
-function showFeature(feature) {
-  document.querySelectorAll('.feature').forEach(b => b.classList.toggle('active', b.dataset.feature === feature));
-  document.querySelectorAll('.subtabs .tab').forEach(b => b.classList.toggle('in-feature', b.dataset.feature === feature));
-}
+// Barra lateral: cada botón abre una página; arriba se muestran su sección, su título y para qué sirve.
+const PAGE_INFO = {
+  avatars: 'Crea tus avatares, sube sus imágenes y ponlos en OBS.',
+  scene: 'Junta varios avatares en una sola fuente de OBS.',
+  mic: 'Elige tu micrófono y a partir de qué volumen hablas o gritas.',
+  throws: 'Los espectadores le lanzan cosas a tu avatar con puntos del canal.',
+  alerts: 'Diseña las alertas de seguidores, subs, bits, raids y canjes.',
+  'alert-history': 'Las últimas alertas que llegaron, para repetirlas.',
+  chat: 'Textos, stickers y emotes encima del stream, para ti y tus moderadores.',
+  music: 'Las canciones que pide el chat con !sr.',
+  wheel: 'Ruletas para el stream y el contador de tiempo.',
+  'voice': 'El chat leído en voz alta, la mascota y el comentario fijado.',
+  discord: 'El bot que detecta quién habla en tu canal de voz.',
+  obs: 'Conecta OBS para crear y recargar las fuentes por ti.',
+  twitch: 'Tu canal de Twitch para alertas, chat y puntos.',
+  kick: 'Tu canal de Kick para alertas y chat.',
+  help: 'Atajos de teclado, URLs útiles y trucos.'
+};
+const FEATURE_NAMES = { pngtuber: 'PNGTuber', alerts: 'Alertas', chat: 'Chat', connections: 'Conexiones', help: 'Ayuda' };
 document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
-  showFeature(btn.dataset.feature);
-  lastTab[btn.dataset.feature] = btn.dataset.tab;
-  localStorage.setItem('lastTabs', JSON.stringify(lastTab));
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${btn.dataset.tab}`));
+  $('#page-crumb').textContent = FEATURE_NAMES[btn.dataset.feature] || '';
+  $('#page-title').textContent = btn.querySelector('span')?.textContent || btn.textContent;
+  $('#page-desc').textContent = PAGE_INFO[btn.dataset.tab] || '';
+  document.title = `${$('#page-title').textContent} · Onda Studio`;
+  localStorage.setItem('lastPage', btn.dataset.tab);
   if (btn.dataset.tab === 'obs') renderObsUrls();
   if (btn.dataset.tab === 'alerts') requestAnimationFrame(() => alertsUi.fit());
 }));
-document.querySelectorAll('.feature').forEach(btn => btn.addEventListener('click', () => {
-  const tabs = [...document.querySelectorAll(`.subtabs .tab[data-feature="${btn.dataset.feature}"]`)].filter(t => !(document.body.classList.contains('cloud') && t.classList.contains('local-only')));
-  const want = tabs.find(t => t.dataset.tab === lastTab[btn.dataset.feature]) || tabs[0];
-  want?.click();
-}));
-showFeature('pngtuber');
+$('#page-desc').textContent = PAGE_INFO.avatars;
+document.querySelectorAll('.nav .tab').forEach(b => { b.title = b.textContent.trim(); });
+// Vuelve a la última página abierta (si existe en este modo: en la nube no hay páginas «local-only»).
+let restoredPage = false;
+function restoreLastPage() {
+  const t = document.querySelector(`.tab[data-tab="${CSS.escape(localStorage.getItem('lastPage') || '')}"]`);
+  if (t && !(document.body.classList.contains('cloud') && t.classList.contains('local-only'))) t.click();
+}
 
 // ======================= WebSocket =======================
 const ws = connect(msg => {
@@ -114,6 +131,7 @@ const ws = connect(msg => {
       mode = msg.mode || 'local';
       overlayKey = msg.overlayKey || '';
       document.body.classList.toggle('cloud', mode === 'cloud');
+      if (!restoredPage) { restoredPage = true; setTimeout(restoreLastPage); } // tras procesar todo el snapshot
       if (msg.user) {
         $('#user-name').textContent = msg.user.name;
         $('#user-avatar').src = msg.user.avatar || '';
