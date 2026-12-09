@@ -45,6 +45,7 @@
     <button class="tab local-only" data-feature="chat" data-tab="chat">Pantalla de moderadores</button>
     <button class="tab local-only" data-feature="chat" data-tab="music">Música</button>
     <button class="tab local-only" data-feature="chat" data-tab="wheel">Ruleta</button>
+    <button class="tab local-only" data-feature="chat" data-tab="voice">Voz del chat</button>
     <button class="tab" data-feature="connections" data-tab="discord">Discord</button>
     <button class="tab" data-feature="connections" data-tab="obs">OBS</button>
     <button class="tab local-only" data-feature="connections" data-tab="twitch">Twitch</button>
@@ -120,6 +121,7 @@
                   <select id="f-source" data-path="source.type">
                     <option value="mic">Mi micrófono</option>
                     <option value="discord">Un usuario de Discord</option>
+                    <option value="tts">La voz del chat (mascota)</option>
                   </select>
                 </label>
                 <label class="grow discord-only">Usuario de Discord
@@ -341,6 +343,15 @@
           <div id="dc-members" class="members"><p class="muted small">Nadie todavía.</p></div>
         </div>
 
+        <div class="card">
+          <div class="row gap"><h3 class="grow">Gritos en Discord</h3><label class="check"><input type="checkbox" id="dc-shout"> Activados</label></div>
+          <p class="small muted">El bot mide lo fuerte que habla cada persona del canal. Cuando pasa la línea, su avatar usa la imagen «Gritando» y el efecto de grito (igual que tu micrófono). La barra de cada persona de arriba muestra su volumen en vivo, con la línea del umbral.</p>
+          <div class="form-grid">
+            <label>Umbral de grito<input type="range" id="dc-shout-thr" min="0.3" max="1" step="0.01"></label>
+            <label>Retención del grito (ms)<input type="range" id="dc-shout-hold" min="100" max="1500" step="20"></label>
+          </div>
+        </div>
+
         <details class="card local-only">
           <summary><b>Cómo crear el bot (5 minutos)</b></summary>
           <ol class="small steps">
@@ -477,6 +488,7 @@
               <input type="text" id="md-name" class="grow" maxlength="40" placeholder="Nombre (p. ej. el de su cuenta)">
               <button class="btn primary" id="md-add">+ Añadir</button>
             </div>
+            <label class="check mt" title="En su pantalla verán una pestaña «Ruleta»: mostrar, girar y ocultar las ruletas, manejar el contador de tiempo y crear o editar ruletas"><input type="checkbox" id="md-wheels"> Pueden usar y editar las ruletas (y el contador de tiempo)</label>
           </div>
           <div class="card">
             <h3>Stickers propios</h3>
@@ -494,11 +506,13 @@
           </div>
           <div class="card">
             <div class="row gap"><h3 class="grow">Racha de emotes</h3><label class="check"><input type="checkbox" id="sk-enabled"> Activada</label></div>
-            <p class="small muted">Cuando varias personas mandan el mismo emote seguido en el chat, aparece un contador animado en esta pantalla.</p>
+            <p class="small muted">Cuando varias personas mandan el mismo emote seguido en el chat, aparece un contador animado en esta pantalla. Cuenta cada emote del mensaje: «Kappa Kappa Kappa» suma 3.</p>
             <div class="form-grid">
               <label>Empieza con<input type="number" id="sk-min" min="2" max="50"></label>
               <label>Se corta tras (s sin repetir)<input type="number" id="sk-gap" min="5" max="300"></label>
+              <label title="Para que una sola persona no haga la racha entera con un mensaje lleno de emotes">Máximo que suma un mensaje<input type="number" id="sk-per" min="1" max="20"></label>
             </div>
+            <label class="check mt"><input type="checkbox" id="sk-emojis"> Los emojis (😂 🔥 👍) también hacen racha</label>
             <label class="check mt"><input type="checkbox" id="sk-strict"> Estricta: cualquier mensaje sin ese emote corta la racha</label>
             <button class="btn sm mt" id="ch-test-streak">Probar racha</button>
           </div>
@@ -618,13 +632,134 @@
               <label class="grow">Tamaño<input type="range" id="wh-scale" min="0.4" max="2" step="0.05"></label>
             </div>
           </div>
+          <div class="card">
+            <div class="row gap wrap"><h3 class="grow">Contador de tiempo</h3><span class="pill" id="tm-status">Sin contador</span></div>
+            <p class="small muted">Cada giro de una <b>ruleta de tiempo</b> (crea una con «+ De tiempo») <b>suma</b> su resultado al contador: el tiempo se acumula, nunca se reinicia. También puedes sumar o restar tiempo tú desde aquí. Sale en la misma fuente de la ruleta y se queda aunque la ruleta se oculte. Para ponerlo en otra escena usa <code>/wheel.html?wheel=0</code> (solo el contador).</p>
+            <div class="row gap wrap">
+              <button class="btn" id="tm-toggle">⏸ Pausar</button>
+              <button class="btn" data-tm-add="-60">−1 min</button>
+              <button class="btn" data-tm-add="60">+1 min</button>
+              <button class="btn" data-tm-add="300">+5 min</button>
+              <button class="btn ghost danger" id="tm-stop">Quitar</button>
+            </div>
+            <div class="row gap wrap mt">
+              <input type="text" id="tm-set-value" class="mono" style="width:140px" placeholder="HH:MM:SS" value="00:05:00" title="00:05:00, 5:00, 10 min, 1h 30m…">
+              <button class="btn primary" id="tm-add-custom">＋ Sumar</button>
+              <button class="btn" id="tm-sub-custom">− Restar</button>
+              <button class="btn ghost" id="tm-set" title="Borra el tiempo acumulado y empieza de cero con este tiempo">Reiniciar con este tiempo</button>
+            </div>
+            <label class="check mt"><input type="checkbox" id="tm-autostart"> Empezar a contar en cuanto llega el primer tiempo (si lo quitas, el contador aparece «Preparado» y acumula tiempo hasta que pulses ▶ Empezar)</label>
+            <div class="place-row mt">
+              <div>
+                <div class="muted small">Posición</div>
+                <div class="anchor-grid" id="tm-pos">
+                  <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
+                  <button data-a="ml" title="Izquierda">←</button><button data-a="cc" title="Centro">●</button><button data-a="mr" title="Derecha">→</button>
+                  <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
+                </div>
+              </div>
+              <label class="grow">Tamaño<input type="range" id="tm-scale" min="0.4" max="2.5" step="0.05"></label>
+            </div>
+            <div class="form-grid mt">
+              <label>Texto al llegar a cero<input type="text" id="tm-end" maxlength="40"></label>
+              <label>Se oculta tras llegar a cero (s, 0 = se queda)<input type="number" id="tm-hide" min="0" max="300"></label>
+            </div>
+            <label class="check mt"><input type="checkbox" id="tm-sound"> Sonidos (tic en los últimos 10 s y alarma al final)</label>
+            <details class="mt"><summary class="small"><b>Stream Deck / atajos</b></summary>
+              <p class="small muted">Con <code>t</code> en segundos (<code>90</code>) o como en la ruleta (<code>5:00</code>, <code>10 min</code>, <code>-30s</code>).</p>
+              <div id="tm-urls"></div>
+            </details>
+          </div>
         </div>
         <div class="col">
           <div class="card">
-            <div class="row gap"><h3 class="grow">Ruletas guardadas</h3><button class="btn sm primary" id="wh-add">+ Nueva</button></div>
+            <div class="row gap"><h3 class="grow">Ruletas guardadas</h3><button class="btn sm primary" id="wh-add">+ Nueva</button><button class="btn sm" id="wh-add-time" title="Cada opción es un tiempo que pone en marcha un contador HH:MM:SS">⏱ + De tiempo</button></div>
             <div class="th-list" id="wh-list"></div>
           </div>
           <div class="card" id="wh-editor"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VOZ DEL CHAT Y MASCOTA ============ -->
+    <section class="page" id="page-voice">
+      <div class="two-col wide-left">
+        <div class="col">
+          <div class="card">
+            <div class="row gap wrap"><h3 class="grow">Voz del chat</h3><span class="pill" id="vc-players"></span><label class="check"><input type="checkbox" id="vc-enabled"> Leer el chat en voz alta</label></div>
+            <p class="small muted">Lee los mensajes de Twitch y Kick con una voz de Windows. La <b>mascota</b> mueve la boca mientras habla. No lee comandos (<code>!sr</code>…), ni enlaces, ni los bots de la lista.</p>
+            <p class="status-line" id="vc-note"></p>
+            <div class="row gap wrap mt">
+              <input type="text" id="vc-test-text" class="grow" maxlength="200" value="¡Hola! Así suena la voz del chat.">
+              <button class="btn primary" id="vc-test">🔊 Probar</button>
+            </div>
+            <div class="row gap wrap mt">
+              <button class="btn" id="vc-skip">⏭ Saltar el mensaje actual</button>
+              <button class="btn ghost danger" id="vc-clear">Vaciar la cola</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Añadir a OBS</h3>
+            <p class="small muted">Fuente de <b>Navegador</b> (solo audio, no se ve nada) con <b>«Controlar audio mediante OBS»</b>. Sin esta fuente abierta no se oye la voz ni habla la mascota.</p>
+            <div class="row gap"><input type="text" readonly id="vc-url" class="mono grow"><button class="btn" id="vc-copy">Copiar</button></div>
+            <div class="row gap mt"><button class="btn" id="vc-obs">Enviar a OBS</button><button class="btn ghost" id="vc-open">Abrir</button></div>
+          </div>
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Comentario fijado</h3><button class="btn sm ghost danger" id="pn-clear">Quitar</button></div>
+            <p class="small muted">La mascota lo muestra en un <b>globo de texto</b> hasta que lo quites. Solo se ve lo que fijes tú: pulsa 📌 en un mensaje del chat de abajo o escribe uno.</p>
+            <div class="pin-now" id="pn-now"></div>
+            <div class="row gap mt">
+              <input type="text" id="pn-text" class="grow" maxlength="300" placeholder="Escribe un comentario para fijarlo">
+              <button class="btn primary" id="pn-set">📌 Fijar</button>
+            </div>
+            <div class="chat-log pin-log" id="pn-log"></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <h3>Mascota</h3>
+            <p class="small muted">Es un avatar normal con <b>«Reacciona a: La voz del chat (mascota)»</b>. Habla cuando suena la voz del chat y muestra el comentario fijado. Puedes usar a <b>Lorito</b> (de ejemplo) o convertir cualquier avatar tuyo.</p>
+            <div id="vc-mascots" class="mascot-list"></div>
+            <div class="row gap mt wrap">
+              <button class="btn" id="vc-add-lorito">🦜 Añadir a Lorito</button>
+              <select id="vc-convert" class="grow"></select>
+              <button class="btn" id="vc-convert-btn">Convertir en mascota</button>
+            </div>
+            <h4>Globo de texto</h4>
+            <div class="form-grid">
+              <label>Dónde<select id="bb-pos"><option value="top">Encima de la cabeza</option><option value="left">A la izquierda</option><option value="right">A la derecha</option></select></label>
+              <label>Tamaño<input type="range" id="bb-scale" min="0.5" max="2.5" step="0.05"></label>
+            </div>
+            <label class="check mt"><input type="checkbox" id="bb-user"> Mostrar quién lo escribió</label>
+            <p class="small muted">Si el globo no cabe, haz la fuente de la mascota en OBS más grande o reduce el tamaño del avatar en <b>Avatares → Ajuste</b>.</p>
+          </div>
+          <div class="card">
+            <h3>Qué se lee</h3>
+            <label class="check"><input type="checkbox" id="vc-names"> Leer el nombre de quien escribe</label>
+            <label class="mt" id="vc-template-row">Formato<input type="text" id="vc-template" maxlength="80" class="mono" placeholder="{user} dice: {message}"></label>
+            <div class="row gap wrap mt">
+              <label class="check"><input type="checkbox" id="vc-commands"> No leer comandos (!algo)</label>
+              <label class="check"><input type="checkbox" id="vc-links"> No leer enlaces</label>
+              <label class="check"><input type="checkbox" id="vc-emotes"> Leer los nombres de los emotes</label>
+              <label class="check"><input type="checkbox" id="vc-emojis"> Leer los emojis</label>
+            </div>
+            <div class="form-grid mt">
+              <label>Quién<select id="vc-who"><option value="all">Todo el chat</option><option value="subs">Subs y VIP (y mods)</option><option value="mods">Solo mods</option></select></label>
+              <label>Máximo de letras por mensaje<input type="number" id="vc-max" min="20" max="500"></label>
+              <label title="Si el chat va muy rápido, se saltan los mensajes más viejos">Mensajes en espera como máximo<input type="number" id="vc-queue" min="1" max="30"></label>
+            </div>
+            <div class="row gap mt"><label class="check"><input type="checkbox" id="vc-twitch"> Twitch</label><label class="check"><input type="checkbox" id="vc-kick"> Kick</label></div>
+            <label class="mt">No leer a estos usuarios (bots), separados por comas<textarea id="vc-ignore" rows="2" class="mono"></textarea></label>
+          </div>
+          <div class="card">
+            <h3>Voz</h3>
+            <div class="form-grid">
+              <label>Voz<select id="vc-voice"></select></label>
+              <label>Velocidad<input type="range" id="vc-rate" min="-10" max="10" step="1"></label>
+              <label>Volumen<input type="range" id="vc-volume" min="0" max="1" step="0.05"></label>
+            </div>
+            <p class="small muted" id="vc-voice-note"></p>
+          </div>
         </div>
       </div>
     </section>
@@ -661,7 +796,7 @@
         </div>
         <div class="col">
           <div class="card">
-            <div class="row gap"><h3 class="grow">Lanzamientos</h3><button class="btn sm primary" id="th-add">+ Nuevo</button></div>
+            <div class="row gap"><h3 class="grow">Lanzamientos y manos</h3><button class="btn sm primary" id="th-add">+ Lanzamiento</button><button class="btn sm" id="th-add-hand" title="Una mano que acaricia, golpea o da una cachetada al avatar">🤚 + Mano</button></div>
             <div class="th-list" id="th-list"></div>
           </div>
           <div class="card" id="th-editor"></div>

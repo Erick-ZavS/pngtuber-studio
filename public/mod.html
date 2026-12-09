@@ -63,6 +63,18 @@
     .toast { position: fixed; left: 50%; bottom: 18px; translate: -50% 0; background: #222; border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; }
     .toast.show { opacity: 1; } .toast.bad { border-color: var(--bad); color: #ff8a84; }
     .gate { max-width: 460px; margin: 80px auto; text-align: center; }
+    /* ruletas */
+    .wh-top { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center; }
+    .wh-mini { width: 96px; height: 96px; border-radius: 50%; border: 3px solid #fff3; box-shadow: 0 4px 14px #0006; position: relative; }
+    .wh-mini::after { content: ''; position: absolute; left: 50%; top: -6px; margin-left: -7px; border: 7px solid transparent; border-top: 12px solid #fff; }
+    .wh-result { font-weight: 800; font-size: 15px; }
+    .wh-timer { font: 800 26px/1.1 Poppins, sans-serif; font-variant-numeric: tabular-nums; }
+    .wh-opts { display: grid; gap: 5px; max-height: 260px; overflow: auto; }
+    .wh-opt { display: grid; grid-template-columns: 30px minmax(0, 1fr) 46px 26px; gap: 5px; align-items: center; }
+    .wh-opt input[type=text], .wh-opt input[type=number] { width: 100%; padding: 5px 6px; }
+    input[type=number] { background: #0f1218; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 8px; font: inherit; }
+    .wh-opt small { grid-column: 2 / 4; margin-top: -3px; font-size: 11px; color: var(--muted); }
+    .sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
   </style>
 </head>
 <body>
@@ -89,7 +101,7 @@
     </section>
     <aside class="card">
       <div class="tabs">
-        <button data-tab="text" class="on">Texto</button><button data-tab="stickers">Stickers</button><button data-tab="emotes">Emotes</button><button data-tab="upload">Imagen</button>
+        <button data-tab="text" class="on">Texto</button><button data-tab="stickers">Stickers</button><button data-tab="emotes">Emotes</button><button data-tab="upload">Imagen</button><button data-tab="wheel" id="tab-wheel" hidden>Ruleta</button>
       </div>
       <div class="pane on" data-pane="text">
         <textarea id="text" maxlength="200" placeholder="Escribe lo que se verá en pantalla. Los nombres de emotes recientes se convierten en emote."></textarea>
@@ -113,6 +125,55 @@
         <input type="file" id="file" accept="image/png,image/gif,image/webp,image/jpeg">
         <div class="grid" id="recent"></div>
       </div>
+      <div class="pane" data-pane="wheel">
+        <p class="small muted" id="wh-denied" hidden style="margin:0">El streamer no te permite usar las ruletas.</p>
+        <div id="wh-ui">
+          <div class="wh-top">
+            <div class="wh-mini" id="wh-mini"></div>
+            <div>
+              <label>Ruleta<select id="wh-sel"></select></label>
+              <div class="small muted" id="wh-state" style="margin-top:4px">Oculta</div>
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn primary" data-wh="show">⬇ Mostrar</button>
+            <button class="btn primary" data-wh="spin">🎡 Girar</button>
+            <button class="btn" data-wh="hide">⬆ Ocultar</button>
+          </div>
+          <hr class="sep">
+          <div class="row"><b class="grow">Contador</b><span class="wh-timer" id="tm-time">--:--:--</span></div>
+          <div class="row" style="margin-top:6px">
+            <button class="btn sm" id="tm-toggle">⏸ Pausar</button>
+            <button class="btn sm" data-tm-add="-60">−1 min</button>
+            <button class="btn sm" data-tm-add="60">+1 min</button>
+            <button class="btn sm danger" id="tm-stop">Quitar</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <input type="text" id="tm-value" value="00:05:00" style="width:110px" placeholder="HH:MM:SS" title="00:05:00, 5:00, 10 min, 1h 30m…">
+            <button class="btn sm primary" id="tm-plus">＋ Sumar</button>
+            <button class="btn sm" id="tm-minus">− Restar</button>
+            <button class="btn sm" id="tm-set" title="Borra el tiempo acumulado y empieza de cero con este tiempo">Reiniciar</button>
+          </div>
+          <hr class="sep">
+          <details id="wh-edit-box">
+            <summary class="small"><b>Editar esta ruleta</b></summary>
+            <div style="display:grid;gap:8px;margin-top:8px">
+              <label>Nombre<input type="text" id="we-name" maxlength="40"></label>
+              <label>Tipo<select id="we-kind"><option value="normal">Normal</option><option value="time">De tiempo (suma al contador)</option></select></label>
+              <div class="small muted" id="we-time-help" hidden>Cada opción es un tiempo: 30s, 5 min, 1h 30m o 1:30:00 (un número solo son minutos). Cada giro lo suma al contador.</div>
+              <div class="wh-opts" id="we-opts"></div>
+              <div class="row">
+                <button class="btn sm" id="we-add-opt">+ Opción</button>
+                <span class="grow"></span>
+                <button class="btn sm danger" id="we-del">Eliminar ruleta</button>
+                <button class="btn sm primary" id="we-save">Guardar</button>
+              </div>
+            </div>
+          </details>
+          <div class="row" style="margin-top:6px"><button class="btn sm" id="wh-new">+ Nueva ruleta</button><button class="btn sm" id="wh-new-time">⏱ + De tiempo</button></div>
+        </div>
+      </div>
+      <div id="board-controls">
       <div class="row" style="margin-top:10px">
         <label class="grow" id="isize-row" hidden>Tamaño de la imagen <input type="range" id="isize" min="60" max="700" value="240"></label>
       </div>
@@ -122,6 +183,7 @@
       <div class="row" style="margin-top:10px">
         <button class="btn primary grow" id="place">Elegir dónde ponerlo</button>
         <button class="btn" id="center">Al centro</button>
+      </div>
       </div>
     </aside>
   </main>
@@ -202,6 +264,7 @@
           setStatus('Conectado', 'ok');
           renderLibrary();
         } else if (m.type === 'board') { items = m.items; render(); }
+        else if (m.type === 'wheels') onWheels(m);
         else if (m.type === 'thumb') { thumbs.set(m.url, m.data); renderLibrary(); render(); }
         else if (m.type === 'ok' || m.type === 'error') {
           const p = pendingRefs.get(m.ref);
@@ -224,9 +287,17 @@
       ws.onopen = () => { setStatus('Conectado', 'ok'); online = true; loadInfo(); };
       ws.onmessage = e => {
         let m; try { m = JSON.parse(e.data); } catch { return; }
-        if (m.type === 'snapshot') { items = m.board || []; render(); }
+        if (m.type === 'snapshot') {
+          items = m.board || []; render();
+          if (m.config?.wheels) onWheels({ allowed: true, items: m.config.wheels.items, live: m.wheel, timer: m.timer, now: m.now });
+        }
         else if (m.type === 'board') { items = m.items; render(); }
-        else if (m.type === 'config' && m.config.chat) { info.stickers = m.config.chat.board.stickers; info.duration = m.config.chat.board.duration; renderLibrary(); }
+        else if (m.type === 'config' && m.config.chat) {
+          info.stickers = m.config.chat.board.stickers; info.duration = m.config.chat.board.duration; renderLibrary();
+          if (m.config.wheels) onWheels({ items: m.config.wheels.items });
+        }
+        else if (m.type === 'wheel') onWheels({ live: m.live });
+        else if (m.type === 'timer') onWheels({ timer: m.timer, now: m.now });
       };
       ws.onclose = () => { setStatus('Sin conexión', 'bad'); online = false; setTimeout(open, 1500); };
     };
@@ -323,6 +394,8 @@
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
     document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === tab));
     $('isize-row').hidden = tab === 'text';
+    $('board-controls').hidden = tab === 'wheel';
+    if (tab === 'wheel') renderWheels();
     if (tab === 'emotes') $('refresh-emotes').click(); // emotes del chat al momento
   });
 
@@ -398,6 +471,162 @@
   };
   const origRender = render;
   render = function () { origRender(); remember(); grid($('recent'), recent, x => chosen?.url === x.url); };
+
+  // ---------------- ruletas ----------------
+  // Mostrar / girar / ocultar, el contador de tiempo y editar ruletas. En el panel del streamer no se muestra
+  // (ya tiene la sección Ruleta).
+  const WCOLORS = ['#ff5f7e', '#ffb020', '#ffe14d', '#4fd67a', '#2ec5d3', '#4b8bff', '#8f6bff', '#e86bff', '#ff8a4c', '#2fbf9b', '#6d7bff', '#ff6bb0'];
+  let wh = { allowed: false, items: [], live: null, timer: null, offset: 0 }, whSel = '', whDraft = null, whDirty = false;
+  const embedded = document.body.classList.contains('embedded');
+  function onWheels(m) {
+    if ('allowed' in m) wh.allowed = m.allowed;
+    if (m.items) wh.items = m.items;
+    if (m.live !== undefined) wh.live = m.live;
+    if (m.timer !== undefined) wh.timer = m.timer;
+    if (m.now) wh.offset = m.now - Date.now();
+    $('tab-wheel').hidden = embedded || !wh.allowed;
+    if (!wh.allowed && tab === 'wheel') document.querySelector('.tabs [data-tab="text"]').click();
+    if (!wh.items.some(w => w.id === whSel)) whSel = wh.live?.wheel?.id || wh.items[0]?.id || '';
+    renderWheels();
+  }
+  const fmt = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
+  const parseTime = text => {
+    let s = String(text || '').trim().toLowerCase().replace(',', '.'), sign = 1;
+    if (/^[+-]/.test(s)) { sign = s[0] === '-' ? -1 : 1; s = s.slice(1).trim(); }
+    const c = /^(\d{1,3}):(\d{1,2})(?::(\d{1,2}))?$/.exec(s);
+    if (c) return sign * (c[3] != null ? +c[1] * 3600 + +c[2] * 60 + +c[3] : +c[1] * 60 + +c[2]);
+    if (/^\d+(\.\d+)?$/.test(s)) return sign * Math.round(Number(s) * 60);
+    const re = /(\d+(?:\.\d+)?)\s*(horas?|hrs?|h|minutos?|mins?|m|segundos?|segs?|s)(?![a-z])/g;
+    if (!s || s.replace(re, '').replace(/\s+|\by\b/g, '')) return null;
+    let m, t = 0;
+    while ((m = re.exec(s))) t += Number(m[1]) * (m[2].startsWith('h') ? 3600 : m[2].startsWith('m') ? 60 : 1);
+    return sign * Math.round(t);
+  };
+  const conic = w => {
+    const total = w.options.reduce((s, o) => s + o.weight, 0) || 1;
+    let a = 0;
+    return `conic-gradient(${w.options.map(o => { const b = a + (o.weight / total) * 360; const r = `${o.color} ${a}deg ${b}deg`; a = b; return r; }).join(',')})`;
+  };
+  const curWheel = () => wh.items.find(w => w.id === whSel) || null;
+  function renderWheels() {
+    $('wh-denied').hidden = wh.allowed;
+    $('wh-ui').hidden = !wh.allowed;
+    const sel = $('wh-sel');
+    if (!wh.items.some(w => w.id === whSel)) whSel = wh.live?.wheel?.id && wh.items.some(w => w.id === wh.live.wheel.id) ? wh.live.wheel.id : wh.items[0]?.id || '';
+    sel.innerHTML = wh.items.length ? wh.items.map(w => `<option value="${esc(w.id)}" ${w.id === whSel ? 'selected' : ''}>${w.kind === 'time' ? '⏱ ' : ''}${esc(w.name)}</option>`).join('') : '<option value="">No hay ruletas</option>';
+    const w = curWheel();
+    $('wh-mini').style.background = w ? conic(w) : '#222';
+    const l = wh.live;
+    const st = $('wh-state');
+    if (!l?.visible) st.textContent = 'Oculta';
+    else if (l.result) st.innerHTML = `Resultado: <span class="wh-result" style="color:${esc(l.result.color)}">${esc(l.result.label)}</span>`;
+    else if (l.spin) st.textContent = `Girando «${l.wheel?.name || ''}»…`;
+    else st.textContent = `En pantalla: ${l.wheel?.name || ''}`;
+    renderTimer();
+    // El editor no se pisa mientras alguien lo está tocando.
+    if (!whDirty || !whDraft || whDraft.id !== whSel) { whDraft = w ? JSON.parse(JSON.stringify(w)) : null; whDirty = false; renderEditor(); }
+  }
+  function timerLeft() {
+    const t = wh.timer;
+    if (!t?.visible) return null;
+    if (t.finished) return 0;
+    return Math.ceil((t.running ? Math.max(0, t.endsAt - (Date.now() + wh.offset)) : t.remainingMs) / 1000);
+  }
+  function renderTimer() {
+    const t = wh.timer, left = timerLeft();
+    $('tm-time').textContent = left == null ? '--:--:--' : t.finished ? '¡Tiempo!' : fmt(left) + (t.running ? '' : ' ⏸');
+    $('tm-toggle').textContent = t?.visible && !t.running && !t.finished ? (t.started === false ? '▶ Empezar' : '▶ Seguir') : '⏸ Pausar';
+    $('tm-toggle').disabled = !t?.visible || t.finished;
+    $('tm-stop').disabled = !t?.visible;
+  }
+  setInterval(() => { if (wh.timer?.visible && wh.timer.running) renderTimer(); }, 500);
+  function renderEditor() {
+    const w = whDraft;
+    $('wh-edit-box').hidden = !w;
+    if (!w) return;
+    const time = w.kind === 'time';
+    if (document.activeElement !== $('we-name')) $('we-name').value = w.name;
+    $('we-kind').value = time ? 'time' : 'normal';
+    $('we-time-help').hidden = !time;
+    $('we-opts').innerHTML = w.options.map((o, i) => {
+      const s = time ? parseTime(o.label) : 0;
+      return `<div class="wh-opt" data-i="${i}">
+        <input type="color" data-o="color" value="${esc(o.color)}">
+        <input type="text" data-o="label" maxlength="40" value="${esc(o.label)}" placeholder="${time ? '5 min' : 'Opción'}">
+        <input type="number" data-o="weight" min="1" max="10" value="${o.weight}" title="Peso (sale más)">
+        <button class="btn sm danger" data-del="${i}" ${w.options.length <= 2 ? 'disabled' : ''}>✕</button>
+        ${time ? `<small>${s == null ? '⚠ no se entiende ese tiempo' : '= ' + (s < 0 ? '−' : '') + fmt(Math.abs(s))}</small>` : ''}
+      </div>`;
+    }).join('');
+  }
+  $('wh-sel').onchange = e => { whSel = e.target.value; whDirty = false; renderWheels(); };
+  document.querySelectorAll('[data-wh]').forEach(b => b.onclick = () => {
+    if (!whSel && b.dataset.wh !== 'hide') { toast('No hay ruletas.', true); return; }
+    act({ a: 'wheel', action: b.dataset.wh, id: whSel }).catch(() => {});
+  });
+  $('tm-toggle').onclick = () => act({ a: 'timer', action: wh.timer?.running ? 'pause' : 'resume' }).catch(() => {});
+  $('tm-stop').onclick = () => act({ a: 'timer', action: 'stop' }).catch(() => {});
+  document.querySelectorAll('[data-tm-add]').forEach(b => b.onclick = () => act({ a: 'timer', action: 'add', t: b.dataset.tmAdd }).catch(() => {}));
+  // Tiempo personalizado: «Sumar»/«Restar» acumulan; «Reiniciar» borra lo acumulado y empieza de cero.
+  const customSec = () => {
+    const s = Math.abs(parseTime($('tm-value').value) ?? 0); // un número solo son minutos
+    if (!s) toast('Escribe un tiempo, por ejemplo 00:05:00 o 10 min.', true);
+    return s;
+  };
+  $('tm-plus').onclick = () => { const s = customSec(); if (s) act({ a: 'timer', action: 'add', t: String(s) }).catch(() => {}); };
+  $('tm-minus').onclick = () => { const s = customSec(); if (s) act({ a: 'timer', action: 'add', t: String(-s) }).catch(() => {}); };
+  $('tm-value').addEventListener('keydown', e => { if (e.key === 'Enter') $('tm-plus').click(); });
+  $('tm-set').onclick = () => {
+    const s = customSec();
+    if (!s) return;
+    if (wh.timer?.visible && !wh.timer.finished && !confirm('¿Borrar el tiempo acumulado y empezar de cero con este tiempo?')) return;
+    act({ a: 'timer', action: 'set', t: String(s) }).catch(() => {});
+  };
+  const dirty = () => { whDirty = true; };
+  $('we-name').oninput = e => { whDraft.name = e.target.value; dirty(); };
+  $('we-kind').onchange = e => { whDraft.kind = e.target.value; dirty(); renderEditor(); };
+  $('we-opts').addEventListener('input', e => {
+    const row = e.target.closest('.wh-opt'), k = e.target.dataset.o;
+    if (!row || !k) return;
+    const o = whDraft.options[Number(row.dataset.i)];
+    o[k] = k === 'weight' ? Math.min(10, Math.max(1, Math.round(Number(e.target.value) || 1))) : e.target.value;
+    dirty();
+    if (k === 'label' && whDraft.kind === 'time') {
+      const s = parseTime(o.label), small = row.querySelector('small');
+      if (small) small.textContent = s == null ? '⚠ no se entiende ese tiempo' : '= ' + (s < 0 ? '−' : '') + fmt(Math.abs(s));
+    }
+  });
+  $('we-opts').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]');
+    if (!b || whDraft.options.length <= 2) return;
+    whDraft.options.splice(Number(b.dataset.del), 1);
+    dirty(); renderEditor();
+  });
+  $('we-add-opt').onclick = () => {
+    if (whDraft.options.length >= 24) { toast('Máximo 24 opciones.', true); return; }
+    const n = whDraft.options.length;
+    whDraft.options.push({ label: whDraft.kind === 'time' ? `${(n + 1) * 5} min` : `Opción ${n + 1}`, color: WCOLORS[n % WCOLORS.length], weight: 1 });
+    dirty(); renderEditor();
+  };
+  $('we-save').onclick = () => {
+    if (!whDraft) return;
+    whDraft.options = whDraft.options.filter(o => String(o.label).trim());
+    if (whDraft.options.length < 2) { toast('Pon al menos 2 opciones.', true); return; }
+    act({ a: 'wheelSave', wheel: whDraft }).then(() => { whDirty = false; toast('Ruleta guardada'); }).catch(() => {});
+  };
+  $('we-del').onclick = () => {
+    if (!whDraft || !confirm(`¿Eliminar la ruleta «${whDraft.name}»?`)) return;
+    act({ a: 'wheelDelete', id: whDraft.id }).then(() => { whDirty = false; toast('Ruleta eliminada'); }).catch(() => {});
+  };
+  const newWheel = time => () => {
+    const id = Math.random().toString(36).slice(2, 10);
+    const labels = time ? ['1 min', '3 min', '5 min', '10 min'] : ['Opción 1', 'Opción 2', 'Opción 3', 'Opción 4'];
+    const w = { id, name: time ? '¿Cuánto tiempo?' : 'Nueva ruleta', kind: time ? 'time' : 'normal', spinSec: 7, autoHideSec: 0,
+      options: labels.map((label, i) => ({ label, color: WCOLORS[i], weight: 1 })) };
+    act({ a: 'wheelSave', wheel: w }).then(() => { whSel = id; whDirty = false; renderWheels(); $('wh-edit-box').open = true; }).catch(() => {});
+  };
+  $('wh-new').onclick = newWheel(false);
+  $('wh-new-time').onclick = newWheel(true);
 
   fit();
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);

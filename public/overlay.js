@@ -15,6 +15,7 @@ import { ThrowFx } from '/shared/throws.js';
 //     &accent=%2323a55a          color del resplandor para fotos de perfil
 //   ?scene=<id>                  escena: varios avatares colocados libremente en un lienzo
 //   &throws=0                    no mostrar aquí los lanzamientos al avatar (canjes de puntos)
+//   &bubble=0                    no mostrar el globo del comentario fijado (mascota)
 const q = new URLSearchParams(location.search);
 const stage = document.getElementById('stage');
 const mode = q.get('scene') ? 'scene' : q.get('group') === 'discord' ? 'group' : (q.get('avatars') ? 'multi' : 'single');
@@ -47,6 +48,13 @@ const isPlaying = m => !!(m?.current && !m.paused && m.players > 0);
 function applySinging() {
   sceneView?.setSinging(singing);
   for (const { view } of views.values()) view.setSinging(singing);
+}
+// Comentario fijado: lo muestra la mascota (avatar con la fuente «Voz del chat») en un globo.
+let pinned = null;
+function applyBubbles() {
+  const p = q.get('bubble') === '0' ? null : pinned, opts = config?.chat?.bubble || {};
+  sceneView?.setBubble(p, opts);
+  for (const { view, avatar } of views.values()) view.setBubble(avatar.source?.type === 'tts' ? p : null, opts);
 }
 const states = {};
 const exprs = {};
@@ -187,12 +195,15 @@ connect(msg => {
       Object.assign(states, msg.states);
       Object.assign(exprs, msg.expressions);
       singing = isPlaying(msg.music);
+      pinned = msg.pinned || null;
       render();
+      applyBubbles();
       break;
+    case 'pinned': pinned = msg.pinned; applyBubbles(); break;
     case 'music':
       if (singing !== isPlaying(msg.state)) { singing = isPlaying(msg.state); applySinging(); }
       break;
-    case 'config': config = msg.config; render(); break;
+    case 'config': config = msg.config; render(); applyBubbles(); break;
     case 'throw': throwFx?.play(msg.throw); break;
     case 'discordMembers': members = msg.members; render(); break;
     case 'state':

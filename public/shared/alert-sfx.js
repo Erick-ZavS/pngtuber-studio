@@ -219,6 +219,30 @@ const SFX = {
     noise(c, o, { d: 0.6, vol: 0.45, f: 300, f2: 3200, q: 1.3, attack: 0.35 });
     tone(c, o, { f: 220, f2: 900, d: 0.6, type: 'triangle', vol: 0.1, attack: 0.3 });
   },
+  // ---- contador de tiempo ----
+  // Tic de reloj (últimos segundos).
+  timerTick(c, o) {
+    tone(c, o, { f: 1500, f2: 1100, d: 0.05, type: 'triangle', vol: 0.35, attack: 0.001 });
+    noise(c, o, { d: 0.03, vol: 0.25, f: 3500, q: 4, attack: 0.001 });
+  },
+  // Se acabó el tiempo: tres pitidos de alarma y una campana.
+  timerAlarm(c, o) {
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 2; i++) tone(c, o, { f: 1760, t: r * 0.42 + i * 0.12, d: 0.09, type: 'square', vol: 0.16, attack: 0.002 });
+    bell(c, o, N.C6, 1.3, 1.6, 0.4);
+    bell(c, o, N.G6, 1.42, 1.8, 0.3);
+  },
+  // ---- mano ----
+  // Palmadita suave (caricia).
+  pat(c, o) {
+    noise(c, o, { d: 0.08, vol: 0.35, type: 'lowpass', f: 1200, attack: 0.004 });
+    tone(c, o, { f: 220, f2: 160, d: 0.08, type: 'sine', vol: 0.15, attack: 0.003 });
+  },
+  // Puñetazo: golpe grave con chasquido.
+  punch(c, o) {
+    tone(c, o, { f: 150, f2: 40, d: 0.32, vol: 1, attack: 0.001 });
+    noise(c, o, { d: 0.06, vol: 0.7, type: 'highpass', f: 2200, attack: 0.001 });
+    noise(c, o, { d: 0.25, vol: 0.5, type: 'lowpass', f: 800, f2: 150, attack: 0.002 });
+  },
   // Cáscara que se rompe (huevo).
   crack(c, o) {
     for (let i = 0; i < 5; i++) noise(c, o, { t: i * 0.018, d: 0.03, vol: 0.5, f: 2500 + Math.random() * 3000, q: 4, attack: 0.001 });

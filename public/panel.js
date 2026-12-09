@@ -7,6 +7,7 @@ import { createAlertsUi } from '/panel-alerts.js';
 import { createChatUi } from '/panel-chat.js';
 import { createThrowsUi } from '/panel-throws.js';
 import { createWheelUi } from '/panel-wheel.js';
+import { createVoiceUi } from '/panel-voice.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -77,6 +78,7 @@ const alertsUi = createAlertsUi({ api, toast, run, esc, copy, uploadFile, deboun
 const chatUi = createChatUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const throwsUi = createThrowsUi({ api, toast, run, esc, copy, uploadFile, debounce });
 const wheelUi = createWheelUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const voiceUi = createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
 // Dos niveles: arriba la función (PNGTuber, Alertas, Conexiones, Ayuda) y debajo sus pestañas.
 const lastTab = JSON.parse(localStorage.getItem('lastTabs') || '{}');
@@ -106,6 +108,7 @@ const ws = connect(msg => {
   chatUi.onMessage(msg);
   throwsUi.onMessage(msg);
   wheelUi.onMessage(msg);
+  voiceUi.onMessage(msg);
   switch (msg.type) {
     case 'snapshot':
       mode = msg.mode || 'local';
@@ -269,7 +272,10 @@ function onLiveState(source) {
   sceneView.setStates(states);
   if (source.startsWith('discord:')) {
     const row = document.querySelector(`.member-row[data-id="${source.slice(8)}"]`);
-    row?.classList.toggle('speaking', stateFor(source).speaking);
+    const st = stateFor(source);
+    row?.classList.toggle('speaking', st.speaking);
+    row?.classList.toggle('shouting', !!st.shouting);
+    row?.querySelector('.lvl')?.style.setProperty('--v', `${st.speaking ? Math.round((st.level || 0) * 100) : 0}%`);
   }
 }
 
@@ -278,7 +284,7 @@ function renderAvatarList() {
   const box = $('#avatar-items');
   box.innerHTML = config.avatars.map(a => {
     const img = a.images.idle || a.images.talking;
-    const src = a.source.type === 'discord' ? `Discord · ${esc(members.find(m => m.id === a.source.userId)?.name || a.source.userId || 'sin usuario')}` : 'Micrófono';
+    const src = a.source.type === 'discord' ? `Discord · ${esc(members.find(m => m.id === a.source.userId)?.name || a.source.userId || 'sin usuario')}` : a.source.type === 'tts' ? 'Mascota · voz del chat' : 'Micrófono';
     return `<div class="avatar-item ${a.id === selectedId ? 'active' : ''}" data-id="${a.id}">
       ${img ? `<img src="${esc(img)}" alt="">` : '<div class="noimg"></div>'}
       <div class="meta"><div class="name">${esc(a.name)}</div><div class="src">${src}</div></div>
@@ -349,7 +355,7 @@ function renderSamples() {
   $('#samples').innerHTML = SAMPLES.map(s => {
     const existing = sampleInList(s);
     const label = esc(s.name.replace(/ \(.*\)$/, ''));
-    const desc = s.source.type === 'discord' ? 'para Discord' : 'para tu micrófono';
+    const desc = s.source.type === 'discord' ? 'para Discord' : s.source.type === 'tts' ? 'mascota del chat' : 'para tu micrófono';
     return `<button class="sample ${existing ? 'added' : ''}" data-sample="${s.key}" ${addingSample ? 'disabled' : ''}
       title="${existing ? `Ya está en tu lista: haz clic para abrirlo` : `Añadir ${label} a tu lista`}">
       <img src="${s.images.idle}" alt=""><b>${label}</b><span>${desc}</span>
@@ -907,7 +913,18 @@ function fillDiscordSettings() {
   $('#dc-token').placeholder = config.discord.hasToken ? 'Token guardado (escribe para cambiarlo)' : 'Pega aquí el token';
   $('#dc-autoconnect').checked = !!config.discord.autoConnect;
   $('#dc-autojoin').checked = !!config.discord.autoJoin;
+  $('#dc-shout').checked = config.discord.shout !== false;
+  if (document.activeElement !== $('#dc-shout-thr')) $('#dc-shout-thr').value = config.discord.shoutThreshold ?? 0.8;
+  if (document.activeElement !== $('#dc-shout-hold')) $('#dc-shout-hold').value = config.discord.shoutHoldMs ?? 400;
+  document.querySelectorAll('.member-row .lvl').forEach(el => el.style.setProperty('--thr', `${(config.discord.shoutThreshold ?? 0.8) * 100}%`));
 }
+$('#dc-shout').onchange = e => api('PUT', '/api/settings/discord', { shout: e.target.checked });
+const saveDcShout = debounce(() => api('PUT', '/api/settings/discord', { shoutThreshold: Number($('#dc-shout-thr').value), shoutHoldMs: Number($('#dc-shout-hold').value) }), 300);
+$('#dc-shout-thr').oninput = () => {
+  document.querySelectorAll('.member-row .lvl').forEach(el => el.style.setProperty('--thr', `${Number($('#dc-shout-thr').value) * 100}%`));
+  saveDcShout();
+};
+$('#dc-shout-hold').oninput = saveDcShout;
 $('#dc-autoconnect').onchange = e => api('PUT', '/api/settings/discord', { autoConnect: e.target.checked });
 $('#dc-autojoin').onchange = e => api('PUT', '/api/settings/discord', { autoJoin: e.target.checked });
 
@@ -985,7 +1002,8 @@ function renderMembers() {
     const st = stateFor(`discord:${m.id}`);
     return `<div class="member-row ${st.speaking ? 'speaking' : ''}" data-id="${m.id}">
       <img src="${esc(m.avatarUrl)}" alt="">
-      <div class="who">${esc(m.name)} ${m.muted ? '🔇' : ''}<small>${av ? `Avatar: ${esc(av.name)}` : 'Sin avatar propio (en el grupo usa su foto)'}</small></div>
+      <div class="who">${esc(m.name)} ${m.muted ? '🔇' : ''}<small>${av ? `Avatar: ${esc(av.name)}` : 'Sin avatar propio (en el grupo usa su foto)'}</small>
+        <span class="lvl" style="--v:${st.speaking ? Math.round((st.level || 0) * 100) : 0}%;--thr:${(config?.discord.shoutThreshold ?? 0.8) * 100}%" title="Volumen (la línea es el umbral de grito)"></span></div>
       ${av ? `<button class="btn sm" data-edit="${av.id}">Editar</button>` : `<button class="btn sm" data-create="${m.id}">Crear avatar</button>`}
     </div>`;
   }).join('');

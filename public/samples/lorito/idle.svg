@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Lorito: mascota de ejemplo de Onda Studio (repite lo que dice el chat) -->
+  <defs>
+    <radialGradient id="b" cx=".42" cy=".32" r=".8"><stop offset="0" stop-color="#7ee07a"/><stop offset="1" stop-color="#2fa84f"/></radialGradient>
+    <radialGradient id="p" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#fff7d6"/><stop offset="1" stop-color="#ffe08a"/></radialGradient>
+  </defs>
+  <!-- penacho -->
+  <g stroke="#1f2a24" stroke-width="7" stroke-linejoin="round">
+    <path d="M196 92 Q170 30 196 16 Q214 50 206 92 Z" fill="#ff5f7e"/>
+    <path d="M206 94 Q226 34 254 36 Q246 76 216 98 Z" fill="#ffb627"/>
+    <path d="M190 96 Q160 52 134 60 Q150 92 182 102 Z" fill="#4b8bff"/>
+  </g>
+  <!-- cuerpo -->
+  <ellipse cx="200" cy="420" rx="130" ry="96" fill="url(#b)" stroke="#1f2a24" stroke-width="8"/>
+  <ellipse cx="200" cy="420" rx="70" ry="64" fill="url(#p)"/>
+  <!-- alas -->
+  <path d="M74 300 Q40 360 70 410 Q100 380 104 330 Z" fill="#2a8f44" stroke="#1f2a24" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M326 300 Q360 360 330 410 Q300 380 296 330 Z" fill="#2a8f44" stroke="#1f2a24" stroke-width="7" stroke-linejoin="round"/>
+  <!-- cabeza -->
+  <ellipse cx="200" cy="208" rx="128" ry="116" fill="url(#b)" stroke="#1f2a24" stroke-width="8"/>
+  <ellipse cx="200" cy="236" rx="84" ry="66" fill="url(#p)" opacity=".9"/>
+  <g fill="#ff8fa3" opacity=".6"><ellipse cx="118" cy="244" rx="20" ry="12"/><ellipse cx="282" cy="244" rx="20" ry="12"/></g>
+  
+  <g fill="#fff" stroke="#1f2a24" stroke-width="7"><ellipse cx="156" cy="190" rx="34" ry="38"/><ellipse cx="244" cy="190" rx="34" ry="38"/></g>
+  <g fill="#1f2a24"><ellipse cx="162" cy="196" rx="15" ry="19"/><ellipse cx="238" cy="196" rx="15" ry="19"/></g>
+  <g fill="#fff"><circle cx="168" cy="188" r="6"/><circle cx="244" cy="188" r="6"/><circle cx="157" cy="204" r="2.6"/><circle cx="233" cy="204" r="2.6"/></g>
+  
+  <path d="M174 226 Q200 206 226 226 Q222 262 200 278 Q178 262 174 226 Z" fill="#ffb627" stroke="#1f2a24" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M180 240 Q200 248 220 240" fill="none" stroke="#1f2a24" stroke-width="5" stroke-linecap="round"/>
+</svg>

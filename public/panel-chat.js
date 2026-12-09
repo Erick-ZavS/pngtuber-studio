@@ -9,7 +9,8 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
   const bindings = [
     ['#ch-enabled', 'enabled', 'check'], ['#ch-channel', 'twitchChannel', 'text'],
     ['#bd-duration', 'board.duration', 'num'], ['#bd-max', 'board.maxItems', 'num'],
-    ['#sk-enabled', 'streak.enabled', 'check'], ['#sk-min', 'streak.min', 'num'], ['#sk-gap', 'streak.gapSec', 'num'], ['#sk-strict', 'streak.strict', 'check']
+    ['#sk-enabled', 'streak.enabled', 'check'], ['#sk-min', 'streak.min', 'num'], ['#sk-gap', 'streak.gapSec', 'num'], ['#sk-strict', 'streak.strict', 'check'],
+    ['#sk-per', 'streak.perMessage', 'num'], ['#sk-emojis', 'streak.emojis', 'check']
   ];
   const get = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
   const set = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
@@ -160,6 +161,7 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
     if (e.origin === location.origin && e.source === $('#md-frame').contentWindow && e.data?.ondaModHeight) $('#md-frame').style.height = `${Math.min(1400, e.data.ondaModHeight + 4)}px`;
   });
   $('#md-name').addEventListener('keydown', e => { if (e.key === 'Enter') $('#md-add').click(); });
+  $('#md-wheels').onchange = run(async e => { await api('PUT', '/api/mods/settings', { wheels: e.target.checked }); });
   $('#ch-test-streak').onclick = run(async () => {
     const n = Math.max(chat.streak.min, 5);
     for (let i = 0; i < n; i++) { await test('Kappa'); await new Promise(r => setTimeout(r, 350)); }
@@ -254,6 +256,7 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
     twitch = c.twitch || {};
     kick = c.kick || {};
     if (c.chat && !saveChat.pending()) { chat = c.chat; fillFields(bindings, chat); fillChatHelp(); }
+    if (c.chat) $('#md-wheels').checked = c.chat.mods.wheels !== false;
     renderMods();
     if (c.music && !saveMusic.pending()) { music = c.music; fillFields(musicBindings, music); fillWidget(); }
     $('#ch-url').value = chatUrl();

@@ -24,6 +24,8 @@ export class SceneView {
     this.members = null; // null = sin información de Discord
     this.exprs = {};
     this.singing = false; // suena una canción del bot de música
+    this.pinned = null;   // comentario fijado (globo de la mascota)
+    this.bubbleOpts = {};
     this.scale = 1;
     this.guides = { v: mkGuide('v'), h: mkGuide('h') };
     this.stage.append(this.guides.v, this.guides.h);
@@ -77,6 +79,7 @@ export class SceneView {
       e.view.setAvatar(avatar);
       e.view.setExpression(this.exprs[avatar.id]);
       e.view.setSinging(this.singing);
+      e.view.setBubble(avatar.source?.type === 'tts' ? this.pinned : null, this.bubbleOpts);
       e.el.style.zIndex = String(idx + 1);
       if (e.label) e.label.textContent = avatar.name;
       this.layout(e);
@@ -131,6 +134,12 @@ export class SceneView {
   setSinging(on) {
     this.singing = !!on;
     for (const e of this.entries.values()) e.view.setSinging(this.singing);
+  }
+  // Globo con el comentario fijado: solo en las mascotas (avatares con la fuente «Voz del chat»).
+  setBubble(pinned, opts = {}) {
+    this.pinned = pinned;
+    this.bubbleOpts = opts || {};
+    for (const e of this.entries.values()) e.view.setBubble(e.avatar?.source?.type === 'tts' ? pinned : null, this.bubbleOpts);
   }
   setExpression(avatarId, exprId) {
     this.exprs[avatarId] = exprId;

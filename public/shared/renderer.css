@@ -69,3 +69,26 @@
   15% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(calc(var(--r) * .3)); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.9) rotate(var(--r)); }
 }
+
+/* ---------- globo de texto de la mascota (comentario fijado) ---------- */
+.pt-bubble {
+  position: absolute; z-index: 5; box-sizing: border-box; max-width: 92%;
+  padding: .45em .75em .5em; border-radius: 1em; background: #fff; color: #1b1530;
+  border: .14em solid #1b1530; box-shadow: 0 .25em 0 rgba(27,21,48,.35), 0 .4em 1.2em rgba(0,0,0,.25);
+  font: 700 calc(var(--pt-h, 300px) * .068 * var(--bs, 1)) / 1.25 Poppins, 'Segoe UI', system-ui, sans-serif;
+  overflow-wrap: anywhere; pointer-events: none;
+  animation: pt-bubble-in .5s cubic-bezier(.2,1.6,.4,1) both;
+}
+.pt-bubble.out { animation: pt-bubble-out .4s ease-in forwards; }
+.pt-bubble-user { font-size: .7em; font-weight: 800; color: #7c6cff; margin-bottom: .1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-bubble-text img { height: 1.3em; vertical-align: -.3em; margin: 0 .05em; }
+/* cola del globo */
+.pt-bubble::after { content: ''; position: absolute; width: .9em; height: .9em; background: #fff; border: inherit; border-width: 0 .14em .14em 0; }
+.pt-bubble.pos-top { left: 50%; top: 2%; translate: -50% 0; transform-origin: 50% 100%; text-align: center; }
+.pt-bubble.pos-top::after { left: calc(50% - .45em); bottom: -.55em; transform: rotate(45deg); }
+.pt-bubble.pos-left { right: 62%; top: 12%; max-width: 60%; transform-origin: 100% 100%; }
+.pt-bubble.pos-left::after { right: -.55em; bottom: .8em; transform: rotate(-45deg); }
+.pt-bubble.pos-right { left: 62%; top: 12%; max-width: 60%; transform-origin: 0 100%; }
+.pt-bubble.pos-right::after { left: -.55em; bottom: .8em; transform: rotate(135deg); }
+@keyframes pt-bubble-in { 0% { transform: scale(.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes pt-bubble-out { to { transform: scale(.6); opacity: 0; } }

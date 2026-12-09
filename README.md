@@ -39,6 +39,7 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 
 **Personajes de ejemplo**
 - La primera vez que se abre la app aparecen **Michi** (un gato, reacciona a tu micrófono) y **Boo** (un fantasma, para un usuario de Discord). Ambos tienen todas sus imágenes: reposo, hablando, parpadeo y silenciado.
+- **Lorito** es una mascota de ejemplo: habla con la voz del chat (ver «Voz del chat y mascota» en la sección Chat).
 - Puedes volver a añadirlos cuando quieras desde “Personajes de ejemplo”, en la barra lateral. Las imágenes están en `public/samples/`.
 
 **Subir un paquete de imágenes**
@@ -82,12 +83,14 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 - Un bot entra al canal de voz silenciado y detecta quién habla. Usa la API oficial de bots.
 - Lista en vivo de las personas del canal, con un botón para **crear un avatar** a partir de su foto.
 - Overlay de **grupo**: muestra a todos los del canal. Quien no tiene avatar propio aparece con su foto de perfil y un brillo al hablar.
+- **Grito en Discord**: la app mide el volumen de cada persona del canal y, si habla fuerte, su avatar pasa a la imagen de **grito**, igual que con el micrófono. El umbral y el tiempo mínimo se ajustan en Conexiones → Discord, con una barra de volumen en vivo para cada persona.
 
 **Lanzamientos al avatar** (pestaña PNGTuber → Lanzamientos)
 - Los espectadores **canjean puntos del canal** (Twitch o Kick) y le lanzan cosas al avatar: pasteles, tomates, huevos, pelotas, zapatos, corazones, estrellas, flores… o una **imagen propia**.
 - El objeto entra volando en arco desde un borde (girando y con estela), golpea al avatar y **se aplasta dejando una mancha**, **se queda pegado** o **rebota y cae**. Las manchas se quedan unos segundos y escurren.
 - **Reacción del avatar**: retroceso, temblor, aplastado o vuelta completa, con la fuerza que elijas, y opcionalmente cambia a una **expresión** (por ejemplo «Dolor») durante unos segundos.
 - **Ráfagas**: un mismo canje puede lanzar hasta 50 objetos seguidos (por ejemplo «Lluvia de tomates ×10»).
+- **Manos** (botón 🤚 + Mano): una mano aparece y **acaricia** la cabeza del avatar (con corazones; el avatar se pone contento), le da un **golpe** o una **cachetada** desde un lado (con «¡POW!» o «¡PAF!», y la marca de la mano en la cara). El avatar reacciona distinto en cada caso. Se configuran igual que los lanzamientos: canje, veces seguidas, lado, tamaño, sonido, expresión y una imagen propia para la mano.
 - **Sonidos personalizables**: uno al lanzar y otro al golpear, eligiendo entre los incluidos (plaf, aplastón, bonk, boing, crack…) o **subiendo tu propio audio**.
 - Se conecta poniendo a la recompensa del canal **el mismo nombre** que el lanzamiento (no importan mayúsculas ni tildes). Opcionalmente oculta la alerta normal de «canje».
 - Sale en **cualquier fuente de OBS que muestre al avatar** (la del avatar o la de una escena), sin añadir nada. Enfriamiento por lanzamiento y URL para Stream Deck.
@@ -138,7 +141,8 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - **Stickers propios**: tu biblioteca de imágenes y GIF, a mano para ti y tus moderadores.
 - Cada moderador tiene su propio enlace. Si le quitas o le cambias el enlace, pierde el acceso al momento.
 - Para que entren desde fuera de tu PC hace falta el [receptor en internet](relay/README.md) (el mismo de Kick; si ya lo tenías, vuelve a publicarlo con `npx wrangler deploy` para añadir esta función). El receptor solo reenvía; tu app comprueba cada enlace.
-- **Racha de emotes**: si varias personas mandan el mismo emote seguido en el chat aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti.
+- **Racha de emotes**: si varias personas mandan el mismo emote seguido en el chat aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti. Cuenta cada emote y emoji de un mensaje (por ejemplo «😂😂😂» suma 3), con un máximo por mensaje que eliges.
+- **Ruletas para moderadores**: si lo permites (Chat → Pantalla de moderadores), tus moderadores tienen una pestaña **Ruleta** en su enlace para mostrar, girar y ocultar las ruletas, manejar el contador de tiempo y crear o editar ruletas. Hay que volver a publicar el receptor en internet (`npx wrangler deploy` en la carpeta `relay`) para que les aparezca.
 
 **Música** (fuente de navegador `/music.html`, con «Controlar audio mediante OBS»)
 - `!sr canción o enlace` busca en YouTube y la añade a la cola. `!skip` salta (tú, los mods y quien la pidió al instante; el resto vota), `!cola`, `!cancion` y `!quitar`.
@@ -153,6 +157,13 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - Al terminar muestra el **resultado** con fanfarria y confeti. Puede ocultarse sola tras unos segundos.
 - Sonidos propios incluidos: caída, tic de la aguja, resultado y subida.
 - Posición y tamaño en el lienzo, vista previa en vivo en el panel y URLs para Stream Deck.
+- **Ruleta de tiempo** (botón ⏱ + De tiempo): cada opción es una duración (`5 min`, `1:30:00`, `1h 30m`…). Al salir, **suma** ese tiempo a un **contador HH:MM:SS** en pantalla: el tiempo se **acumula** entre giros, nunca se reinicia. Puedes elegir si el contador empieza a correr con el primer giro o espera «Preparado» (acumulando) hasta que pulses ▶ Empezar. El contador también se maneja a mano desde el panel y la pantalla de moderadores (pausar, ±1 min, sumar o restar un tiempo personalizado, reiniciar, quitar): cambia de cifra con una animación, avisa con un tic en los últimos 10 segundos y suena una alarma con un texto al llegar a cero. `/wheel.html?timer=0` oculta el contador y `?wheel=0` deja solo el contador.
+
+**Voz del chat y mascota** (pestaña Chat → Voz del chat, fuente de navegador `/tts.html` con «Controlar audio mediante OBS»)
+- Lee en voz alta los mensajes del chat de Twitch y Kick con las voces de Windows. Puedes elegir si lee el nombre de quien escribe (y el formato, por ejemplo `{user} dice: {message}`), la voz, la velocidad y el volumen.
+- No lee comandos (`!sr`…), ni enlaces, ni los bots de la lista; acorta las risas y las letras repetidas, y tiene un máximo de letras por mensaje. Puedes limitarla a subs y VIP o a mods, y saltar o vaciar la cola desde el panel.
+- **Mascota**: cualquier avatar con «Reacciona a: **La voz del chat (mascota)**» mueve la boca al ritmo de la voz. Incluye a **Lorito** de ejemplo.
+- **Comentario fijado**: pulsa 📌 en un mensaje del chat (o escribe uno) y la mascota lo muestra en un **globo de texto** hasta que lo quites. Eliges dónde sale el globo, su tamaño y si se ve quién lo escribió.
 
 ## Crear el bot de Discord
 
@@ -173,6 +184,8 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 | Silenciar | `/api/trigger/mute/toggle` (o `on`, `off`) |
 | Ruleta | `/wheel.html` (opcional `?mute=1`, `?pos=cc`, `?scale=1.2`) · control: `/api/trigger/wheel/<show, spin, hide o toggle>?id=<ruleta>` |
 | Lanzar al avatar | `/api/trigger/throw/<id>?user=Nombre` (sin lanzamientos en una fuente: `&throws=0` en su URL) |
+| Contador de tiempo | `/api/trigger/timer/<add, set, pause, resume, toggle o stop>?t=5m` (`t` acepta `90` = 90 s, `1:30:00`, `10m`, `-1m`) |
+| Voz del chat | `/tts.html` (solo audio) · mascota: `/overlay.html?avatar=<id>` (sin globo: `&bubble=0`) |
 | Alertas | `/alerts.html` (opcional `?types=follow,sub`, `?mute=1`) |
 | Pantalla de moderadores | `/chat-overlay.html` (opcional `?show=board,streak`) · control: `/mod.html` |
 | Música | `/music.html` (opcional `?widget=0`; solo tarjeta: `?audio=0`) |

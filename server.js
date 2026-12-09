@@ -13,6 +13,7 @@ import { KickBridge } from './src/kick.js';
 import { KickRelay } from './src/kick-relay.js';
 import { TwitchChat, twitchEmoteUrl } from './src/chat.js';
 import { ChatFeatures } from './src/chat-features.js';
+import { ChatTts } from './src/chat-tts.js';
 import { Board } from './src/board.js';
 import { ModRelay } from './src/mod-relay.js';
 import crypto from 'node:crypto';
@@ -23,7 +24,7 @@ import { resolveDataDir } from './src/data-dir.js';
 import { spawn } from 'node:child_process';
 import { classify, groupByFolder, unzip, IMG } from './src/avatar-pack.js';
 import os from 'node:os';
-import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, throwForReward, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeWheel, MAX_WHEELS, parseDuration, MAX_TIMER_SEC, throwForReward, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -288,6 +289,11 @@ app.post('/api/obs/add-source', wrap(async req => {
     name = 'Onda - Ruleta';
     url = `${BASE_URL}/wheel.html`;
     w = 1920; h = 1080; audio = true;
+  } else if (kind === 'tts') {
+    // Solo audio (no se ve nada): pequeña y fuera del centro.
+    name = 'Onda - Voz del chat';
+    url = `${BASE_URL}/tts.html`;
+    w = 300; h = 120; audio = true;
   } else if (kind === 'music-card') {
     name = 'Onda - Tarjeta de música';
     url = `${BASE_URL}/music.html?audio=0`;
@@ -447,7 +453,7 @@ app.get('/api/trigger/throw/:id', wrap(req => fireThrow(findThrow(req.params.id)
 const WHEEL_DROP_MS = 1000; // lo que tarda en caer desde arriba antes de poder girar
 let wheelLive = { visible: false, wheel: null, spin: null, result: null, shownAt: 0 };
 let wheelSpinTimer = null, wheelHideTimer = null;
-const wheelChanged = () => broadcast({ type: 'wheel', live: wheelLive });
+const wheelChanged = () => { broadcast({ type: 'wheel', live: wheelLive }); wheelsToMods(); };
 const wheelSpinning = () => !!(wheelLive.spin && !wheelLive.result);
 function findWheel(id) {
   const list = cfg().wheels.items;
@@ -487,6 +493,8 @@ function wheelSpin(id) {
   wheelSpinTimer = setTimeout(() => {
     wheelLive.result = { index, label: w.options[index].label, color: w.options[index].color };
     wheelChanged();
+    // Ruleta de tiempo: el resultado se suma al contador (el tiempo se acumula entre giros).
+    if (w.kind === 'time') timerAdd(w.options[index].seconds || 0, w.name);
     if (w.autoHideSec > 0) wheelHideTimer = setTimeout(wheelHide, w.autoHideSec * 1000);
   }, delayMs + durationMs + 100);
   return { ok: true };
@@ -508,16 +516,136 @@ function wheelAction(action, id) {
 app.put('/api/wheels', wrap(req => {
   if (!isObj(req.body)) throw new Error('Datos inválidos.');
   cfg().wheels = normalizeWheels(req.body);
+  wheelsSaved();
+  return cfg().wheels;
+}));
+function wheelsSaved() {
   configChanged();
+  wheelsToMods();
   // Si la ruleta que se ve se editó (y no está girando), se actualiza en pantalla.
   const shown = wheelLive.visible && !wheelSpinning() && cfg().wheels.items.find(x => x.id === wheelLive.wheel?.id);
   if (shown && JSON.stringify(shown) !== JSON.stringify(wheelLive.wheel)) {
     wheelLive = { ...wheelLive, wheel: structuredClone(shown), spin: null, result: null };
     wheelChanged();
   }
-  return cfg().wheels;
-}));
+}
+// Ruletas desde la pantalla de moderadores: mostrar, girar, ocultar, el contador y editar/crear/borrar ruletas.
+// remote = un moderador con enlace (el streamer puede no permitírselo).
+function wheelModAct(msg, remote) {
+  if (remote && !cfg().chat.mods.wheels) throw new Error('El streamer no permite a los moderadores usar las ruletas.');
+  const items = cfg().wheels.items;
+  switch (msg.a) {
+    case 'wheel': return wheelAction(String(msg.action || ''), String(msg.id || ''));
+    case 'timer': return timerAction(String(msg.action || ''), String(msg.t ?? ''));
+    case 'wheelSave': {
+      if (!isObj(msg.wheel)) throw new Error('Datos inválidos.');
+      const w = normalizeWheel(msg.wheel);
+      const i = items.findIndex(x => x.id === w.id);
+      if (i >= 0) items[i] = w;
+      else if (items.length >= MAX_WHEELS) throw new Error(`Máximo ${MAX_WHEELS} ruletas.`);
+      else items.push(w);
+      wheelsSaved();
+      return { ok: true, id: w.id };
+    }
+    case 'wheelDelete': {
+      if (wheelSpinning() && wheelLive.wheel?.id === msg.id) throw new Error('Espera a que termine de girar.');
+      cfg().wheels.items = items.filter(x => x.id !== msg.id);
+      if (wheelLive.visible && wheelLive.wheel?.id === msg.id) wheelHide();
+      wheelsSaved();
+      return { ok: true };
+    }
+  }
+  throw new Error('Acción inválida.');
+}
+const isWheelMsg = m => ['wheel', 'timer', 'wheelSave', 'wheelDelete'].includes(m?.a);
+// Lo que ven los moderadores de las ruletas (se manda al conectarse y en cada cambio).
+function wheelsPayload() {
+  return { type: 'wheels', allowed: !!cfg().chat.mods.wheels, items: cfg().wheels.items, live: wheelLive, timer: timerLive, now: Date.now() };
+}
+function wheelsToMods() {
+  if (!modConns.size) return;
+  const p = wheelsPayload();
+  for (const conn of modConns.keys()) modRelay.send(conn, p);
+}
 app.post('/api/wheels/:action', wrap(req => wheelAction(req.params.action, String(req.body?.id || ''))));
+// ---- Contador de tiempo (lo pone en marcha una ruleta de tiempo, o el panel) ----
+// running: corre hacia endsAt · pausado: guarda remainingMs · finished: llegó a cero.
+// started: ya ha corrido alguna vez (si no, está esperando a «Empezar»).
+let timerLive = { visible: false, running: false, started: false, endsAt: 0, remainingMs: 0, totalMs: 0, label: '', finished: false, id: '' };
+let timerEndTimer = null, timerHideTimer = null;
+const timerLeft = () => (timerLive.running ? Math.max(0, timerLive.endsAt - Date.now()) : timerLive.remainingMs);
+const timerActive = () => timerLive.visible && !timerLive.finished;
+function timerChanged() { broadcast({ type: 'timer', timer: timerLive, now: Date.now() }); wheelsToMods(); }
+function timerSchedule() {
+  clearTimeout(timerEndTimer);
+  clearTimeout(timerHideTimer);
+  if (!timerLive.running) return;
+  timerEndTimer = setTimeout(() => {
+    timerLive = { ...timerLive, running: false, remainingMs: 0, finished: true };
+    timerChanged();
+    const hide = cfg().wheels.timer.hideAfterSec;
+    if (hide > 0) timerHideTimer = setTimeout(timerStop, hide * 1000);
+  }, Math.max(0, timerLive.endsAt - Date.now()));
+}
+// start = false: el contador aparece con ese tiempo pero en espera hasta que se pulse «Empezar».
+function timerSet(sec, label = '', start = true) {
+  const ms = Math.max(1, Math.min(MAX_TIMER_SEC, Math.round(Number(sec) || 0))) * 1000;
+  timerLive = { visible: true, running: start, started: start, endsAt: Date.now() + ms, remainingMs: ms, totalMs: ms, label: String(label).slice(0, 40), finished: false, id: uid() };
+  timerSchedule();
+  timerChanged();
+  return { ok: true };
+}
+// Suma (o resta, si es negativo) al contador, corra o esté en pausa; si no hay ninguno, crea uno nuevo
+// que empieza a correr solo o espera a «Empezar», según la opción «autoStart».
+function timerAdd(sec, label = '') {
+  sec = Math.round(Number(sec) || 0);
+  if (!timerActive()) return sec > 0 ? timerSet(sec, label, cfg().wheels.timer.autoStart) : { ok: true };
+  const left = Math.max(0, Math.min(MAX_TIMER_SEC * 1000, timerLeft() + sec * 1000));
+  if (left <= 0) { timerLive = { ...timerLive, running: true, endsAt: Date.now() }; timerSchedule(); timerChanged(); return { ok: true }; }
+  timerLive = { ...timerLive, endsAt: Date.now() + left, remainingMs: left, totalMs: Math.max(timerLive.totalMs, left), label: label ? String(label).slice(0, 40) : timerLive.label };
+  timerSchedule();
+  timerChanged();
+  return { ok: true };
+}
+function timerPause() {
+  if (!timerActive() || !timerLive.running) return { ok: true };
+  timerLive = { ...timerLive, running: false, remainingMs: timerLeft() };
+  timerSchedule();
+  timerChanged();
+  return { ok: true };
+}
+function timerResume() {
+  if (!timerActive() || timerLive.running) return { ok: true };
+  timerLive = { ...timerLive, running: true, started: true, endsAt: Date.now() + timerLive.remainingMs };
+  timerSchedule();
+  timerChanged();
+  return { ok: true };
+}
+function timerStop() {
+  clearTimeout(timerEndTimer);
+  clearTimeout(timerHideTimer);
+  timerLive = { ...timerLive, visible: false, running: false, remainingMs: 0 };
+  timerChanged();
+  return { ok: true };
+}
+// En la API un número solo son segundos («90»); también vale «5:00», «5 min», «+1m»…
+const apiTime = t => (/^[+-]?\d+$/.test(String(t).trim()) ? Number(t) : parseDuration(t));
+function timerAction(action, t) {
+  if (action === 'set' || action === 'add') {
+    const sec = apiTime(t);
+    if (sec == null) throw new Error('Tiempo no válido. Usa por ejemplo 90, 5:00, 1:30:00 o 10 min.');
+    return action === 'set' ? timerSet(sec) : timerAdd(sec);
+  }
+  if (action === 'pause') return timerPause();
+  if (action === 'resume') return timerResume();
+  if (action === 'toggle') return timerLive.running ? timerPause() : timerResume();
+  if (action === 'stop' || action === 'hide') return timerStop();
+  throw new Error('Acción inválida.');
+}
+app.post('/api/timer/:action', wrap(req => timerAction(req.params.action, String(req.body?.seconds ?? ''))));
+// GET /api/trigger/timer/<set|add|pause|resume|toggle|stop>?t=5:00 (Stream Deck, macros…)
+app.get('/api/trigger/timer/:action', wrap(req => timerAction(req.params.action, String(req.query.t ?? req.query.seconds ?? ''))));
+
 // GET /api/trigger/wheel/<show|spin|hide|toggle>?id=<ruleta> (Stream Deck, macros…)
 app.get('/api/trigger/wheel/:action', wrap(req => wheelAction(req.params.action, String(req.query.id || ''))));
 
@@ -579,7 +707,8 @@ function reply(platform, text) {
   // Kick: responder en el chat necesita la API oficial con inicio de sesión; de momento solo se lee.
 }
 const music = new MusicBot({ cfg: () => cfg().music, reply });
-const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music });
+const chatTts = new ChatTts({ cfg: () => cfg().chat.tts, tts, broadcast });
+const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatTts });
 music.on('state', st => broadcast({ type: 'music', state: st }));
 music.on('notice', text => broadcast({ type: 'musicNotice', text }));
 twitchChat.on('status', s => broadcast({ type: 'chatStatus', status: s }));
@@ -611,6 +740,38 @@ app.post('/api/chat/test', wrap(req => {
   for (const w of text.split(/(\s+)/)) parts.push(w === 'Kappa' ? emote : { t: 'text', v: w });
   chatFeatures.onMessage({ id: uid(), platform: req.body?.platform === 'kick' ? 'kick' : 'twitch', user: String(req.body?.user || 'Espectador_Prueba').slice(0, 25), color: '#9b8cff', text, parts, roles: { broadcaster: true, mod: false, vip: false, sub: true } });
 }));
+
+// ---- Voz del chat (TTS) y mascota ----
+const ttsPlayers = () => broadcast({ type: 'chatTtsPlayers', n: chatTts.players });
+app.post('/api/chat-tts/:action', wrap(req => {
+  const a = req.params.action;
+  if (a === 'skip') return chatTts.skip();
+  if (a === 'clear') return chatTts.clear();
+  if (a === 'test') {
+    // Mensaje de prueba por el mismo camino que el chat (se oye en las fuentes /tts.html abiertas).
+    const c = cfg().chat.tts;
+    const text = String(req.body?.text || '¡Hola! Así suena la voz del chat.').slice(0, 300);
+    const msg = c.readNames ? c.template.replaceAll('{user}', 'Espectador').replaceAll('{message}', text).replaceAll('{platform}', 'Twitch') : text;
+    return chatTts.enqueue({ text: msg, user: 'Espectador', platform: 'twitch', color: '#9b8cff', test: true });
+  }
+  throw new Error('Acción inválida.');
+}));
+// Comentario fijado: el globo de texto de la mascota muestra solo esto (no cada mensaje del chat).
+let pinned = null; // { parts: [{ t: 'text', v } | { t: 'emote', name, url }], user, color, platform, at }
+const cleanParts = parts => (Array.isArray(parts) ? parts : []).slice(0, 80).map(p => (
+  p?.t === 'emote' && (String(p.url || '').startsWith('https://') || String(p.url || '').startsWith('data:image/svg+xml,'))
+    ? { t: 'emote', name: String(p.name || '').slice(0, 60), url: String(p.url).slice(0, 2000) }
+    : { t: 'text', v: String(p?.v ?? '').slice(0, 300) }
+)).filter(p => p.t === 'emote' || p.v);
+app.post('/api/pin', wrap(req => {
+  const b = req.body || {};
+  const parts = b.parts ? cleanParts(b.parts) : cleanParts([{ t: 'text', v: String(b.text || '').trim().slice(0, 300) }]);
+  if (!parts.length) throw new Error('Escribe el comentario que quieres fijar.');
+  pinned = { parts, user: String(b.user || '').slice(0, 40), color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '', platform: ['twitch', 'kick'].includes(b.platform) ? b.platform : '', at: Date.now() };
+  broadcast({ type: 'pinned', pinned });
+  return pinned;
+}));
+app.delete('/api/pin', wrap(() => { pinned = null; broadcast({ type: 'pinned', pinned }); }));
 
 // ---- Pantalla de moderadores (chat-overlay) ----
 // Solo el streamer (desde este PC) y las personas con enlace de moderador pueden escribir o poner stickers.
@@ -681,10 +842,12 @@ modRelay.on('message', (conn, msg) => {
     sendThumbs(conn, st, info.stickers.map(x => x.url));
     modRelay.send(conn, info);
     sendBoardRemote(conn, st);
+    modRelay.send(conn, wheelsPayload());
     return;
   }
   try {
-    board.act(msg, user.name);
+    if (isWheelMsg(msg)) wheelModAct(msg, true);
+    else board.act(msg, user.name);
     modRelay.send(conn, { type: 'ok', ref: msg.ref });
   } catch (e) {
     modRelay.send(conn, { type: 'error', ref: msg.ref, text: e.message });
@@ -713,6 +876,14 @@ app.post('/api/mods', wrap(req => {
   configChanged();
   return u;
 }));
+// Permisos de los moderadores con enlace.
+app.put('/api/mods/settings', wrap(req => {
+  const m = cfg().chat.mods;
+  if (typeof req.body?.wheels === 'boolean') m.wheels = req.body.wheels;
+  configChanged();
+  wheelsToMods();
+  return { wheels: m.wheels };
+}));
 app.post('/api/mods/:id/reset', wrap(req => {
   const u = cfg().chat.mods.users.find(x => x.id === req.params.id);
   if (!u) throw new Error('Ese moderador no existe.');
@@ -727,7 +898,7 @@ app.delete('/api/mods/:id', wrap(req => {
   dropRevoked();
 }));
 app.get('/api/board/info', wrap(() => boardInfo('Streamer')));
-app.post('/api/board', wrap(req => board.act(req.body, 'Streamer')));
+app.post('/api/board', wrap(req => (isWheelMsg(req.body) ? wheelModAct(req.body, false) : board.act(req.body, 'Streamer'))));
 
 // ---- Música ----
 app.put('/api/music', wrap(req => {
@@ -844,7 +1015,11 @@ function snapshot() {
     chatLog: chatFeatures.log.slice(-30),
     music: music.state(),
     board: board.items,
+    pinned,
+    ttsPlayers: chatTts.players,
     wheel: wheelLive,
+    timer: timerLive,
+    now: Date.now(),
     modRelayStatus: modRelay.status,
     modsOnline: [...new Set([...modConns.values()].map(c => c.name))],
     ttsAvailable: tts.available,
@@ -871,6 +1046,12 @@ wss.on('connection', (ws, req) => {
     music.changed();
     ws.on('close', () => { music.players--; music.changed(); });
   }
+  // Las páginas /tts.html (voz del chat) también cuentan.
+  if (new URL(req.url, 'http://x').searchParams.get('role') === 'tts') {
+    chatTts.players++;
+    ttsPlayers();
+    ws.on('close', () => { chatTts.players--; ttsPlayers(); setState('tts', { speaking: false, shouting: false, level: 0 }); });
+  }
   ws.on('message', raw => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
@@ -890,7 +1071,23 @@ wss.on('connection', (ws, req) => {
 // ---- Eventos de Discord / OBS -> navegadores ----
 discord.on('status', s => broadcast({ type: 'discordStatus', status: { ...s, invite: discord.inviteUrl() } }));
 discord.on('members', m => { discordMembers = m; broadcast({ type: 'discordMembers', members: m }); });
-discord.on('speaking', (id, speaking) => setState(`discord:${id}`, { speaking, level: speaking ? 1 : 0 }));
+// Gritos en Discord: el bot mide lo fuerte que habla cada persona (si no puede, solo sabe quién habla).
+const dcShout = new Map(); // userId -> hasta cuándo sigue «gritando» (ms)
+discord.on('speaking', (id, speaking) => {
+  if (!speaking) dcShout.delete(id);
+  setState(`discord:${id}`, speaking ? { speaking, level: states.get(`discord:${id}`)?.level || 0.6 } : { speaking, shouting: false, level: 0 });
+});
+discord.on('level', (id, norm) => {
+  const d = cfg().discord, now = Date.now();
+  const thr = Math.min(1, Math.max(0.3, Number(d.shoutThreshold) || 0.8));
+  if (d.shout !== false && norm >= thr) dcShout.set(id, now + Math.min(1500, Math.max(100, Number(d.shoutHoldMs) || 400)));
+  const shouting = (dcShout.get(id) || 0) > now;
+  // Misma escala que el micrófono: 0.2 al hablar bajito, 1 al hablar fuerte.
+  const level = Math.round((0.2 + 0.8 * Math.min(1, Math.max(0, (norm - 0.35) / 0.55))) * 100) / 100;
+  const prev = states.get(`discord:${id}`);
+  if (prev && prev.shouting === shouting && Math.abs(prev.level - level) < 0.04) return; // sin cambios visibles
+  setState(`discord:${id}`, { speaking: true, shouting, level });
+});
 discord.on('mute', (id, muted) => setState(`discord:${id}`, { muted }));
 obs.on('status', s => broadcast({ type: 'obsStatus', status: s }));
 

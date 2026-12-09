@@ -1,9 +1,10 @@
 import { EventEmitter } from 'node:events';
 import { Client, GatewayIntentBits, ChannelType, Events } from 'discord.js';
 import { joinVoiceChannel, VoiceConnectionStatus, entersState } from '@discordjs/voice';
+import { VoiceLevels } from './voice-level.js';
 
-// Bot de Discord que se une a un canal de voz (silenciado) y detecta quién habla.
-// Eventos: 'status', 'members', 'speaking' (userId, bool), 'mute' (userId, bool)
+// Bot de Discord que se une a un canal de voz (silenciado) y detecta quién habla y lo fuerte que habla.
+// Eventos: 'status', 'members', 'speaking' (userId, bool), 'level' (userId, 0..1), 'mute' (userId, bool)
 export class DiscordBridge extends EventEmitter {
   constructor() {
     super();
@@ -111,8 +112,10 @@ export class DiscordBridge extends EventEmitter {
       this.setStatus({ error: err.message });
     });
 
+    this.levels?.destroy();
+    this.levels = new VoiceLevels(connection.receiver, (id, lvl) => { if (this.speaking.has(id)) this.emit('level', id, lvl); });
     const speaking = connection.receiver.speaking;
-    speaking.on('start', id => { this.speaking.add(id); this.emit('speaking', id, true); });
+    speaking.on('start', id => { this.speaking.add(id); this.emit('speaking', id, true); this.levels?.watch(id); });
     speaking.on('end', id => { this.speaking.delete(id); this.emit('speaking', id, false); });
 
     try {
@@ -127,6 +130,8 @@ export class DiscordBridge extends EventEmitter {
   }
 
   leave() {
+    this.levels?.destroy();
+    this.levels = null;
     if (this.connection) {
       const c = this.connection;
       this.connection = null;
@@ -170,6 +175,7 @@ export class DiscordBridge extends EventEmitter {
       if (!next.has(id)) { this.speaking.delete(id); this.emit('speaking', id, false); }
     }
     this.members = next;
+    this.levels?.keepOnly(new Set(next.keys()));
     this.emit('members', [...next.values()]);
   }
 

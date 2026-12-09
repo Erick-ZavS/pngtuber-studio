@@ -350,3 +350,38 @@ dialog.modal h3 { margin: 0 0 6px; }
 .wh-opt .pct { font-size: 12px; color: var(--muted); text-align: right; }
 .wh-opt-head { font-size: 11.5px; color: var(--muted); }
 .th-list .th .sw { width: 38px; height: 38px; border-radius: 50%; flex: none; border: 2px solid #0006; }
+
+/* Volumen en vivo de cada persona del canal de Discord (la línea marca el umbral de grito) */
+.member-row .lvl { position: relative; display: block; height: 5px; margin-top: 4px; max-width: 220px; border-radius: 99px; background: #ffffff14; overflow: hidden; }
+.member-row .lvl::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--v, 0%); background: var(--ok); border-radius: inherit; transition: width .08s linear; }
+.member-row .lvl::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--thr, 80%); width: 2px; background: #ffb020; }
+.member-row.shouting .lvl::before { background: #ff5a5a; }
+.member-row.shouting img { border-color: #ff5a5a; box-shadow: 0 0 12px #ff5a5a; }
+
+/* Ruleta de tiempo: el tiempo que se entiende de cada opción */
+.wh-lbl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wh-lbl input { width: 100%; }
+.wh-time { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+
+/* Lanzamientos: tipo (objeto o mano) y acciones de la mano */
+.th-kind { display: flex; gap: 6px; margin-top: 10px; }
+.th-kind button { flex: 1; background: var(--bg-2, #ffffff08); border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 7px; cursor: pointer; font: inherit; }
+.th-kind button.on { border-color: var(--accent); color: var(--text); background: #7c6cff22; }
+.th-hands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.th-hands button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 10px; border: 1px solid var(--line); background: #ffffff08; color: var(--text); cursor: pointer; font: inherit; }
+.th-hands button img { height: 46px; }
+.th-hands button.on { border-color: var(--accent); background: #7c6cff22; box-shadow: 0 0 0 2px #7c6cff55; }
+
+/* Voz del chat: mascotas, comentario fijado y chat con botón para fijar */
+.mascot-list { display: grid; gap: 8px; }
+.mascot { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; }
+.mascot img { width: 48px; height: 48px; object-fit: contain; }
+.mascot input { width: 100%; font-size: 11px; padding: 4px 6px; margin-top: 2px; }
+.pin-now { margin-top: 6px; }
+.pin-bubble { position: relative; display: inline-block; max-width: 100%; padding: 8px 14px; border-radius: 14px; background: #fff; color: #1b1530; font-weight: 700; border: 3px solid #1b1530; }
+.pin-bubble b { display: block; font-size: 12px; }
+.pin-bubble img { height: 22px; vertical-align: -6px; }
+.pin-log .m { position: relative; padding-left: 28px; }
+.pin-log .pin-btn { position: absolute; left: 0; top: 1px; border: 0; background: none; cursor: pointer; opacity: .35; font-size: 14px; padding: 0 4px; }
+.pin-log .m:hover .pin-btn { opacity: 1; }
+.chat-log .m img { height: 22px; vertical-align: -6px; }

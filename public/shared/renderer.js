@@ -58,9 +58,52 @@ export class AvatarView {
     this.blinking = false;
     this.nextBlink = performance.now() / 1000 + rand(2, 5);
     this.height = 300;
-    this.ro = new ResizeObserver(([e]) => { this.height = e.contentRect.height || 300; });
+    this.ro = new ResizeObserver(([e]) => {
+      this.height = e.contentRect.height || 300;
+      this.el.style.setProperty('--pt-h', `${Math.round(Math.min(this.height, (e.contentRect.width || this.height) * 1.4))}px`);
+    });
     this.ro.observe(this.el);
+    this.bubble = null;
+    this.bubbleKey = '';
     views.add(this);
+  }
+
+  // Globo de texto de la mascota con el comentario fijado. pinned = { parts, user, color, at } | null
+  // opts = { position: 'top'|'left'|'right', scale, showUser }
+  setBubble(pinned, opts = {}) {
+    const key = pinned ? JSON.stringify([pinned.at, pinned.parts, opts]) : '';
+    if (key === this.bubbleKey) return;
+    this.bubbleKey = key;
+    const old = this.bubble;
+    this.bubble = null;
+    if (old) {
+      old.classList.add('out');
+      setTimeout(() => old.remove(), 450);
+    }
+    if (!pinned) return;
+    const b = document.createElement('div');
+    b.className = `pt-bubble pos-${opts.position || 'top'}`;
+    b.style.setProperty('--bs', String(opts.scale || 1));
+    if (opts.showUser !== false && pinned.user) {
+      const u = document.createElement('div');
+      u.className = 'pt-bubble-user';
+      u.textContent = pinned.user;
+      if (pinned.color) u.style.color = pinned.color;
+      b.appendChild(u);
+    }
+    const t = document.createElement('div');
+    t.className = 'pt-bubble-text';
+    for (const p of pinned.parts || []) {
+      if (p.t === 'emote') {
+        const img = document.createElement('img');
+        img.src = p.url;
+        img.alt = p.name || '';
+        t.appendChild(img);
+      } else t.appendChild(document.createTextNode(p.v));
+    }
+    b.appendChild(t);
+    this.el.appendChild(b);
+    this.bubble = b;
   }
 
   destroy() {
@@ -125,6 +168,12 @@ export class AvatarView {
   // Golpe de un objeto lanzado. dir: hacia dónde empuja (-1 izquierda, 1 derecha).
   hit({ dir = 1, strength = 1, kind = 'knock' } = {}) {
     const h = this.h, H = this.height, k = Math.max(0.1, strength);
+    if (kind === 'pet') {
+      // Caricia: se encoge un poco y se balancea con gusto, sin destello de golpe.
+      h.vs -= 2.6 * k;
+      h.vr += dir * 26 * k;
+      return;
+    }
     h.flash = Math.min(1, h.flash + 0.7);
     if (kind === 'knock') {
       h.vx += dir * H * 1.6 * k;

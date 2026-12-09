@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<!-- Marca roja de la cachetada (huella de mano). -->
+<defs><filter id="b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter></defs>
+<g fill="#ff3b4f" fill-opacity=".62" filter="url(#b)" transform="rotate(-12 100 100)">
+  <ellipse cx="100" cy="128" rx="42" ry="40"/>
+  <rect x="58" y="34" width="18" height="72" rx="9" transform="rotate(-10 67 70)"/>
+  <rect x="80" y="22" width="18" height="80" rx="9" transform="rotate(-3 89 62)"/>
+  <rect x="102" y="24" width="18" height="78" rx="9" transform="rotate(4 111 63)"/>
+  <rect x="124" y="38" width="17" height="66" rx="8.5" transform="rotate(12 132 71)"/>
+  <rect x="140" y="104" width="17" height="52" rx="8.5" transform="rotate(48 148 130)"/>
+</g>
+</svg>

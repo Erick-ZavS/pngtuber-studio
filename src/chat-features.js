@@ -12,6 +12,18 @@ export function allowed(who, roles) {
   return true;
 }
 
+// Emojis de texto (😂, 🔥, 👍🏽, 🏳️‍🌈…) como «emotes» para las rachas: se dibujan con la fuente de emojis del sistema.
+const EMOJI_RE = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic}\uFE0F?)*|[\u{1F1E6}-\u{1F1FF}]{2}/gu;
+export const emojiUrl = ch => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="56" font-size="80" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,sans-serif">${ch}</text></svg>`)}`;
+function streakTokens(parts, emojis) {
+  const out = [];
+  for (const p of parts) {
+    if (p.t === 'emote') out.push({ name: p.name, url: p.url });
+    else if (emojis) for (const ch of String(p.v || '').match(EMOJI_RE) || []) out.push({ name: ch, url: emojiUrl(ch) });
+  }
+  return out;
+}
+
 export class ChatFeatures {
   // deps: { cfg: () => config, broadcast(msg), reply(platform, text), music }
   constructor(deps) {
@@ -34,6 +46,7 @@ export class ChatFeatures {
       if (this.recentEmotes.size > 60) this.recentEmotes.delete(this.recentEmotes.keys().next().value);
     }
     if (!c.enabled) return;
+    this.deps.tts?.onMessage(m); // voz del chat (decide ella si lo lee)
 
     const text = plainText(m.parts).trim();
     const [first = '', ...rest] = text.split(/\s+/);
@@ -43,16 +56,24 @@ export class ChatFeatures {
   }
 
   trackStreak(m, cfg) {
-    const names = [...new Set(m.parts.filter(p => p.t === 'emote').map(p => p.name))];
+    // Cuenta cada emote (y emoji) del mensaje: «Kappa Kappa Kappa» suma 3 (con un tope por mensaje).
+    const found = new Map(); // nombre -> { url, n }
+    for (const e of streakTokens(m.parts, cfg.emojis)) {
+      const f = found.get(e.name);
+      if (f) f.n++; else found.set(e.name, { url: e.url, n: 1 });
+    }
+    const add = name => Math.min(cfg.perMessage, found.get(name).n);
     const st = this.streak;
-    if (st && names.includes(st.name)) {
-      st.count++;
+    if (st && found.has(st.name)) {
+      st.count += add(st.name);
       st.users.add(m.user.toLowerCase());
       st.last = Date.now();
-    } else if (names.length) {
+    } else if (found.size) {
       this.endStreak();
-      const first = m.parts.find(p => p.t === 'emote');
-      this.streak = { name: first.name, url: first.url, count: 1, users: new Set([m.user.toLowerCase()]), last: Date.now(), shown: false };
+      // Empieza con el que más se repite en el mensaje (el primero si empatan).
+      let best = null;
+      for (const [name, f] of found) if (!best || f.n > best.n) best = { name, ...f };
+      this.streak = { name: best.name, url: best.url, count: add(best.name), users: new Set([m.user.toLowerCase()]), last: Date.now(), shown: false };
     } else if (st && cfg.strict) {
       this.endStreak();
       return;

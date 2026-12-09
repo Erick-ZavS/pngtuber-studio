@@ -22,7 +22,7 @@ export const DEFAULT_CONFIG = {
   avatars: [],
   scenes: [],
   mic: { deviceId: '', threshold: 0.4, holdMs: 220, shoutThreshold: 0.85, shoutHoldMs: 400, gain: 1, noiseSuppression: true, autoStart: true },
-  discord: { token: '', guildId: '', channelId: '', autoConnect: false, autoJoin: true },
+  discord: { token: '', guildId: '', channelId: '', autoConnect: false, autoJoin: true, shout: true, shoutThreshold: 0.8, shoutHoldMs: 400 },
   obs: { host: '127.0.0.1', port: 4455, password: '', autoConnect: false, width: 800, height: 800 },
   twitch: { clientId: '', auth: null, autoConnect: true },
   kick: { channel: '', autoConnect: true, relayUrl: '', relayKey: '' },
@@ -42,9 +42,20 @@ export const DEFAULT_CHAT = {
   enabled: true,
   twitchChannel: '',  // vacío = el canal con el que iniciaste sesión en Twitch
   board: { stickers: [], duration: 15, maxItems: 20 },
-  mods: { room: '', users: [] }, // users: [{ id, name, token }]
-  streak: { enabled: true, min: 3, gapSec: 25, strict: false }
+  mods: { room: '', users: [], wheels: true }, // users: [{ id, name, token }] · wheels: pueden usar y editar las ruletas
+  streak: { enabled: true, min: 3, gapSec: 25, strict: false, perMessage: 5, emojis: true },
+  // Voz del chat (TTS): lee los mensajes de Twitch y Kick (la mascota «habla» con ella).
+  tts: {
+    enabled: false, readNames: true, template: '{user} dice: {message}',
+    skipCommands: true, skipLinks: true, readEmotes: false, readEmojis: false,
+    who: 'all', platforms: { twitch: true, kick: true },
+    ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, botrix, kickbot',
+    voice: '', rate: 0, volume: 0.8, maxChars: 200, maxQueue: 6
+  },
+  // Globo de texto de la mascota: solo muestra el comentario que fijes a mano.
+  bubble: { position: 'top', scale: 1, showUser: true }
 };
+export const BUBBLE_POSITIONS = ['top', 'left', 'right'];
 
 const cleanStickers = list => (Array.isArray(list) ? list : []).slice(0, 200)
   .map(x => ({ name: String(x?.name || '').trim().toLowerCase().replace(/\s+/g, '').slice(0, 30), url: String(x?.url || '').slice(0, 500) }))
@@ -66,13 +77,38 @@ export function normalizeChat(c = {}) {
       room: /^[a-f0-9]{32}$/.test(o.mods.room) ? o.mods.room : '',
       users: (Array.isArray(o.mods.users) ? o.mods.users : []).slice(0, 50)
         .map(u => ({ id: String(u?.id || '').slice(0, 20), name: String(u?.name || '').trim().slice(0, 40), token: String(u?.token || '') }))
-        .filter(u => u.id && u.name && /^[a-f0-9]{32}$/.test(u.token))
+        .filter(u => u.id && u.name && /^[a-f0-9]{32}$/.test(u.token)),
+      wheels: o.mods.wheels !== false
     },
     streak: {
       enabled: o.streak.enabled !== false,
       min: num(o.streak.min, 3, 2, 50),
       gapSec: num(o.streak.gapSec, 25, 5, 300),
-      strict: !!o.streak.strict
+      strict: !!o.streak.strict,
+      perMessage: Math.round(num(o.streak.perMessage, 5, 1, 20)), // cuántas veces cuenta el mismo emote en un mensaje
+      emojis: o.streak.emojis !== false                            // los emojis (😂🔥) también hacen racha
+    },
+    tts: {
+      enabled: !!o.tts.enabled,
+      readNames: o.tts.readNames !== false,
+      template: String(o.tts.template || '').slice(0, 80).includes('{message}') ? String(o.tts.template).slice(0, 80) : '{user} dice: {message}',
+      skipCommands: o.tts.skipCommands !== false,
+      skipLinks: o.tts.skipLinks !== false,
+      readEmotes: !!o.tts.readEmotes,
+      readEmojis: !!o.tts.readEmojis,
+      who: WHO.includes(o.tts.who) ? o.tts.who : 'all',
+      platforms: { twitch: o.tts.platforms.twitch !== false, kick: o.tts.platforms.kick !== false },
+      ignore: String(o.tts.ignore ?? '').slice(0, 1000),
+      voice: String(o.tts.voice || '').slice(0, 120),
+      rate: Math.round(num(o.tts.rate, 0, -10, 10)),
+      volume: num(o.tts.volume, 0.8, 0, 1),
+      maxChars: Math.round(num(o.tts.maxChars, 200, 20, 500)),
+      maxQueue: Math.round(num(o.tts.maxQueue, 6, 1, 30))
+    },
+    bubble: {
+      position: BUBBLE_POSITIONS.includes(o.bubble.position) ? o.bubble.position : 'top',
+      scale: num(o.bubble.scale, 1, 0.5, 2.5),
+      showUser: o.bubble.showUser !== false
     }
   };
 }
@@ -113,15 +149,18 @@ export function normalizeMusic(m = {}) {
 // ---------------- Lanzamientos al avatar ----------------
 // Los espectadores canjean puntos de canal (Twitch o Kick) y le lanzan cosas al avatar.
 export const THROW_IMAGES = ['pastel', 'tomate', 'huevo', 'corazon', 'estrella', 'pelota', 'zapato', 'flor'];
-export const THROW_SPLATS = ['crema', 'tomate', 'huevo', 'estrellas', 'corazones'];
+export const THROW_SPLATS = ['crema', 'tomate', 'huevo', 'estrellas', 'corazones', 'mano'];
 export const THROW_IMPACTS = ['splat', 'stick', 'bounce'];      // se aplasta (mancha) | se queda pegado | rebota y cae
-export const THROW_REACTIONS = ['knock', 'shake', 'squash', 'spin', 'none'];
+export const THROW_REACTIONS = ['knock', 'shake', 'squash', 'spin', 'pet', 'none'];
+// Además de lanzar cosas, una mano puede aparecer y acariciar, golpear o dar una cachetada al avatar.
+export const THROW_KINDS = ['throw', 'hand'];
+export const HAND_ACTIONS = ['pet', 'punch', 'slap'];
 export const THROW_FROM = ['sides', 'left', 'right', 'bottom', 'top', 'any'];
-export const THROW_SOUNDS = ['swish', 'whoosh', 'splat', 'squish', 'bonk', 'boing', 'thud', 'smack', 'crack', 'pop', 'sparkle', 'coin', 'none'];
+export const THROW_SOUNDS = ['swish', 'whoosh', 'splat', 'squish', 'bonk', 'boing', 'thud', 'smack', 'punch', 'pat', 'crack', 'pop', 'sparkle', 'coin', 'none'];
 export const MAX_THROWS = 30;
 
 const THROW_BASE = {
-  name: 'Lanzamiento', enabled: true, reward: '', platforms: { twitch: true, kick: true },
+  name: 'Lanzamiento', enabled: true, reward: '', platforms: { twitch: true, kick: true }, kind: 'throw', hand: 'pet',
   image: 'pastel', impact: 'splat', splat: 'crema', stickSec: 4,
   count: 1, gapMs: 180, from: 'sides', size: 30, spin: true,
   reaction: 'knock', strength: 1, expression: '', expressionMs: 1500,
@@ -134,6 +173,13 @@ export const DEFAULT_THROW_ITEMS = [
   { id: 'pelota', name: 'Pelotazo', reward: 'Pelotazo', image: 'pelota', impact: 'bounce', splat: '', size: 24, hitSound: 'bonk', reaction: 'knock', strength: 1.6 },
   { id: 'corazones', name: 'Lluvia de corazones', reward: 'Lluvia de corazones', image: 'corazon', impact: 'stick', splat: '', count: 15, gapMs: 120, size: 14, from: 'any', launchSound: 'none', hitSound: 'pop', reaction: 'squash', strength: 0.5, stickSec: 2 }
 ];
+// Las acciones de mano tienen id fijo: se añaden una vez a quien ya tenía lanzamientos guardados.
+export const DEFAULT_HAND_ITEMS = [
+  { id: 'caricia', name: 'Caricia', reward: 'Acariciar al streamer', kind: 'hand', hand: 'pet', count: 3, gapMs: 420, size: 42, from: 'top', reaction: 'pet', strength: 1, launchSound: 'none', hitSound: 'pat', impact: 'stick', splat: '', stickSec: 2 },
+  { id: 'golpe', name: 'Golpe', reward: 'Dar un golpe', kind: 'hand', hand: 'punch', count: 1, gapMs: 600, size: 40, from: 'sides', reaction: 'knock', strength: 1.4, launchSound: 'swish', hitSound: 'punch', impact: 'stick', splat: '', stickSec: 2 },
+  { id: 'cachetada', name: 'Cachetada', reward: 'Dar una cachetada', kind: 'hand', hand: 'slap', count: 1, gapMs: 600, size: 48, from: 'sides', reaction: 'knock', strength: 1.8, launchSound: 'whoosh', hitSound: 'smack', impact: 'splat', splat: 'mano', stickSec: 4 }
+];
+DEFAULT_THROW_ITEMS.push(...DEFAULT_HAND_ITEMS);
 export const DEFAULT_THROWS = { enabled: true, avatarId: '', hideAlert: true, volume: 0.8, items: null };
 
 const okMedia = v => (/^\/uploads\/[\w.-]+$/.test(String(v || '')) ? String(v) : '');
@@ -147,6 +193,8 @@ export function normalizeThrowItem(it = {}) {
     enabled: o.enabled !== false,
     reward: String(o.reward || '').trim().slice(0, 45),
     platforms: { twitch: o.platforms.twitch !== false, kick: o.platforms.kick !== false },
+    kind: pick(o.kind, THROW_KINDS, 'throw'),
+    hand: pick(o.hand, HAND_ACTIONS, 'pet'),
     image: THROW_IMAGES.includes(o.image) ? o.image : okMedia(o.image) || 'pastel',
     impact: pick(o.impact, THROW_IMPACTS, 'splat'),
     splat: THROW_SPLATS.includes(o.splat) ? o.splat : okMedia(o.splat),
@@ -170,8 +218,11 @@ export function normalizeThrowItem(it = {}) {
 
 export function normalizeThrows(t = {}) {
   const o = isObj(t) ? t : {};
-  const items = Array.isArray(o.items) ? o.items : DEFAULT_THROW_ITEMS;
+  let items = Array.isArray(o.items) ? o.items : DEFAULT_THROW_ITEMS;
+  // Versión 2.9: se añaden una vez la caricia, el golpe y la cachetada (si caben y no existen ya).
+  if (Array.isArray(o.items) && (o.v || 1) < 2) items = [...items, ...DEFAULT_HAND_ITEMS.filter(h => !items.some(i => i?.id === h.id))];
   return {
+    v: 2,
     enabled: o.enabled !== false,
     avatarId: /^[\w-]{1,40}$/.test(String(o.avatarId || '')) ? String(o.avatarId) : '',
     hideAlert: o.hideAlert !== false,
@@ -197,12 +248,47 @@ export const DEFAULT_WHEELS = {
   position: 'cc', scale: 1,
   items: [
     { id: 'juegos', name: '¿Qué jugamos?', options: ['Minecraft', 'Fortnite', 'Valorant', 'Among Us', 'Fall Guys', 'Elige el chat'] },
-    { id: 'retos', name: 'Reto del stream', options: ['Hablar con acento', 'Sin usar las manos 1 min', 'Canta una canción', 'Imitar al chat', 'Pase libre', '10 sentadillas'] }
+    { id: 'retos', name: 'Reto del stream', options: ['Hablar con acento', 'Sin usar las manos 1 min', 'Canta una canción', 'Imitar al chat', 'Pase libre', '10 sentadillas'] },
+    { id: 'tiempo', name: '¿Cuánto tiempo?', kind: 'time', options: ['1 min', '3 min', '5 min', '10 min', '15 min', '30 min'] }
   ]
 };
 
+// Ruleta de tiempo: cada opción es una duración que pone en marcha un contador HH:MM:SS.
+// Entiende «1:30:00», «5:00», «90s», «10 min», «1h 30m», «2 horas»… y un número solo son minutos.
+// Con «+» o «-» delante suma o resta (útil en el modo «Sumar al contador»).
+export const WHEEL_KINDS = ['normal', 'time'];
+export const MAX_TIMER_SEC = 99 * 3600 + 59 * 60 + 59;
+export function parseDuration(text) {
+  let s = String(text ?? '').trim().toLowerCase().replace(',', '.');
+  let sign = 1;
+  if (/^[+-]/.test(s)) { sign = s[0] === '-' ? -1 : 1; s = s.slice(1).trim(); }
+  if (!s) return null;
+  let sec = null;
+  const clock = /^(\d{1,3}):(\d{1,2})(?::(\d{1,2}))?$/.exec(s);
+  if (clock) sec = clock[3] != null ? +clock[1] * 3600 + +clock[2] * 60 + +clock[3] : +clock[1] * 60 + +clock[2];
+  else if (/^\d+(\.\d+)?$/.test(s)) sec = Number(s) * 60;
+  else {
+    // «1h 30m», «10 min», «2 horas y 15 minutos»: todo el texto tiene que ser cantidades con unidad.
+    const re = /(\d+(?:\.\d+)?)\s*(horas?|hrs?|h|minutos?|mins?|m|segundos?|segs?|s)(?![a-z])/g;
+    const rest = s.replace(re, '').replace(/\s+|\by\b|\band\b/g, '');
+    let m, total = 0, any = false;
+    while ((m = re.exec(s))) { any = true; total += Number(m[1]) * (m[2].startsWith('h') ? 3600 : m[2].startsWith('m') ? 60 : 1); }
+    if (any && !rest) sec = total;
+  }
+  if (sec == null || !Number.isFinite(sec)) return null;
+  return sign * Math.min(MAX_TIMER_SEC, Math.round(sec));
+}
+// 3725 -> «01:02:05»
+export function formatHMS(sec) {
+  const t = Math.max(0, Math.round(sec));
+  return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map(n => String(n).padStart(2, '0')).join(':');
+}
+export const TIMER_POSITIONS = WHEEL_POSITIONS;
+export const DEFAULT_TIMER = { position: 'tc', scale: 1, endText: '¡Se acabó el tiempo!', hideAfterSec: 8, sound: true, autoStart: true };
+
 export function normalizeWheel(w = {}) {
   const o = isObj(w) ? w : {};
+  const kind = WHEEL_KINDS.includes(o.kind) ? o.kind : 'normal';
   const opts = (Array.isArray(o.options) ? o.options : []).slice(0, MAX_WHEEL_OPTIONS)
     .map((x, i) => (isObj(x) ? x : { label: x }))
     .map((x, i) => ({
@@ -211,13 +297,27 @@ export function normalizeWheel(w = {}) {
       weight: Math.round(num(x.weight, 1, 1, 10))
     }))
     .filter(x => x.label);
+  if (kind === 'time') for (const x of opts) x.seconds = parseDuration(x.label) ?? 0;
   while (opts.length < 2) opts.push({ label: `Opción ${opts.length + 1}`, color: WHEEL_COLORS[opts.length], weight: 1 });
   return {
     id: /^[\w-]{1,20}$/.test(String(o.id || '')) ? String(o.id) : uid(),
     name: String(o.name || '').trim().slice(0, 40) || 'Ruleta',
     options: opts,
     spinSec: num(o.spinSec, 7, 2, 20),
-    autoHideSec: num(o.autoHideSec, 0, 0, 300) // 0 = se queda hasta que la ocultes
+    autoHideSec: num(o.autoHideSec, 0, 0, 300), // 0 = se queda hasta que la ocultes
+    kind // las ruletas de tiempo siempre suman al contador (el tiempo se acumula)
+  };
+}
+
+function normalizeTimer(t = {}) {
+  const o = isObj(t) ? t : {};
+  return {
+    position: TIMER_POSITIONS.includes(o.position) ? o.position : DEFAULT_TIMER.position,
+    scale: num(o.scale, 1, 0.4, 2.5),
+    endText: String(o.endText ?? DEFAULT_TIMER.endText).trim().slice(0, 40),
+    hideAfterSec: num(o.hideAfterSec, 8, 0, 300), // 0 = el contador en cero se queda en pantalla
+    sound: o.sound !== false,
+    autoStart: o.autoStart !== false // el contador corre en cuanto recibe su primer tiempo (si no, espera a «Empezar»)
   };
 }
 
@@ -226,6 +326,7 @@ export function normalizeWheels(t = {}) {
   return {
     position: WHEEL_POSITIONS.includes(o.position) ? o.position : 'cc',
     scale: num(o.scale, 1, 0.4, 2),
+    timer: normalizeTimer(o.timer),
     items: (Array.isArray(o.items) ? o.items : DEFAULT_WHEELS.items).slice(0, MAX_WHEELS).map(normalizeWheel)
   };
 }
@@ -325,7 +426,8 @@ export function newScene(name = 'Escena', avatars = [], width = 1920, height = 1
 }
 
 export function sourceKey(avatar) {
-  return avatar?.source?.type === 'discord' ? `discord:${avatar.source.userId}` : 'mic';
+  // 'tts' = la mascota: se mueve con la voz del chat.
+  return avatar?.source?.type === 'discord' ? `discord:${avatar.source.userId}` : avatar?.source?.type === 'tts' ? 'tts' : 'mic';
 }
 
 // ---------------- Alertas (Twitch / Kick) ----------------

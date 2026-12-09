@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 150">
+<!-- Mano abierta de guante (dedos hacia la derecha). Se usa para acariciar y para la cachetada. -->
+<defs>
+  <linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e0f7"/></linearGradient>
+  <linearGradient id="c" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b9b0ff"/><stop offset="1" stop-color="#7c6cff"/></linearGradient>
+</defs>
+<g stroke="#1b1530" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+  <!-- dedos (detrás de la palma) -->
+  <rect x="96" y="34" width="106" height="24" rx="12" fill="url(#g)"/>
+  <rect x="96" y="60" width="114" height="24" rx="12" fill="url(#g)"/>
+  <rect x="96" y="86" width="104" height="24" rx="12" fill="url(#g)"/>
+  <rect x="96" y="112" width="84" height="22" rx="11" fill="url(#g)"/>
+  <!-- pulgar -->
+  <path d="M70 52 Q72 18 98 10 Q112 6 114 18 Q116 30 104 36 Q94 42 96 56 Z" fill="url(#g)"/>
+  <!-- palma -->
+  <path d="M40 46 Q42 30 70 30 L112 32 Q128 34 128 52 L128 116 Q128 138 104 138 L64 138 Q40 138 40 116 Z" fill="url(#g)"/>
+  <!-- puño del guante -->
+  <rect x="6" y="40" width="42" height="96" rx="14" fill="url(#c)"/>
+</g>
+<g fill="none" stroke="#1b1530" stroke-width="4" stroke-linecap="round" opacity=".35">
+  <path d="M70 70 Q86 76 100 72"/><path d="M70 96 Q86 102 100 98"/>
+</g>
+<path d="M16 52 L16 124" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-linecap="round"/>
+</svg>

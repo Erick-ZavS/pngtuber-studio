@@ -21,5 +21,17 @@ export const SAMPLES = [
       bounce: { enabled: true, height: 4, stiffness: 180, damping: 9, syllables: true },
       breathe: { enabled: true, amount: 2, speed: 0.6 }
     }
+  },
+  {
+    // Mascota: habla con la voz del chat (TTS) y muestra en un globo el comentario fijado.
+    key: 'lorito',
+    name: 'Lorito (mascota)',
+    source: { type: 'tts', userId: '' },
+    images: Object.fromEntries(['idle', 'talking', 'idleBlink', 'talkingBlink'].map(k => [k, `/samples/lorito/${k}.svg`])),
+    effects: {
+      glow: { enabled: true, color: '#7ee07a', size: 5, strength: 0.8, brightness: 0.1 },
+      bounce: { enabled: true, height: 5, stiffness: 220, damping: 10, syllables: true },
+      sway: { enabled: true, degrees: 2, speed: 0.8 }
+    }
   }
 ];
