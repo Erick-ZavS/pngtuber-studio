@@ -1,24 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 150">
-<!-- Mano abierta de guante (dedos hacia la derecha). Se usa para acariciar y para la cachetada. -->
+<!-- Mano abierta de guante de dibujo animado (dedos hacia la derecha, vista por el dorso).
+     Se usa para acariciar y para la cachetada. -->
 <defs>
-  <linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e0f7"/></linearGradient>
-  <linearGradient id="c" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b9b0ff"/><stop offset="1" stop-color="#7c6cff"/></linearGradient>
+  <linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#f1eefc"/><stop offset="1" stop-color="#d9d3f3"/></linearGradient>
+  <linearGradient id="c" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c3b9ff"/><stop offset=".55" stop-color="#8a78ff"/><stop offset="1" stop-color="#6450e6"/></linearGradient>
+  <radialGradient id="sh" cx=".5" cy=".9" r=".7"><stop offset="0" stop-color="#7c6cff" stop-opacity=".22"/><stop offset="1" stop-color="#7c6cff" stop-opacity="0"/></radialGradient>
 </defs>
-<g stroke="#1b1530" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
-  <!-- dedos (detrás de la palma) -->
-  <rect x="96" y="34" width="106" height="24" rx="12" fill="url(#g)"/>
-  <rect x="96" y="60" width="114" height="24" rx="12" fill="url(#g)"/>
-  <rect x="96" y="86" width="104" height="24" rx="12" fill="url(#g)"/>
-  <rect x="96" y="112" width="84" height="22" rx="11" fill="url(#g)"/>
-  <!-- pulgar -->
-  <path d="M70 52 Q72 18 98 10 Q112 6 114 18 Q116 30 104 36 Q94 42 96 56 Z" fill="url(#g)"/>
-  <!-- palma -->
-  <path d="M40 46 Q42 30 70 30 L112 32 Q128 34 128 52 L128 116 Q128 138 104 138 L64 138 Q40 138 40 116 Z" fill="url(#g)"/>
-  <!-- puño del guante -->
-  <rect x="6" y="40" width="42" height="96" rx="14" fill="url(#c)"/>
+<g stroke="#1d1734" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round" fill="url(#g)">
+  <!-- meñique, anular, corazón e índice (un poco abiertos en abanico) -->
+  <rect x="96" y="104" width="80" height="27" rx="13.5" transform="rotate(9 96 117)"/>
+  <rect x="98" y="76" width="104" height="29" rx="14.5" transform="rotate(3 98 90)"/>
+  <rect x="98" y="47" width="110" height="29" rx="14.5" transform="rotate(-3 98 61)"/>
+  <rect x="96" y="20" width="98" height="28" rx="14" transform="rotate(-10 96 34)"/>
+  <!-- pulgar (por debajo, asoma hacia abajo) -->
+  <path d="M70 124 C76 136 92 146 110 144 C124 142 124 128 112 126 C100 124 92 120 86 112 Z"/>
+  <!-- dorso de la mano -->
+  <path d="M46 44 C54 26 80 20 104 28 C122 34 130 52 128 74 C127 98 124 118 108 130 C92 140 64 138 50 126 C40 116 38 64 46 44 Z"/>
+  <!-- puño del guante (enrollado) -->
+  <path d="M10 46 C10 36 18 32 30 32 L46 32 C56 32 60 40 60 50 L60 120 C60 130 54 136 44 136 L28 136 C16 136 10 130 10 120 Z" fill="url(#c)"/>
+  <path d="M42 34 C50 60 50 108 42 134" fill="none" stroke-width="4"/>
 </g>
-<g fill="none" stroke="#1b1530" stroke-width="4" stroke-linecap="round" opacity=".35">
-  <path d="M70 70 Q86 76 100 72"/><path d="M70 96 Q86 102 100 98"/>
+<!-- sombra suave y costuras del dorso -->
+<path d="M50 120 C64 136 94 138 110 128 C120 120 126 100 127 82 C112 110 80 122 50 120 Z" fill="url(#sh)"/>
+<g fill="none" stroke="#1d1734" stroke-width="3.5" stroke-linecap="round" opacity=".38">
+  <path d="M72 58 C82 56 94 56 104 58"/><path d="M70 76 C82 74 96 74 108 76"/><path d="M72 94 C84 93 96 93 106 95"/>
 </g>
-<path d="M16 52 L16 124" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-linecap="round"/>
+<!-- brillos -->
+<g fill="none" stroke="#fff" stroke-linecap="round">
+  <path d="M58 46 C66 36 80 32 92 34" stroke-width="5" opacity=".9"/>
+  <path d="M130 52 C150 50 170 48 190 48" stroke-width="4" opacity=".8"/>
+  <path d="M130 82 C150 82 170 83 186 85" stroke-width="4" opacity=".65"/><path d="M130 26 C146 22 162 19 176 17" stroke-width="4" opacity=".7"/>
+  <path d="M20 46 L20 118" stroke-width="5" opacity=".45"/>
+</g>
 </svg>

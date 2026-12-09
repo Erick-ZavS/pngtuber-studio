@@ -17,6 +17,27 @@ export const DEFAULT_EFFECTS = {
 };
 
 export const DEFAULT_LAYOUT = { scale: 1, flip: false, offsetY: 0 };
+// Mascota viva (avatares con la fuente «Voz del chat»): pasear, volar, dormirse y reaccionar al chat.
+// roam: pasea por abajo (la fuente de OBS debe ocupar toda la pantalla) · size: % del alto de la pantalla
+// faces: hacia dónde mira la imagen (front = de frente; se inclina al caminar en vez de girarse)
+export const DEFAULT_MASCOT = { roam: false, size: 28, speed: 1, fly: true, wings: true, wingColor: '#c9bfff', faces: 'front', sleep: true, react: true };
+// Gestos de la mascota (no dependen de sus imágenes). words: palabras del chat que lo provocan;
+// names: cómo se pide con el comando (!mascota baila).
+export const MASCOT_GESTURES = [
+  { id: 'wave', icon: '👋', label: 'Saludar', names: ['saluda', 'hola', 'saludo'], words: ['hola', 'holi', 'buenas', 'hello', 'hi ', 'adios', 'adiós', 'chao', 'bye'] },
+  { id: 'jump', icon: '🦘', label: 'Saltar', names: ['salta', 'salto', 'brinca'], words: ['gg', 'vamos', 'pog', 'wow', 'increíble', 'increible'] },
+  { id: 'love', icon: '❤️', label: 'Amor', names: ['amor', 'love', 'corazon', 'corazón', 'besito'], words: ['<3', '❤', 'te quiero', 'te amo', 'lindo', 'linda', 'cute'] },
+  { id: 'laugh', icon: '😂', label: 'Reír', names: ['rie', 'ríe', 'risa', 'jaja'], words: ['jaja', 'jsjs', 'xd', 'lol', 'lmao', '😂', '🤣', 'kekw'] },
+  { id: 'surprise', icon: '😮', label: 'Sorpresa', names: ['sorpresa', 'asusta', 'susto'], words: ['qué?!', 'que?!', 'omg', 'wtf', 'noo', 'nooo', '😱', '😮'] },
+  { id: 'confused', icon: '❓', label: 'Duda', names: ['duda', 'piensa', 'confundido'], words: ['???', '¿qué', 'que dice', 'no entiendo', '🤔'] },
+  { id: 'angry', icon: '😠', label: 'Enfado', names: ['enfado', 'enojo', 'grr', 'furia'], words: ['grr', '😠', '😡', 'enojado', 'enfadado'] },
+  { id: 'dance', icon: '💃', label: 'Bailar', names: ['baila', 'baile', 'dance'], words: ['baila', 'fiesta', 'party', '🎉', '💃', 'catjam'] },
+  { id: 'spin', icon: '💫', label: 'Girar', names: ['gira', 'vuelta', 'giro'], words: ['vuelta', 'gira'] },
+  { id: 'flip', icon: '🤸', label: 'Voltereta', names: ['voltereta', 'mortal', 'flip'], words: ['voltereta', 'mortal'] },
+  { id: 'shy', icon: '😳', label: 'Vergüenza', names: ['verguenza', 'vergüenza', 'timido', 'tímido'], words: ['😳', 'uwu', 'owo', '>///<'] },
+  { id: 'fly', icon: '🪽', label: 'Volar', names: ['vuela', 'volar', 'vuelo'], words: ['vuela', 'vuelo'] },
+  { id: 'sleep', icon: '💤', label: 'Dormir', names: ['duerme', 'dormir', 'siesta'], words: ['buenas noches', 'a dormir', 'zzz', '😴'] }
+];
 
 export const DEFAULT_CONFIG = {
   avatars: [],
@@ -30,7 +51,8 @@ export const DEFAULT_CONFIG = {
   chat: null,   // normalizeChat()
   music: null,  // normalizeMusic()
   throws: null, // normalizeThrows()
-  wheels: null  // normalizeWheels()
+  wheels: null, // normalizeWheels()
+  games: null   // normalizeGames()
 };
 
 // ---------------- Chat y pantalla de moderadores ----------------
@@ -43,7 +65,7 @@ export const DEFAULT_CHAT = {
   twitchChannel: '',  // vacío = el canal con el que iniciaste sesión en Twitch
   board: { stickers: [], duration: 15, maxItems: 20 },
   mods: { room: '', users: [], wheels: true }, // users: [{ id, name, token }] · wheels: pueden usar y editar las ruletas
-  streak: { enabled: true, min: 3, gapSec: 25, strict: false, perMessage: 5, emojis: true },
+  streak: { enabled: true, min: 3, gapSec: 25, strict: false, perMessage: 5, emojis: true, position: 'mr', scale: 1 },
   // Voz del chat (TTS): lee los mensajes de Twitch y Kick (la mascota «habla» con ella).
   tts: {
     enabled: false, readNames: true, template: '{user} dice: {message}',
@@ -53,9 +75,36 @@ export const DEFAULT_CHAT = {
     voice: '', rate: 0, volume: 0.8, maxChars: 200, maxQueue: 6
   },
   // Globo de texto de la mascota: solo muestra el comentario que fijes a mano.
-  bubble: { position: 'top', scale: 1, showUser: true }
+  bubble: { position: 'auto', scale: 1, showUser: true },
+  // Chat en pantalla (/chat.html): los mensajes del chat con varios diseños.
+  box: null, // normalizeChatBox()
+  // Comando para que el chat pida gestos a la mascota: «!mascota baila».
+  mascot: { enabled: true, command: '!mascota', cooldownSec: 4 }
 };
-export const BUBBLE_POSITIONS = ['top', 'left', 'right'];
+// «!Mascota» -> «!mascota» (una palabra, empieza por !)
+export function cleanCommand(v, def) {
+  const s = String(v ?? '').trim().toLowerCase().split(/\s+/)[0].replace(/^!*/, '!').slice(0, 30);
+  return s.length > 1 ? s : def;
+}
+export const CHATBOX_STYLES = ['glass', 'bubbles', 'neon', 'minimal', 'retro', 'sticker'];
+export function normalizeChatBox(b = {}) {
+  const o = isObj(b) ? b : {};
+  return {
+    style: CHATBOX_STYLES.includes(o.style) ? o.style : 'glass',
+    position: STREAK_POSITIONS.includes(o.position) ? o.position : 'bl',
+    width: Math.round(num(o.width, 520, 240, 1400)),
+    fontSize: Math.round(num(o.fontSize, 24, 12, 64)),
+    maxMessages: Math.round(num(o.maxMessages, 7, 1, 30)),
+    hideAfterSec: Math.round(num(o.hideAfterSec, 40, 0, 3600)), // 0 = no se van
+    showPlatform: o.showPlatform !== false,
+    showBadges: o.showBadges !== false,
+    hideCommands: o.hideCommands !== false,
+    ignore: String(o.ignore ?? 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, botrix, kickbot').slice(0, 500)
+  };
+}
+// auto = sale hacia el centro de la pantalla (mascota a la derecha -> globo a la izquierda)
+export const STREAK_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br'];
+export const BUBBLE_POSITIONS = ['auto', 'top', 'left', 'right'];
 
 const cleanStickers = list => (Array.isArray(list) ? list : []).slice(0, 200)
   .map(x => ({ name: String(x?.name || '').trim().toLowerCase().replace(/\s+/g, '').slice(0, 30), url: String(x?.url || '').slice(0, 500) }))
@@ -86,7 +135,9 @@ export function normalizeChat(c = {}) {
       gapSec: num(o.streak.gapSec, 25, 5, 300),
       strict: !!o.streak.strict,
       perMessage: Math.round(num(o.streak.perMessage, 5, 1, 20)), // cuántas veces cuenta el mismo emote en un mensaje
-      emojis: o.streak.emojis !== false                            // los emojis (😂🔥) también hacen racha
+      emojis: o.streak.emojis !== false,                           // los emojis (😂🔥) también hacen racha
+      position: STREAK_POSITIONS.includes(o.streak.position) ? o.streak.position : 'mr', // dónde sale en la pantalla
+      scale: num(o.streak.scale, 1, 0.4, 2)
     },
     tts: {
       enabled: !!o.tts.enabled,
@@ -106,9 +157,15 @@ export function normalizeChat(c = {}) {
       maxQueue: Math.round(num(o.tts.maxQueue, 6, 1, 30))
     },
     bubble: {
-      position: BUBBLE_POSITIONS.includes(o.bubble.position) ? o.bubble.position : 'top',
+      position: BUBBLE_POSITIONS.includes(o.bubble.position) ? o.bubble.position : 'auto',
       scale: num(o.bubble.scale, 1, 0.5, 2.5),
       showUser: o.bubble.showUser !== false
+    },
+    box: normalizeChatBox(c?.box),
+    mascot: {
+      enabled: o.mascot.enabled !== false,
+      command: cleanCommand(o.mascot.command, '!mascota'),
+      cooldownSec: Math.round(num(o.mascot.cooldownSec, 4, 0, 120))
     }
   };
 }
@@ -305,7 +362,8 @@ export function normalizeWheel(w = {}) {
     options: opts,
     spinSec: num(o.spinSec, 7, 2, 20),
     autoHideSec: num(o.autoHideSec, 0, 0, 300), // 0 = se queda hasta que la ocultes
-    kind // las ruletas de tiempo siempre suman al contador (el tiempo se acumula)
+    kind, // las ruletas de tiempo siempre suman al contador (el tiempo se acumula)
+    by: String(o.by || '').trim().slice(0, 40) // moderador que la creó (vacío = el streamer)
   };
 }
 
@@ -340,6 +398,8 @@ export function newAvatar(name = 'Nuevo avatar') {
     id: uid(),
     name,
     source: { type: 'mic', userId: '' },
+    invisible: false, // no se ve en el stream (el globo y las reacciones siguen)
+    mascot: structuredClone(DEFAULT_MASCOT), // solo para la mascota (fuente «Voz del chat»)
     images: { idle: '', talking: '', idleBlink: '', talkingBlink: '', shouting: '', muted: '', singing: '', singingTalking: '' },
     expressions: [],
     effects: structuredClone(DEFAULT_EFFECTS),
@@ -665,3 +725,46 @@ export function sampleAlert(type, platform, amount) {
     reward: 'Hidratarse', test: true
   };
 }
+
+// ---------------- Juegos ----------------
+// Peleas: muñequitos con la foto de perfil de dos espectadores pelean en /games.html; el ganador es al azar.
+export const FIGHT_POSITIONS = ['bl', 'bc', 'br'];
+export const DEFAULT_GAMES = {
+  fight: {
+    enabled: true,
+    position: 'bc',            // dónde pelean (abajo a la izquierda, al centro o a la derecha)
+    scale: 1,
+    command: '!pelea',         // «!pelea» contra alguien al azar · «!pelea @nombre» contra esa persona
+    chatChallenge: true,       // el chat puede empezar peleas con el comando
+    statsCommand: '!victorias', // «!victorias» o «!victorias @nombre»
+    reward: 'Forzar pelea',    // canje de puntos: quien canjea pelea contra un espectador al azar
+    cooldownSec: 60,           // espera por persona entre peleas pedidas con el comando
+    autoEveryMin: 0,           // peleas automáticas entre gente del chat cada X minutos (0 = no)
+    rankingSec: 8,             // cuánto se ve el ranking al terminar (0 = no se muestra)
+    rankingSize: 5,
+    announce: true,            // anunciar en el chat de Twitch quién ganó
+    sound: true
+  }
+};
+export function normalizeGames(g = {}) {
+  const o = fillDefaults(structuredClone(isObj(g) ? g : {}), structuredClone(DEFAULT_GAMES));
+  const f = o.fight;
+  return {
+    fight: {
+      enabled: f.enabled !== false,
+      position: FIGHT_POSITIONS.includes(f.position) ? f.position : 'bc',
+      scale: num(f.scale, 1, 0.5, 2),
+      command: cleanCommand(f.command, '!pelea'),
+      chatChallenge: f.chatChallenge !== false,
+      statsCommand: cleanCommand(f.statsCommand, '!victorias'),
+      reward: String(f.reward ?? '').trim().slice(0, 45),
+      cooldownSec: Math.round(num(f.cooldownSec, 60, 0, 3600)),
+      autoEveryMin: Math.round(num(f.autoEveryMin, 0, 0, 240)),
+      rankingSec: Math.round(num(f.rankingSec, 8, 0, 60)),
+      rankingSize: Math.round(num(f.rankingSize, 5, 3, 10)),
+      announce: f.announce !== false,
+      sound: f.sound !== false
+    }
+  };
+}
+export const sameReward = (a, b) => !!fold(a) && fold(a) === fold(b);

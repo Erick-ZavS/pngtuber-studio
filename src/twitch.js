@@ -137,6 +137,16 @@ export class TwitchBridge extends EventEmitter {
     if (Date.now() > this.auth.expiresAt - 120000) await this.refresh();
   }
 
+  // Foto de perfil y nombre visible de varios usuarios: Map(login -> { avatar, displayName }).
+  async users(logins) {
+    const list = [...new Set(logins.map(l => String(l || '').toLowerCase().replace(/[^a-z0-9_]/g, '')).filter(Boolean))].slice(0, 100);
+    const out = new Map();
+    if (!list.length || !this.auth) return out;
+    const j = await this.helix('GET', `/users?${list.map(l => `login=${l}`).join('&')}`);
+    for (const u of j.data || []) out.set(u.login, { avatar: u.profile_image_url || '', displayName: u.display_name || u.login });
+    return out;
+  }
+
   async helix(method, pathname, body, retried = false) {
     await this.ensureToken();
     const r = await fetch(HELIX + pathname, {

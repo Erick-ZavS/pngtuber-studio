@@ -63,18 +63,26 @@ function renderBoard(items) {
 }
 
 // ---------------- rachas ----------------
-let streakEl = null, streakTimer = null;
+let streakEl = null, streakTimer = null, streakCfg = { position: 'mr', scale: 1 };
+// Hacia dónde entra y sale según el lado de la pantalla.
+const streakDir = () => {
+  const p = /^(t|m|b)(l|c|r)$/.test(q.get('streak') || '') ? q.get('streak') : streakCfg.position || 'mr';
+  return { p, dx: p[1] === 'l' ? -1 : p[1] === 'r' ? 1 : 0, dy: p[1] === 'c' ? (p[0] === 'b' ? 1 : -1) : 0 };
+};
+const off = (d, k) => `translate(${d.dx * k}px, ${d.dy * k}px)`;
 function streak(item) {
   clearTimeout(streakTimer);
   if (!streakEl || streakEl.dataset.name !== item.name) {
     streakEl?.remove();
     streakEl = document.createElement('div');
-    streakEl.className = 'co-streak';
+    const d = streakDir();
+    streakEl.className = `co-streak r-${d.p[0]} c-${d.p[1]}`;
+    streakEl.style.setProperty('--sk-scale', String(streakCfg.scale || 1));
     streakEl.dataset.name = item.name;
     streakEl.innerHTML = '<span class="ring"></span><img alt=""><div class="num"><span class="x"></span><span class="lbl">Racha</span></div>';
     streakEl.querySelector('img').src = item.url;
     stage.appendChild(streakEl);
-    streakEl.animate([{ opacity: 0, transform: 'translate(200px, -50%)' }, { opacity: 1, transform: 'translate(0, -50%)' }], { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)' });
+    streakEl.animate([{ opacity: 0, transform: off(d, 200) }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)' });
   }
   streakEl.querySelector('.x').textContent = `x${item.count}`;
   const hot = item.count >= 10;
@@ -94,12 +102,16 @@ function endStreak(item) {
   const el = streakEl;
   streakEl = null;
   if (!el) return;
-  if (item.count >= 8) runEffect(stage, 'confetti', { box: { x: W - 520, y: H / 2 - 120, w: 470, h: 240 }, colors: ['#ffd23f', '#ff7ab6'], intensity: 0.8, duration: 1500 });
+  if (item.count >= 8) {
+    const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = W / (s.width || W);
+    runEffect(stage, 'confetti', { box: { x: (r.left - s.left) * k, y: (r.top - s.top) * k, w: r.width * k, h: r.height * k }, colors: ['#ffd23f', '#ff7ab6'], intensity: 0.8, duration: 1500 });
+  }
+  const d = streakDir();
   el.querySelector('.lbl').textContent = '¡Racha!';
   const a = el.animate([
-    { opacity: 1, transform: 'translate(0, -50%) scale(1)' },
-    { opacity: 1, transform: 'translate(0, -50%) scale(1.15)', offset: 0.3 },
-    { opacity: 0, transform: 'translate(120px, -50%) scale(.9)' }
+    { opacity: 1, transform: 'scale(1)' },
+    { opacity: 1, transform: 'scale(1.15)', offset: 0.3 },
+    { opacity: 0, transform: `${off(d, 120)} scale(.9)` }
   ], { duration: 1400, delay: 600, easing: 'ease-in', fill: 'forwards' });
   const done = () => el.remove();
   a.finished.then(done, done);
@@ -107,6 +119,7 @@ function endStreak(item) {
 }
 
 connect(msg => {
+  if (msg.config?.chat?.streak) streakCfg = msg.config.chat.streak; // snapshot y config
   if (msg.type === 'snapshot') renderBoard(msg.board || []);
   else if (msg.type === 'board') renderBoard(msg.items);
   else if (msg.type === 'chatOverlay') {

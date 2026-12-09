@@ -1,5 +1,6 @@
 // Panel: voz del chat (TTS), mascota y comentario fijado.
 import { SAMPLES } from '/shared/samples.js';
+import { MASCOT_GESTURES, DEFAULT_MASCOT } from '/shared/defaults.js';
 
 export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnected }) {
   const $ = s => document.querySelector(s);
@@ -130,6 +131,61 @@ export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
     toast('Listo: ahora ese avatar habla con la voz del chat');
   });
 
+  // ---------------- mascota viva ----------------
+  let mcId = '';
+  const mcBinds = [['#mc-roam', 'roam', 'check'], ['#mc-size', 'size', 'num'], ['#mc-speed', 'speed', 'num'], ['#mc-faces', 'faces', 'text'],
+    ['#mc-wingcolor', 'wingColor', 'text'], ['#mc-fly', 'fly', 'check'], ['#mc-wings', 'wings', 'check'], ['#mc-sleep', 'sleep', 'check'], ['#mc-react', 'react', 'check']];
+  const mcAvatar = () => avatars.find(a => a.id === mcId && a.source?.type === 'tts');
+  const saveMascot = debounce(() => {
+    const a = mcAvatar();
+    if (a) api('PUT', `/api/avatars/${a.id}`, a).catch(e => toast(e.message, true));
+  }, 400);
+  for (const [sel, key, kind] of mcBinds) {
+    const el = $(sel);
+    el.addEventListener(kind === 'check' || el.tagName === 'SELECT' ? 'change' : 'input', () => {
+      const a = mcAvatar();
+      if (!a) return;
+      const v = kind === 'check' ? el.checked : kind === 'num' ? Number(el.value) : el.value;
+      a.mascot = { ...DEFAULT_MASCOT, ...(a.mascot || {}), [key]: v };
+      if (key === 'roam') $('#mc-roam-note').hidden = !v;
+      saveMascot();
+    });
+  }
+  function renderLive() {
+    const list = avatars.filter(a => a.source?.type === 'tts');
+    if (!list.some(a => a.id === mcId)) mcId = list[0]?.id || '';
+    $('#mc-none').hidden = !!list.length;
+    $('#mc-body').hidden = !list.length;
+    $('#mc-which').hidden = list.length < 2;
+    $('#mc-which').innerHTML = list.map(a => `<option value="${esc(a.id)}" ${a.id === mcId ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+    const a = mcAvatar();
+    if (a && !saveMascot.pending()) {
+      const m = { ...DEFAULT_MASCOT, ...(a.mascot || {}) };
+      for (const [sel, key, kind] of mcBinds) {
+        const el = $(sel);
+        if (document.activeElement === el) continue;
+        if (kind === 'check') el.checked = !!m[key]; else el.value = m[key];
+      }
+      $('#mc-roam-note').hidden = !m.roam;
+    }
+    if (chat?.mascot) {
+      if (document.activeElement !== $('#mc-cmd')) $('#mc-cmd').value = chat.mascot.command;
+      if (document.activeElement !== $('#mc-cd')) $('#mc-cd').value = chat.mascot.cooldownSec;
+      $('#mc-cmd-on').checked = chat.mascot.enabled;
+      $('#mc-cmd-help').textContent = `Ejemplo: «${chat.mascot.command} baila». Gestos: ${MASCOT_GESTURES.map(g => g.names[0]).join(', ')}. Sin nada detrás, uno al azar.`;
+    }
+  }
+  $('#mc-which').onchange = e => { mcId = e.target.value; renderLive(); };
+  $('#mc-gestures').innerHTML = MASCOT_GESTURES.map(g => `<button class="btn sm" data-g="${g.id}" title="!mascota ${g.names[0]}">${g.icon} ${g.label}</button>`).join('');
+  $('#mc-gestures').addEventListener('click', run(async e => {
+    const b = e.target.closest('[data-g]');
+    if (b) await api('POST', '/api/mascot/gesture', { gesture: b.dataset.g });
+  }));
+  const saveCmd = debounce(() => api('PUT', '/api/chat', { mascot: chat.mascot }).catch(e => toast(e.message, true)), 500);
+  $('#mc-cmd-on').onchange = e => { if (chat) { chat.mascot.enabled = e.target.checked; saveCmd(); } };
+  $('#mc-cmd').oninput = e => { if (chat) { chat.mascot.command = e.target.value; saveCmd(); } };
+  $('#mc-cd').oninput = e => { if (chat && Number.isFinite(Number(e.target.value))) { chat.mascot.cooldownSec = Number(e.target.value); saveCmd(); } };
+
   // ---------------- comentario fijado ----------------
   const partsHtml = parts => parts.map(p => (p.t === 'emote' ? `<img src="${esc(p.url)}" alt="${esc(p.name)}" title="${esc(p.name)}">` : esc(p.v))).join('');
   function renderPinned() {
@@ -169,6 +225,7 @@ export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
     if (c.chat && !save.pending()) { chat = structuredClone(c.chat); fill(); }
     $('#vc-url').value = url();
     renderMascots();
+    renderLive();
     renderNote();
   }
   function onMessage(msg) {

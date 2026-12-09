@@ -3,6 +3,7 @@ import { connect } from '/shared/client.js';
 import { sourceKey, DEFAULT_EFFECTS } from '/shared/defaults.js';
 import { SceneView } from '/shared/scene.js';
 import { ThrowFx } from '/shared/throws.js';
+import { Mascot } from '/shared/mascot.js';
 
 // Parámetros de URL:
 //   ?avatar=<id>                 un avatar
@@ -16,6 +17,7 @@ import { ThrowFx } from '/shared/throws.js';
 //   ?scene=<id>                  escena: varios avatares colocados libremente en un lienzo
 //   &throws=0                    no mostrar aquí los lanzamientos al avatar (canjes de puntos)
 //   &bubble=0                    no mostrar el globo del comentario fijado (mascota)
+//   &roam=0|1                    la mascota pasea por abajo (o se queda quieta), ignorando lo elegido en el panel
 const q = new URLSearchParams(location.search);
 const stage = document.getElementById('stage');
 const mode = q.get('scene') ? 'scene' : q.get('group') === 'discord' ? 'group' : (q.get('avatars') ? 'multi' : 'single');
@@ -74,6 +76,13 @@ const pfpEffects = {
 
 const stateFor = key => states[key] || { speaking: false, level: 0, muted: false };
 
+function mascotOpts(a) {
+  const o = { ...(a.mascot || {}) };
+  if (q.get('roam') === '0' || q.get('roam') === '1') o.roam = q.get('roam') === '1';
+  return o;
+}
+const forMascots = fn => { for (const v of views.values()) if (v.mascot) fn(v.mascot); };
+
 function hint(text) {
   stage.innerHTML = `<div class="hint">${text}</div>`;
 }
@@ -109,7 +118,7 @@ function render() {
   if (mode === 'scene') { renderScene(); return; }
   const list = wanted();
   if (mode === 'single' && !list.length) {
-    for (const v of views.values()) v.view.destroy();
+    for (const v of views.values()) { v.view.destroy(); v.mascot?.destroy(); }
     views.clear();
     hint(config.avatars.length ? 'Avatar no encontrado. Copia la URL desde el panel.' : 'Crea un avatar en el panel de Onda Studio.');
     return;
@@ -132,7 +141,7 @@ function render() {
   }
 
   const keep = new Set(list.map(i => i.key));
-  for (const [k, v] of views) if (!keep.has(k)) { v.view.destroy(); v.cell?.remove(); views.delete(k); }
+  for (const [k, v] of views) if (!keep.has(k)) { v.view.destroy(); v.cell?.remove(); v.mascot?.destroy(); views.delete(k); }
 
   for (const item of list) {
     let entry = views.get(item.key);
@@ -144,16 +153,24 @@ function render() {
         container.appendChild(cell);
         parent = cell;
       }
+      // La mascota (fuente «Voz del chat») va dentro de su «cuerpo»: pasea, vuela y hace gestos.
+      const mascot = mode === 'single' && item.avatar.source?.type === 'tts' ? new Mascot(stage, mascotOpts(item.avatar)) : null;
+      if (mascot) parent = mascot.holder;
       const view = new AvatarView(parent, { round: !!item.round });
+      if (mascot) {
+        const hit = view.hit.bind(view);
+        view.hit = (...a) => { mascot.onHit(); return hit(...a); };
+      }
       if (cell && item.name && q.get('names') !== '0' && mode === 'group') {
         const label = document.createElement('div');
         label.className = 'name';
         cell.appendChild(label);
       }
-      entry = { view, cell };
+      entry = { view, cell, mascot };
       views.set(item.key, entry);
     }
     entry.avatar = item.avatar;
+    entry.mascot?.setOptions(mascotOpts(item.avatar));
     entry.view.setAvatar(item.avatar);
     entry.view.setExpression(exprs[item.avatar.id]);
     entry.view.setSinging(singing);
@@ -166,9 +183,10 @@ function render() {
 
 function applyStates() {
   if (sceneView) { sceneView.setStates(states); return; }
-  for (const { view, avatar, cell } of views.values()) {
+  for (const { view, avatar, cell, mascot } of views.values()) {
     const st = stateFor(sourceKey(avatar));
     view.setState(st);
+    mascot?.setSpeaking(!!st.speaking);
     if (cell) {
       cell.classList.toggle('speaking', st.speaking);
       if (q.get('onlySpeaking') === '1') cell.style.display = st.speaking ? '' : 'none';
@@ -205,6 +223,11 @@ connect(msg => {
       break;
     case 'config': config = msg.config; render(); applyBubbles(); break;
     case 'throw': throwFx?.play(msg.throw); break;
+    // Mascota: gestos pedidos (panel o comando del chat) y reacciones a lo que pasa en el stream.
+    case 'mascot': forMascots(m => m.gesture(msg.gesture)); break;
+    case 'chatMessage': forMascots(m => m.onChat((msg.message?.parts || []).map(p => (p.t === 'emote' ? p.name : p.v)).join(''))); break;
+    case 'chatOverlay': if (msg.item?.kind === 'streakEnd' && msg.item.count >= 6) forMascots(m => m.gesture('dance')); break;
+    case 'alert': forMascots(m => m.gesture(Math.random() < 0.5 ? 'jump' : 'love')); break;
     case 'discordMembers': members = msg.members; render(); break;
     case 'state':
       states[msg.source] = { speaking: msg.speaking, shouting: !!msg.shouting, level: msg.level, muted: msg.muted };
@@ -218,7 +241,7 @@ connect(msg => {
   }
 }, (open, code) => {
   if (!open && code === 4001) {
-    for (const v of views.values()) { v.view.destroy(); v.cell?.remove(); }
+    for (const v of views.values()) { v.view.destroy(); v.cell?.remove(); v.mascot?.destroy(); }
     views.clear();
     sceneView?.destroy();
     sceneView = null;

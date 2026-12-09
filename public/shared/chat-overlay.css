@@ -10,7 +10,10 @@
 .bd-text img { display: inline-block; height: 1.15em; vertical-align: -0.2em; }
 
 /* ---------- racha de emotes ---------- */
-.co-streak { position: absolute; right: 48px; top: 50%; display: flex; align-items: center; gap: 18px; transform: translateY(-50%); }
+.co-streak { position: absolute; display: flex; align-items: center; gap: 18px; translate: var(--tx, 0) var(--ty, 0); scale: var(--sk-scale, 1); }
+/* posición elegida en el panel (Chat → Racha de emotes) */
+.co-streak.c-l { left: 48px; transform-origin: 0 50%; } .co-streak.c-c { left: 50%; --tx: -50%; } .co-streak.c-r { right: 48px; transform-origin: 100% 50%; }
+.co-streak.r-t { top: 48px; } .co-streak.r-m { top: 50%; --ty: -50%; } .co-streak.r-b { bottom: 48px; }
 .co-streak img { width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 12px 22px rgba(0,0,0,.5)); }
 .co-streak .num { display: flex; flex-direction: column; align-items: flex-start; line-height: .9; }
 .co-streak .x { font-size: 120px; font-weight: 900; color: #fff; letter-spacing: -.03em; text-shadow: 0 6px 0 rgba(0,0,0,.25), 0 0 30px var(--glow, rgba(255,210,63,.6)); -webkit-text-stroke: 3px rgba(0,0,0,.25); }

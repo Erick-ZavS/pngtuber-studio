@@ -78,115 +78,200 @@
     .wh-opt input[type=text], .wh-opt input[type=number] { width: 100%; padding: 5px 6px; }
     .wh-opt small { grid-column: 2 / 4; margin-top: -3px; font-size: 11px; color: var(--muted); }
     .sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+    /* ---------- estructura ---------- */
+    main { grid-template-columns: minmax(0, 1fr) 370px; align-items: start; }
+    .stage-col { position: sticky; top: 14px; min-width: 0; }
+    body.embedded .stage-col { position: static; }
+    body.embedded .mainnav { display: none; } /* en el panel solo está «Añadir» */
+    .center { justify-content: center; text-align: center; }
+    .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .card-head b { font-size: 14px; }
+    .stage-card { padding: 14px; }
+    .selbar { display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); border: 1px solid rgba(130,112,255,.35); }
+    .selbar.on { display: flex; }
+    .hint-line { margin: 10px 2px 0; }
+    .live-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: rgba(255,255,255,.06); color: var(--muted); }
+    .chip.on { background: var(--accent-soft); color: #d9d4ff; }
+    .chip.hot { background: rgba(242,181,68,.16); color: #f6dca2; }
+    .side { display: grid; gap: 12px; min-width: 0; }
+    .mainnav { display: flex; gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+    .mainnav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
+    .mainnav button span { font-size: 17px; }
+    .mainnav button:hover { color: var(--text); background: rgba(255,255,255,.04); }
+    .mainnav button.on { background: var(--accent-soft); color: #fff; box-shadow: inset 0 0 0 1px rgba(130,112,255,.45); }
+    .section { display: none; } .section.on { display: grid; gap: 12px; }
+    .section.card.on { display: block; }
+    .add-foot { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .drop { align-items: center; justify-content: center; text-align: center; gap: 4px; padding: 18px 10px; border: 1.5px dashed var(--line-2); border-radius: 12px; cursor: pointer; color: var(--text); font-size: 13.5px; font-weight: 600; }
+    .drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop small { color: var(--muted); font-weight: 400; font-size: 11.5px; }
+    .pane.on > * + * { margin-top: 0; }
+    /* ruletas guardadas */
+    .wh-list { display: grid; gap: 4px; max-height: 300px; overflow: auto; }
+    .wh-item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 11px; border: 1px solid transparent; cursor: pointer; text-align: left; background: none; color: var(--text); font: inherit; width: 100%; }
+    .wh-item:hover { background: rgba(255,255,255,.04); }
+    .wh-item.sel { background: var(--accent-soft); border-color: rgba(130,112,255,.45); }
+    .wh-item .sw { width: 36px; height: 36px; border-radius: 50%; flex: none; border: 2px solid rgba(0,0,0,.4); }
+    .wh-item .meta { min-width: 0; flex: 1; }
+    .wh-item .meta b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wh-item .meta small { color: var(--muted); font-size: 11.5px; }
+    .wh-item .live { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--ok); color: #062; }
+    .wh-actions .btn { flex: 1; }
+    details > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 12px; list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary:hover { color: var(--text); }
+    details .editor { display: grid; gap: 10px; margin-top: 10px; }
+    /* contador */
+    .timer-card { display: grid; gap: 10px; }
+    .timer-big { font: 800 44px/1 Outfit, Inter, sans-serif; text-align: center; letter-spacing: .02em; font-variant-numeric: tabular-nums; padding-top: 4px; }
+    .timer-big.paused { color: var(--muted); }
+    .timer-big.done { color: #ff948d; }
+    .ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    /* ruleta y contador dibujados en la vista previa */
+    .pv-layer { pointer-events: none; }
+    .pv-wheel { position: absolute; width: 640px; height: 640px; transition: opacity .4s, translate .5s cubic-bezier(.2,1.4,.4,1); }
+    .pv-wheel.hidden { opacity: 0; translate: 0 -200px; }
+    .pv-disc { position: absolute; inset: 0; border-radius: 50%; border: 18px solid #1d1640; box-shadow: 0 12px 40px rgba(0,0,0,.5), inset 0 0 0 4px rgba(255,255,255,.15); }
+    .pv-disc::after { content: ''; position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; margin: -40px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #d7d2ff 60%, #7c6cff); }
+    .pv-ptr { position: absolute; left: 50%; top: -34px; margin-left: -30px; border: 30px solid transparent; border-top: 56px solid #fff; filter: drop-shadow(0 4px 6px rgba(0,0,0,.4)); }
+    .pv-name { position: absolute; left: 0; right: 0; top: -110px; text-align: center; font: 800 44px Poppins, sans-serif; color: #fff; text-shadow: 0 4px 14px rgba(0,0,0,.6); }
+    .pv-result { position: absolute; left: 50%; bottom: -96px; translate: -50% 0; white-space: nowrap; padding: 10px 30px; border-radius: 99px; background: #fff; font: 800 44px Poppins, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+    .pv-timer { position: absolute; padding: 18px 36px; border-radius: 26px; background: rgba(20,16,40,.92); border: 4px solid rgba(255,255,255,.15); font: 800 84px/1 Poppins, sans-serif; color: #fff; font-variant-numeric: tabular-nums; box-shadow: 0 12px 36px rgba(0,0,0,.45); }
+    .pv-timer small { display: block; font-size: 26px; font-weight: 600; opacity: .7; text-align: center; margin-bottom: 6px; }
+    .pv-timer.paused { opacity: .7; }
   </style>
 </head>
 <body>
   <header><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6cff"/><stop offset=".55" stop-color="#c26cf5"/><stop offset="1" stop-color="#ff7aa8"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="19" fill="url(#mlg)"/><g fill="#fff"><rect x="15" y="19" width="6.5" height="11" rx="3.25"/><rect x="29" y="19" width="6.5" height="11" rx="3.25"/><path d="M12.5 36h26a2 2 0 0 1 2 2.2C39.4 45.5 33.4 50 25.5 50S11.6 45.5 10.5 38.2a2 2 0 0 1 2-2.2Z"/></g><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M45 27.5a8 8 0 0 1 0 13"/><path d="M51 22a15 15 0 0 1 0 24" opacity=".6"/></g></svg><b>Pantalla de moderadores</b><span class="muted" id="who"></span><span class="grow"></span><span class="pill" id="status">Conectando…</span></header>
   <div class="gate card" id="gate" hidden></div>
   <main id="app" hidden>
-    <section>
-      <div class="preview-wrap" id="wrap"><div class="stage" id="stage"></div><div class="hint">Toca donde quieras ponerlo</div></div>
-      <div class="row" style="margin-top:8px">
-        <div class="row selbar" id="selbar">
+    <section class="stage-col">
+      <div class="card stage-card">
+        <div class="card-head">
+          <b>En el stream</b>
+          <span class="live-chips" id="live-chips"></span>
+          <span class="grow"></span>
+          <span class="small muted" id="count"></span>
+          <button class="btn sm danger" id="clear">Borrar todo</button>
+        </div>
+        <div class="preview-wrap" id="wrap">
+          <div class="stage" id="stage"></div>
+          <div class="stage pv-layer" id="pv-layer"></div>
+          <div class="hint">Toca donde quieras ponerlo</div>
+        </div>
+        <div class="selbar" id="selbar">
           <span class="small muted">Seleccionado:</span>
           <button class="btn sm" data-act="smaller" title="Más pequeño">−</button>
           <button class="btn sm" data-act="bigger" title="Más grande">+</button>
-          <button class="btn sm" data-act="left" title="Girar">↺</button>
-          <button class="btn sm" data-act="right" title="Girar">↻</button>
+          <button class="btn sm" data-act="left" title="Girar a la izquierda">↺</button>
+          <button class="btn sm" data-act="right" title="Girar a la derecha">↻</button>
           <button class="btn sm" data-act="front">Al frente</button>
           <button class="btn sm danger" data-act="remove">Quitar</button>
         </div>
-        <span class="grow"></span>
-        <span class="small muted" id="count"></span>
-        <button class="btn sm danger" id="clear">Borrar todo</button>
+        <p class="small muted hint-line" id="hint-line">Arrastra lo que ya está en pantalla para moverlo. Tócalo para seleccionarlo.</p>
       </div>
-      <p class="small muted">Arrastra lo que ya está en pantalla para moverlo. Toca un elemento para seleccionarlo.</p>
     </section>
-    <aside class="card">
-      <div class="tabs">
-        <button data-tab="text" class="on">Texto</button><button data-tab="stickers">Stickers</button><button data-tab="emotes">Emotes</button><button data-tab="upload">Imagen</button><button data-tab="wheel" id="tab-wheel" hidden>Ruleta</button>
-      </div>
-      <div class="pane on" data-pane="text">
-        <textarea id="text" maxlength="200" placeholder="Escribe lo que se verá en pantalla. Los nombres de emotes recientes se convierten en emote."></textarea>
-        <div class="swatches" id="colors"></div>
-        <div class="row">
-          <label class="grow">Letra<select id="font"><option>Poppins</option><option>Bebas Neue</option><option>Baloo 2</option><option>Montserrat</option><option>Playfair Display</option></select></label>
-          <label>Fondo<select id="bg"><option value="">Sin fondo</option><option value="#111827">Oscuro</option><option value="#7c6cff">Morado</option><option value="#ffffff">Blanco</option><option value="#e5534b">Rojo</option></select></label>
+
+    <aside class="side">
+      <nav class="mainnav" id="mainnav">
+        <button data-section="add" class="on"><span>✏️</span>Añadir</button>
+        <button data-section="wheels" id="nav-wheels" hidden><span>🎡</span>Ruletas</button>
+        <button data-section="timer" id="nav-timer" hidden><span>⏱</span>Contador</button>
+      </nav>
+
+      <!-- ===== Añadir textos, stickers, emotes e imágenes ===== -->
+      <div class="section card on" data-section="add">
+        <div class="tabs">
+          <button data-tab="text" class="on">Texto</button><button data-tab="stickers">Stickers</button><button data-tab="emotes">Emotes</button><button data-tab="upload">Imagen</button>
         </div>
-        <label>Tamaño <input type="range" id="tsize" min="24" max="180" value="72"></label>
+        <div class="pane on" data-pane="text">
+          <textarea id="text" maxlength="200" placeholder="Escribe lo que se verá en pantalla. Los nombres de emotes recientes se convierten en emote."></textarea>
+          <div class="swatches" id="colors"></div>
+          <div class="row">
+            <label class="grow">Letra<select id="font"><option>Poppins</option><option>Bebas Neue</option><option>Baloo 2</option><option>Montserrat</option><option>Playfair Display</option></select></label>
+            <label>Fondo<select id="bg"><option value="">Sin fondo</option><option value="#111827">Oscuro</option><option value="#7c6cff">Morado</option><option value="#ffffff">Blanco</option><option value="#e5534b">Rojo</option></select></label>
+          </div>
+          <label>Tamaño <input type="range" id="tsize" min="24" max="180" value="72"></label>
+        </div>
+        <div class="pane" data-pane="stickers">
+          <div class="grid" id="stickers"></div>
+        </div>
+        <div class="pane" data-pane="emotes">
+          <div class="row"><p class="small muted grow" style="margin:0">Emotes usados hace poco en el chat.</p><button class="btn sm" id="refresh-emotes">Actualizar</button></div>
+          <div class="grid" id="emotes"></div>
+        </div>
+        <div class="pane" data-pane="upload">
+          <label class="drop">📁 Elegir una imagen<small id="upload-note">PNG, GIF, WEBP o JPG de hasta 1 MB.</small><input type="file" id="file" accept="image/png,image/gif,image/webp,image/jpeg" hidden></label>
+          <div class="grid" id="recent"></div>
+        </div>
+        <div class="add-foot" id="board-controls">
+          <label id="isize-row" hidden>Tamaño de la imagen <input type="range" id="isize" min="60" max="700" value="240"></label>
+          <label>Cuánto dura<select id="dur"><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="300">5 min</option><option value="0">Hasta borrarlo</option></select></label>
+          <div class="row">
+            <button class="btn primary grow" id="place">📍 Elegir dónde ponerlo</button>
+            <button class="btn" id="center">Al centro</button>
+          </div>
+        </div>
       </div>
-      <div class="pane" data-pane="stickers">
-        <div class="grid" id="stickers"></div>
-      </div>
-      <div class="pane" data-pane="emotes">
-        <p class="small muted" style="margin:0">Emotes usados hace poco en el chat.</p>
-        <div class="grid" id="emotes"></div>
-        <button class="btn sm" id="refresh-emotes">Actualizar</button>
-      </div>
-      <div class="pane" data-pane="upload">
-        <p class="small muted" style="margin:0" id="upload-note">PNG, GIF, WEBP o JPG de hasta 1 MB.</p>
-        <input type="file" id="file" accept="image/png,image/gif,image/webp,image/jpeg">
-        <div class="grid" id="recent"></div>
-      </div>
-      <div class="pane" data-pane="wheel">
-        <p class="small muted" id="wh-denied" hidden style="margin:0">El streamer no te permite usar las ruletas.</p>
+
+      <!-- ===== Ruletas ===== -->
+      <div class="section" data-section="wheels">
+        <p class="card small muted" id="wh-denied" hidden>El streamer no te permite usar las ruletas.</p>
         <div id="wh-ui">
-          <div class="wh-top">
-            <div class="wh-mini" id="wh-mini"></div>
-            <div>
-              <label>Ruleta<select id="wh-sel"></select></label>
-              <div class="small muted" id="wh-state" style="margin-top:4px">Oculta</div>
+          <div class="card">
+            <div class="card-head"><b>Ruletas guardadas</b><span class="grow"></span><button class="btn sm" id="wh-new">＋ Nueva</button><button class="btn sm" id="wh-new-time">⏱ De tiempo</button></div>
+            <div class="wh-list" id="wh-list"></div>
+          </div>
+          <div class="card" id="wh-current">
+            <div class="card-head"><b id="wh-cur-name"></b><span class="grow"></span><span class="pill" id="wh-state">Oculta</span></div>
+            <div class="row wh-actions">
+              <button class="btn primary" data-wh="show">⬇ Mostrar</button>
+              <button class="btn primary" data-wh="spin">🎡 Girar</button>
+              <button class="btn" data-wh="hide">⬆ Ocultar</button>
             </div>
-          </div>
-          <div class="row" style="margin-top:8px">
-            <button class="btn primary" data-wh="show">⬇ Mostrar</button>
-            <button class="btn primary" data-wh="spin">🎡 Girar</button>
-            <button class="btn" data-wh="hide">⬆ Ocultar</button>
-          </div>
-          <hr class="sep">
-          <div class="row"><b class="grow">Contador</b><span class="wh-timer" id="tm-time">--:--:--</span></div>
-          <div class="row" style="margin-top:6px">
-            <button class="btn sm" id="tm-toggle">⏸ Pausar</button>
-            <button class="btn sm" data-tm-add="-60">−1 min</button>
-            <button class="btn sm" data-tm-add="60">+1 min</button>
-            <button class="btn sm danger" id="tm-stop">Quitar</button>
-          </div>
-          <div class="row" style="margin-top:6px">
-            <input type="text" id="tm-value" value="00:05:00" style="width:110px" placeholder="HH:MM:SS" title="00:05:00, 5:00, 10 min, 1h 30m…">
-            <button class="btn sm primary" id="tm-plus">＋ Sumar</button>
-            <button class="btn sm" id="tm-minus">− Restar</button>
-            <button class="btn sm" id="tm-set" title="Borra el tiempo acumulado y empieza de cero con este tiempo">Reiniciar</button>
-          </div>
-          <hr class="sep">
-          <details id="wh-edit-box">
-            <summary class="small"><b>Editar esta ruleta</b></summary>
-            <div style="display:grid;gap:8px;margin-top:8px">
-              <label>Nombre<input type="text" id="we-name" maxlength="40"></label>
-              <label>Tipo<select id="we-kind"><option value="normal">Normal</option><option value="time">De tiempo (suma al contador)</option></select></label>
-              <div class="small muted" id="we-time-help" hidden>Cada opción es un tiempo: 30s, 5 min, 1h 30m o 1:30:00 (un número solo son minutos). Cada giro lo suma al contador.</div>
-              <div class="wh-opts" id="we-opts"></div>
-              <div class="row">
-                <button class="btn sm" id="we-add-opt">+ Opción</button>
-                <span class="grow"></span>
-                <button class="btn sm danger" id="we-del">Eliminar ruleta</button>
-                <button class="btn sm primary" id="we-save">Guardar</button>
+            <details id="wh-edit-box">
+              <summary>✏️ Editar esta ruleta</summary>
+              <div class="editor">
+                <label>Nombre<input type="text" id="we-name" maxlength="40"></label>
+                <label>Tipo<select id="we-kind"><option value="normal">Normal</option><option value="time">De tiempo (suma al contador)</option></select></label>
+                <div class="small muted" id="we-time-help" hidden>Cada opción es un tiempo: 30s, 5 min, 1h 30m o 1:30:00 (un número solo son minutos). Cada giro lo suma al contador.</div>
+                <div class="wh-opts" id="we-opts"></div>
+                <div class="row">
+                  <button class="btn sm" id="we-add-opt">＋ Opción</button>
+                  <span class="grow"></span>
+                  <button class="btn sm danger" id="we-del">Eliminar</button>
+                  <button class="btn sm primary" id="we-save">Guardar</button>
+                </div>
               </div>
-            </div>
-          </details>
-          <div class="row" style="margin-top:6px"><button class="btn sm" id="wh-new">+ Nueva ruleta</button><button class="btn sm" id="wh-new-time">⏱ + De tiempo</button></div>
+            </details>
+          </div>
         </div>
       </div>
-      <div id="board-controls">
-      <div class="row" style="margin-top:10px">
-        <label class="grow" id="isize-row" hidden>Tamaño de la imagen <input type="range" id="isize" min="60" max="700" value="240"></label>
-      </div>
-      <div class="row" style="margin-top:6px">
-        <label class="grow">Cuánto dura<select id="dur"><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="300">5 min</option><option value="0">Hasta borrarlo</option></select></label>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button class="btn primary grow" id="place">Elegir dónde ponerlo</button>
-        <button class="btn" id="center">Al centro</button>
-      </div>
+
+      <!-- ===== Contador ===== -->
+      <div class="section" data-section="timer">
+        <div class="card timer-card">
+          <div class="timer-big" id="tm-time">--:--:--</div>
+          <div class="small muted center" id="tm-sub">Sin contador</div>
+          <div class="row center">
+            <button class="btn" id="tm-toggle">⏸ Pausar</button>
+            <button class="btn" data-tm-add="-60">−1 min</button>
+            <button class="btn" data-tm-add="60">+1 min</button>
+            <button class="btn" data-tm-add="300">+5 min</button>
+          </div>
+          <hr class="sep">
+          <label>Tiempo personalizado<input type="text" id="tm-value" value="00:05:00" placeholder="HH:MM:SS" title="00:05:00, 5:00, 10 min, 1h 30m…"></label>
+          <div class="row">
+            <button class="btn primary grow" id="tm-plus">＋ Sumar</button>
+            <button class="btn grow" id="tm-minus">− Restar</button>
+          </div>
+          <div class="row">
+            <button class="btn sm ghost" id="tm-set" title="Borra el tiempo acumulado y empieza de cero con este tiempo">Reiniciar con este tiempo</button>
+            <span class="grow"></span>
+            <button class="btn sm danger" id="tm-stop">Quitar contador</button>
+          </div>
+        </div>
       </div>
     </aside>
   </main>
@@ -281,6 +366,7 @@
     open();
   }
 
+  const layoutOf = w => ({ position: w.position, scale: w.scale, timer: { position: w.timer?.position, scale: w.timer?.scale } });
   function connectLocal() {
     $('gate').hidden = true; $('app').hidden = false;
     $('who').textContent = '· Streamer';
@@ -292,12 +378,12 @@
         let m; try { m = JSON.parse(e.data); } catch { return; }
         if (m.type === 'snapshot') {
           items = m.board || []; render();
-          if (m.config?.wheels) onWheels({ allowed: true, items: m.config.wheels.items, live: m.wheel, timer: m.timer, now: m.now });
+          if (m.config?.wheels) onWheels({ allowed: true, items: m.config.wheels.items, live: m.wheel, timer: m.timer, now: m.now, layout: layoutOf(m.config.wheels) });
         }
         else if (m.type === 'board') { items = m.items; render(); }
         else if (m.type === 'config' && m.config.chat) {
           info.stickers = m.config.chat.board.stickers; info.duration = m.config.chat.board.duration; renderLibrary();
-          if (m.config.wheels) onWheels({ items: m.config.wheels.items });
+          if (m.config.wheels) onWheels({ items: m.config.wheels.items, layout: layoutOf(m.config.wheels) });
         }
         else if (m.type === 'wheel') onWheels({ live: m.live });
         else if (m.type === 'timer') onWheels({ timer: m.timer, now: m.now });
@@ -311,7 +397,7 @@
   // ---------------- vista previa ----------------
   function fit() {
     const w = $('wrap').clientWidth;
-    $('stage').style.transform = `scale(${w / W})`;
+    $('stage').style.transform = $('pv-layer').style.transform = `scale(${w / W})`;
   }
   addEventListener('resize', fit);
   new ResizeObserver(fit).observe($('wrap'));
@@ -391,14 +477,22 @@
   $('clear').onclick = () => { if (items.length && confirm('¿Quitar todo lo que hay en pantalla?')) act({ a: 'clear' }).catch(() => {}); };
 
   // ---------------- crear ----------------
+  // secciones principales: Añadir · Ruletas · Contador
+  let section = 'add';
+  function showSection(s) {
+    section = s;
+    document.querySelectorAll('#mainnav button').forEach(b => b.classList.toggle('on', b.dataset.section === s));
+    document.querySelectorAll('.section').forEach(p => p.classList.toggle('on', p.dataset.section === s));
+    $('hint-line').hidden = s !== 'add';
+    try { localStorage.setItem('modSection', s); } catch { /* */ }
+  }
+  document.querySelectorAll('#mainnav button').forEach(b => b.onclick = () => showSection(b.dataset.section));
   let tab = 'text', chosen = null; // chosen: { url } | { sticker } | { data, url }
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
     tab = b.dataset.tab;
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
     document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === tab));
     $('isize-row').hidden = tab === 'text';
-    $('board-controls').hidden = tab === 'wheel';
-    if (tab === 'wheel') renderWheels();
     if (tab === 'emotes') $('refresh-emotes').click(); // emotes del chat al momento
   });
 
@@ -475,22 +569,24 @@
   const origRender = render;
   render = function () { origRender(); remember(); grid($('recent'), recent, x => chosen?.url === x.url); };
 
-  // ---------------- ruletas ----------------
-  // Mostrar / girar / ocultar, el contador de tiempo y editar ruletas. En el panel del streamer no se muestra
-  // (ya tiene la sección Ruleta).
+  // ---------------- ruletas y contador ----------------
+  // Ruletas guardadas (crear, editar, mostrar, girar, ocultar) y el contador de tiempo. En el panel del streamer
+  // (incrustada) no se muestran: allí ya tiene la sección Ruleta.
   const WCOLORS = ['#ff5f7e', '#ffb020', '#ffe14d', '#4fd67a', '#2ec5d3', '#4b8bff', '#8f6bff', '#e86bff', '#ff8a4c', '#2fbf9b', '#6d7bff', '#ff6bb0'];
-  let wh = { allowed: false, items: [], live: null, timer: null, offset: 0 }, whSel = '', whDraft = null, whDirty = false;
+  let wh = { allowed: false, items: [], live: null, timer: null, offset: 0, layout: null }, whSel = '', whDraft = null, whDirty = false;
   const embedded = document.body.classList.contains('embedded');
   function onWheels(m) {
     if ('allowed' in m) wh.allowed = m.allowed;
     if (m.items) wh.items = m.items;
     if (m.live !== undefined) wh.live = m.live;
     if (m.timer !== undefined) wh.timer = m.timer;
+    if (m.layout) wh.layout = m.layout;
     if (m.now) wh.offset = m.now - Date.now();
-    $('tab-wheel').hidden = embedded || !wh.allowed;
-    if (!wh.allowed && tab === 'wheel') document.querySelector('.tabs [data-tab="text"]').click();
-    if (!wh.items.some(w => w.id === whSel)) whSel = wh.live?.wheel?.id || wh.items[0]?.id || '';
+    const show = !embedded && wh.allowed;
+    $('nav-wheels').hidden = $('nav-timer').hidden = !show;
+    if (!show && section !== 'add') showSection('add');
     renderWheels();
+    renderPreview();
   }
   const fmt = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
   const parseTime = text => {
@@ -505,30 +601,42 @@
     while ((m = re.exec(s))) t += Number(m[1]) * (m[2].startsWith('h') ? 3600 : m[2].startsWith('m') ? 60 : 1);
     return sign * Math.round(t);
   };
-  const conic = w => {
+  // Trozos de la ruleta: empiezan arriba y van en el sentido del reloj (igual que en el stream).
+  const segments = w => {
     const total = w.options.reduce((s, o) => s + o.weight, 0) || 1;
     let a = 0;
-    return `conic-gradient(${w.options.map(o => { const b = a + (o.weight / total) * 360; const r = `${o.color} ${a}deg ${b}deg`; a = b; return r; }).join(',')})`;
+    return w.options.map(o => { const span = (o.weight / total) * 360; const s = { start: a, span, color: o.color }; a += span; return s; });
   };
+  const conic = w => `conic-gradient(${segments(w).map(s => `${s.color} ${s.start}deg ${s.start + s.span}deg`).join(',')})`;
   const curWheel = () => wh.items.find(w => w.id === whSel) || null;
   function renderWheels() {
     $('wh-denied').hidden = wh.allowed;
     $('wh-ui').hidden = !wh.allowed;
-    const sel = $('wh-sel');
     if (!wh.items.some(w => w.id === whSel)) whSel = wh.live?.wheel?.id && wh.items.some(w => w.id === wh.live.wheel.id) ? wh.live.wheel.id : wh.items[0]?.id || '';
-    sel.innerHTML = wh.items.length ? wh.items.map(w => `<option value="${esc(w.id)}" ${w.id === whSel ? 'selected' : ''}>${w.kind === 'time' ? '⏱ ' : ''}${esc(w.name)}</option>`).join('') : '<option value="">No hay ruletas</option>';
+    const liveId = wh.live?.visible ? wh.live.wheel?.id : '';
+    $('wh-list').innerHTML = wh.items.length ? wh.items.map(w => `<button class="wh-item ${w.id === whSel ? 'sel' : ''}" data-id="${esc(w.id)}">
+        <span class="sw" style="background:${conic(w)}"></span>
+        <span class="meta"><b>${w.kind === 'time' ? '⏱ ' : ''}${esc(w.name)}</b><small>${w.options.length} opciones${w.by ? ` · creada por ${esc(w.by)}` : ''}</small></span>
+        ${w.id === liveId ? '<span class="live">EN VIVO</span>' : ''}</button>`).join('')
+      : '<p class="small muted">Todavía no hay ruletas. Crea una.</p>';
     const w = curWheel();
-    $('wh-mini').style.background = w ? conic(w) : '#222';
-    const l = wh.live;
-    const st = $('wh-state');
-    if (!l?.visible) st.textContent = 'Oculta';
-    else if (l.result) st.innerHTML = `Resultado: <span class="wh-result" style="color:${esc(l.result.color)}">${esc(l.result.label)}</span>`;
-    else if (l.spin) st.textContent = `Girando «${l.wheel?.name || ''}»…`;
-    else st.textContent = `En pantalla: ${l.wheel?.name || ''}`;
+    $('wh-current').hidden = !w;
+    if (w) $('wh-cur-name').textContent = `${w.kind === 'time' ? '⏱ ' : ''}${w.name}`;
+    const l = wh.live, st = $('wh-state');
+    const mine = l?.visible && l.wheel?.id === whSel;
+    if (!mine) { st.textContent = l?.visible ? 'Otra en pantalla' : 'Oculta'; st.className = 'pill'; }
+    else if (l.result) { st.textContent = `Salió: ${l.result.label}`; st.className = 'pill ok'; }
+    else if (l.spin) { st.textContent = 'Girando…'; st.className = 'pill ok'; }
+    else { st.textContent = 'En pantalla'; st.className = 'pill ok'; }
     renderTimer();
     // El editor no se pisa mientras alguien lo está tocando.
     if (!whDirty || !whDraft || whDraft.id !== whSel) { whDraft = w ? JSON.parse(JSON.stringify(w)) : null; whDirty = false; renderEditor(); }
   }
+  $('wh-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-id]');
+    if (!b) return;
+    whSel = b.dataset.id; whDirty = false; renderWheels();
+  });
   function timerLeft() {
     const t = wh.timer;
     if (!t?.visible) return null;
@@ -537,10 +645,20 @@
   }
   function renderTimer() {
     const t = wh.timer, left = timerLeft();
-    $('tm-time').textContent = left == null ? '--:--:--' : t.finished ? '¡Tiempo!' : fmt(left) + (t.running ? '' : ' ⏸');
+    const big = $('tm-time');
+    big.textContent = left == null ? '--:--:--' : t.finished ? '¡Tiempo!' : fmt(left);
+    big.className = `timer-big${t?.visible && !t.running && !t.finished ? ' paused' : ''}${t?.finished ? ' done' : ''}`;
+    $('tm-sub').textContent = !t?.visible ? 'Sin contador: suma tiempo o gira una ruleta de tiempo' : t.finished ? 'Llegó a cero' : t.running ? (t.label ? `Corriendo · ${t.label}` : 'Corriendo') : t.started === false ? 'Preparado: pulsa Empezar' : 'En pausa';
     $('tm-toggle').textContent = t?.visible && !t.running && !t.finished ? (t.started === false ? '▶ Empezar' : '▶ Seguir') : '⏸ Pausar';
     $('tm-toggle').disabled = !t?.visible || t.finished;
     $('tm-stop').disabled = !t?.visible;
+    // resumen en la cabecera de la vista previa
+    const chips = [];
+    if (wh.live?.visible) chips.push(`<span class="chip on">🎡 ${esc(wh.live.wheel?.name || 'Ruleta')}${wh.live.result ? `: ${esc(wh.live.result.label)}` : wh.live.spin ? ' · girando' : ''}</span>`);
+    if (left != null) chips.push(`<span class="chip ${left <= 10 && t.running ? 'hot' : 'on'}">⏱ ${t.finished ? '¡Tiempo!' : fmt(left)}</span>`);
+    $('live-chips').innerHTML = chips.join('');
+    const pt = $('pv-layer').querySelector('.pv-timer b');
+    if (pt) pt.textContent = left == null ? '' : t.finished ? '00:00:00' : fmt(left);
   }
   setInterval(() => { if (wh.timer?.visible && wh.timer.running) renderTimer(); }, 500);
   function renderEditor() {
@@ -562,28 +680,29 @@
       </div>`;
     }).join('');
   }
-  $('wh-sel').onchange = e => { whSel = e.target.value; whDirty = false; renderWheels(); };
   document.querySelectorAll('[data-wh]').forEach(b => b.onclick = () => {
     if (!whSel && b.dataset.wh !== 'hide') { toast('No hay ruletas.', true); return; }
     act({ a: 'wheel', action: b.dataset.wh, id: whSel }).catch(() => {});
   });
-  $('tm-toggle').onclick = () => act({ a: 'timer', action: wh.timer?.running ? 'pause' : 'resume' }).catch(() => {});
-  $('tm-stop').onclick = () => act({ a: 'timer', action: 'stop' }).catch(() => {});
-  document.querySelectorAll('[data-tm-add]').forEach(b => b.onclick = () => act({ a: 'timer', action: 'add', t: b.dataset.tmAdd }).catch(() => {}));
+  // El tiempo va en «sec» (en los mensajes remotos «t» es la clave del moderador).
+  const timerAct = (action, sec) => act({ a: 'timer', action, sec: sec == null ? '' : String(sec) }).catch(() => {});
+  $('tm-toggle').onclick = () => timerAct(wh.timer?.running ? 'pause' : 'resume');
+  $('tm-stop').onclick = () => { if (confirm('¿Quitar el contador de la pantalla?')) timerAct('stop'); };
+  document.querySelectorAll('[data-tm-add]').forEach(b => b.onclick = () => timerAct('add', b.dataset.tmAdd));
   // Tiempo personalizado: «Sumar»/«Restar» acumulan; «Reiniciar» borra lo acumulado y empieza de cero.
   const customSec = () => {
     const s = Math.abs(parseTime($('tm-value').value) ?? 0); // un número solo son minutos
     if (!s) toast('Escribe un tiempo, por ejemplo 00:05:00 o 10 min.', true);
     return s;
   };
-  $('tm-plus').onclick = () => { const s = customSec(); if (s) act({ a: 'timer', action: 'add', t: String(s) }).catch(() => {}); };
-  $('tm-minus').onclick = () => { const s = customSec(); if (s) act({ a: 'timer', action: 'add', t: String(-s) }).catch(() => {}); };
+  $('tm-plus').onclick = () => { const s = customSec(); if (s) timerAct('add', s); };
+  $('tm-minus').onclick = () => { const s = customSec(); if (s) timerAct('add', -s); };
   $('tm-value').addEventListener('keydown', e => { if (e.key === 'Enter') $('tm-plus').click(); });
   $('tm-set').onclick = () => {
     const s = customSec();
     if (!s) return;
     if (wh.timer?.visible && !wh.timer.finished && !confirm('¿Borrar el tiempo acumulado y empezar de cero con este tiempo?')) return;
-    act({ a: 'timer', action: 'set', t: String(s) }).catch(() => {});
+    timerAct('set', s);
   };
   const dirty = () => { whDirty = true; };
   $('we-name').oninput = e => { whDraft.name = e.target.value; dirty(); };
@@ -631,7 +750,67 @@
   $('wh-new').onclick = newWheel(false);
   $('wh-new-time').onclick = newWheel(true);
 
+  // ---- la ruleta y el contador dibujados en la vista previa, donde salen en el stream ----
+  const anchor = (pos, w, h, m = 40) => {
+    const col = pos?.[1] || 'c', row = pos?.[0] || 'c';
+    return {
+      x: col === 'l' ? m : col === 'r' ? W - w - m : (W - w) / 2,
+      y: row === 't' ? m : row === 'b' ? H - h - m : row === 'm' ? (H - h) / 2 : (H - h) / 2
+    };
+  };
+  let pvRot = 0, pvSpinId = '', pvAnim = 0;
+  function renderPreview() {
+    const layer = $('pv-layer');
+    const l = wh.live, lay = wh.layout || { position: 'cc', scale: 1, timer: { position: 'tc', scale: 1 } };
+    // ruleta
+    let el = layer.querySelector('.pv-wheel');
+    if (!el) { el = document.createElement('div'); el.className = 'pv-wheel hidden'; el.innerHTML = '<div class="pv-name"></div><div class="pv-disc"></div><div class="pv-ptr"></div><div class="pv-result" hidden></div>'; layer.appendChild(el); }
+    const w = l?.wheel;
+    el.classList.toggle('hidden', !l?.visible || !w);
+    if (w) {
+      const sc = lay.scale || 1, p = anchor(lay.position, 640 * sc, 760 * sc);
+      el.style.left = `${p.x}px`; el.style.top = `${p.y + 120 * sc}px`; el.style.scale = sc; el.style.transformOrigin = '0 0';
+      el.querySelector('.pv-name').textContent = w.name;
+      const disc = el.querySelector('.pv-disc');
+      disc.style.background = conic(w);
+      const res = el.querySelector('.pv-result');
+      res.hidden = !l.result;
+      if (l.result) { res.textContent = l.result.label; res.style.color = l.result.color; }
+      if (l.spin && l.spin.id !== pvSpinId) {
+        // mismo cálculo que el stream: la aguja termina en la opción ganadora
+        pvSpinId = l.spin.id;
+        const seg = segments(w)[l.spin.index];
+        if (seg) {
+          const target = seg.start + seg.span * l.spin.offset, r0 = pvRot, base = r0 + l.spin.turns * 360;
+          const final = base + ((((-target - base) % 360) + 360) % 360);
+          const start = performance.now() + l.spin.delayMs - (Date.now() + wh.offset - l.spin.at), dur = l.spin.durationMs;
+          cancelAnimationFrame(pvAnim);
+          const step = now => {
+            const t = now - start;
+            if (t >= dur) { pvRot = final; disc.style.rotate = `${pvRot}deg`; return; }
+            if (t > 0) { const e = 1 - Math.pow(1 - t / dur, 4); disc.style.rotate = `${r0 + (final - r0) * e}deg`; }
+            pvAnim = requestAnimationFrame(step);
+          };
+          pvAnim = requestAnimationFrame(step);
+        }
+      } else if (!l.spin) disc.style.rotate = `${pvRot}deg`;
+    }
+    // contador
+    let te = layer.querySelector('.pv-timer');
+    const t = wh.timer;
+    if (t?.visible) {
+      if (!te) { te = document.createElement('div'); te.className = 'pv-timer'; te.innerHTML = '<small></small><b></b>'; layer.appendChild(te); }
+      const sc = lay.timer?.scale || 1, p = anchor(lay.timer?.position || 'tc', 520 * sc, 150 * sc, 30);
+      te.style.left = `${p.x}px`; te.style.top = `${p.y}px`; te.style.scale = sc; te.style.transformOrigin = '0 0';
+      te.querySelector('small').textContent = t.label || '';
+      te.querySelector('small').hidden = !t.label;
+      te.classList.toggle('paused', !t.running);
+    } else te?.remove();
+    renderTimer();
+  }
+
   fit();
+  try { const s = localStorage.getItem('modSection'); if (s && s !== 'add') setTimeout(() => { if (!$('nav-' + (s === 'wheels' ? 'wheels' : 'timer')).hidden) showSection(s); }, 1500); } catch { /* */ }
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   if (remote) $('upload-note').textContent = 'PNG, GIF, WEBP o JPG de hasta 700 KB.';
   if (!remote && !local) { setStatus('Sin enlace', 'bad'); gate('<h2>Falta tu enlace de moderador</h2><p class="muted">Abre el enlace completo que te dio el streamer.</p>'); return; }

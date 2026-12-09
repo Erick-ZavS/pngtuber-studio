@@ -1,4 +1,5 @@
 import { plainText } from './chat.js';
+import { MASCOT_GESTURES } from '../public/shared/defaults.js';
 
 // Funciones que reaccionan al chat de Twitch y Kick:
 //  - Comandos del bot de música
@@ -36,7 +37,8 @@ export class ChatFeatures {
 
   onMessage(m) {
     const c = this.deps.cfg().chat;
-    this.log.push({ platform: m.platform, user: m.user, color: m.color, parts: m.parts, at: Date.now() });
+    this.deps.games?.onChat(m);
+    this.log.push({ platform: m.platform, user: m.user, color: m.color, parts: m.parts, roles: m.roles || {}, at: Date.now() });
     if (this.log.length > 60) this.log.shift();
     this.deps.broadcast({ type: 'chatMessage', message: this.log[this.log.length - 1] });
     for (const p of m.parts) {
@@ -52,7 +54,29 @@ export class ChatFeatures {
     const [first = '', ...rest] = text.split(/\s+/);
     const command = first.toLowerCase();
     if (command.startsWith('!') && this.deps.music?.onCommand(command, rest.join(' '), m)) return;
+    if (command.startsWith('!') && this.deps.games?.onCommand(command, rest, m)) return;
+    if (c.mascot.enabled && command === c.mascot.command) { this.mascotCommand(rest[0], m, c.mascot); return; }
     if (c.streak.enabled) this.trackStreak(m, c.streak);
+  }
+
+  // «!mascota baila»: la mascota hace ese gesto (sin nombre, uno al azar). Con espera por persona.
+  mascotCommand(word, m, cfg) {
+    const now = Date.now(), who = String(m.user || '').toLowerCase();
+    this.mascotCd ??= new Map();
+    if (now - (this.mascotCd.get(who) || 0) < cfg.cooldownSec * 1000) return;
+    if (now - (this.mascotCd.get('*') || 0) < 1500) return;
+    const plain = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    const w = plain(word);
+    const g = w ? MASCOT_GESTURES.find(x => x.names.some(n => plain(n) === w)) : MASCOT_GESTURES[Math.floor(Math.random() * MASCOT_GESTURES.length)];
+    if (!g) {
+      if (!this.mascotHelpAt || now - this.mascotHelpAt > 60000) {
+        this.mascotHelpAt = now;
+        this.deps.reply(m.platform, `Gestos: ${MASCOT_GESTURES.map(x => x.names[0]).join(', ')}`);
+      }
+      return;
+    }
+    this.mascotCd.set(who, now); this.mascotCd.set('*', now);
+    this.deps.broadcast({ type: 'mascot', gesture: g.id, user: m.user });
   }
 
   trackStreak(m, cfg) {

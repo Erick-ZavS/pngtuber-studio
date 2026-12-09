@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Onda Studio · Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Press+Start+2P&family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    html, body { margin: 0; background: transparent; overflow: hidden; }
+    html.demo-bg { background: linear-gradient(135deg, #2b3550, #1c2233 60%, #3a2c4f); }
+    .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font-family: Poppins, 'Segoe UI', sans-serif; }
+    .col { position: absolute; display: flex; gap: var(--gap, 12px); width: var(--w, 520px); font-size: var(--fs, 24px); }
+    .col.r-b { bottom: 40px; flex-direction: column; justify-content: flex-end; }
+    .col.r-t { top: 40px; flex-direction: column-reverse; justify-content: flex-end; }
+    .col.r-m { top: 50%; translate: 0 -50%; flex-direction: column; justify-content: flex-end; max-height: 900px; }
+    .col.c-l { left: 40px; align-items: flex-start; } .col.c-r { right: 40px; align-items: flex-end; } .col.c-c { left: 50%; margin-left: calc(var(--w, 520px) / -2); align-items: center; }
+    .msg { position: relative; max-width: 100%; box-sizing: border-box; line-height: 1.35; overflow-wrap: anywhere; color: #fff; }
+    .msg .head { display: flex; align-items: center; gap: .35em; font-weight: 800; }
+    .msg .name { color: var(--uc, #a396ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .msg .badge { display: inline-grid; place-items: center; height: 1.05em; min-width: 1.05em; padding: 0 .2em; border-radius: .3em; font-size: .62em; font-weight: 800; color: #fff; }
+    .b-broadcaster { background: #e91916; } .b-mod { background: #00ad03; } .b-vip { background: #e005b9; } .b-sub { background: #8205b4; }
+    .plat { width: .9em; height: .9em; flex: none; }
+    .msg .text img { height: 1.6em; vertical-align: -.45em; margin: 0 .05em; }
+    .msg.out { animation: var(--out, fade-out) .6s ease-in forwards !important; }
+    @keyframes fade-out { to { opacity: 0; transform: translateY(-10px) scale(.96); } }
+
+    /* ---------- 1. Cristal ---------- */
+    .s-glass .msg { padding: .55em .85em; border-radius: .7em; background: rgba(18, 16, 32, .55); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 10px 30px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.12); animation: glass-in .55s cubic-bezier(.16,1,.3,1) both; }
+    .s-glass .msg::before { content: ''; position: absolute; left: 0; top: .6em; bottom: .6em; width: 4px; border-radius: 4px; background: var(--uc); }
+    .s-glass .msg .head { font-size: .78em; margin-bottom: .1em; }
+    .s-glass .c-r .msg::before { left: auto; right: 0; }
+    @keyframes glass-in { from { opacity: 0; transform: translateX(var(--from, -40px)); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+    /* ---------- 2. Burbujas ---------- */
+    .s-bubbles .msg { display: flex; flex-direction: column; align-items: flex-start; animation: bub-in .6s cubic-bezier(.3,1.7,.5,1) both; transform-origin: 0 100%; }
+    .s-bubbles .c-r .msg { align-items: flex-end; transform-origin: 100% 100%; }
+    .s-bubbles .msg .head { font-size: .72em; padding: 0 .9em .2em; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+    .s-bubbles .msg .text { padding: .5em .95em; border-radius: 1.2em 1.2em 1.2em .35em; background: #fff; color: #1b1530; font-weight: 600;
+      box-shadow: 0 8px 22px rgba(0,0,0,.28), inset 0 -3px 0 color-mix(in srgb, var(--uc) 35%, transparent); border: 3px solid var(--uc); }
+    .s-bubbles .c-r .msg .text { border-radius: 1.2em 1.2em .35em 1.2em; }
+    @keyframes bub-in { 0% { opacity: 0; transform: scale(.3) translateY(30px); } 100% { opacity: 1; transform: none; } }
+
+    /* ---------- 3. Neón ---------- */
+    .s-neon .msg { padding: .5em .85em; border-radius: .5em; background: rgba(8, 6, 20, .82); border: 2px solid var(--uc);
+      box-shadow: 0 0 10px var(--uc), 0 0 26px color-mix(in srgb, var(--uc) 55%, transparent), inset 0 0 14px color-mix(in srgb, var(--uc) 35%, transparent);
+      animation: neon-in .9s steps(1) both, neon-pulse 3s ease-in-out .9s infinite; }
+    .s-neon .msg .name { color: #fff; text-shadow: 0 0 6px var(--uc), 0 0 14px var(--uc); }
+    .s-neon .msg .head { font-size: .78em; text-transform: uppercase; letter-spacing: .06em; }
+    .s-neon .msg .text { text-shadow: 0 0 8px rgba(255,255,255,.35); }
+    @keyframes neon-in { 0% { opacity: 0; } 10% { opacity: 1; } 20% { opacity: .2; } 30% { opacity: 1; } 42% { opacity: .4; } 50%, 100% { opacity: 1; } }
+    @keyframes neon-pulse { 50% { box-shadow: 0 0 6px var(--uc), 0 0 14px color-mix(in srgb, var(--uc) 40%, transparent), inset 0 0 8px color-mix(in srgb, var(--uc) 25%, transparent); } }
+
+    /* ---------- 4. Mínimo ---------- */
+    .s-minimal .msg { display: block; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,.85), 0 0 12px rgba(0,0,0,.6); animation: min-in .45s ease-out both; }
+    .s-minimal .msg .head { display: inline-flex; margin-right: .4em; }
+    .s-minimal .msg .text { display: inline; }
+    .s-minimal .msg .name::after { content: ':'; color: #fff; }
+    @keyframes min-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+    /* ---------- 5. Retro (8 bits) ---------- */
+    .s-retro .col { font-family: 'Press Start 2P', monospace; font-size: calc(var(--fs, 24px) * .62); }
+    .s-retro .msg { padding: .9em 1em; background: #1d1a3a; border: 4px solid #fff; box-shadow: 6px 6px 0 #000, inset -4px -4px 0 #0f0c26; image-rendering: pixelated;
+      animation: retro-in .35s steps(4) both; line-height: 1.7; }
+    .s-retro .msg .head { margin-bottom: .6em; }
+    .s-retro .msg .name { color: var(--uc); }
+    .s-retro .msg .badge { border-radius: 0; font-size: .8em; }
+    .s-retro .msg .text { color: #f8f4d8; }
+    .s-retro .msg .text .typed { display: inline; }
+    .s-retro .msg .text img { height: 2.2em; vertical-align: -.8em; }
+    @keyframes retro-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+    /* ---------- 6. Pegatinas ---------- */
+    .s-sticker .col { font-family: 'Baloo 2', Poppins, sans-serif; font-size: calc(var(--fs, 24px) * 1.05); }
+    .s-sticker .msg { padding: .45em .9em .55em; border-radius: .9em; background: color-mix(in srgb, var(--uc) 22%, #fffaf2); color: #2a2140; font-weight: 600;
+      border: 4px solid #fff; box-shadow: 0 6px 0 rgba(0,0,0,.18), 0 12px 24px rgba(0,0,0,.25); rotate: var(--tilt, -1.5deg);
+      animation: stick-in .7s cubic-bezier(.3,1.6,.5,1) both; }
+    .s-sticker .msg .name { color: color-mix(in srgb, var(--uc) 70%, #000); }
+    .s-sticker .msg .head { font-size: .8em; }
+    .s-sticker .msg .text { line-height: 1.25; }
+    @keyframes stick-in { 0% { opacity: 0; transform: scale(1.6) rotate(12deg); } 60% { opacity: 1; transform: scale(.95) rotate(-2deg); } 100% { transform: none; } }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage"><div class="col" id="col"></div></div>
+  <script type="module" src="/chat.js"></script>
+</body>
+</html>

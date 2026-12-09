@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="112" height="112"><defs><linearGradient id="bgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc2e2"/><stop offset="1" stop-color="#e86bff"/></linearGradient>
+<radialGradient id="shine" cx=".3" cy=".2" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<rect x="2" y="2" width="108" height="108" rx="30" fill="url(#bgg)"/><rect x="2" y="2" width="108" height="108" rx="30" fill="url(#shine)"/><svg x="14" y="18" width="52" height="52" viewBox="0 0 200 200" >
+<defs><radialGradient id="corazong" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9cc4"/><stop offset=".55" stop-color="#ff3d86"/><stop offset="1" stop-color="#c3105a"/></radialGradient></defs>
+<path d="M100 176 C60 146 20 116 20 76 C20 46 42 28 66 28 C82 28 94 36 100 50 C106 36 118 28 134 28 C158 28 180 46 180 76 C180 116 140 146 100 176Z" fill="url(#corazong)" stroke="#8e0b44" stroke-width="5" stroke-linejoin="round"/>
+<ellipse cx="62" cy="62" rx="16" ry="10" fill="#fff" fill-opacity=".7" transform="rotate(-35 62 62)"/></svg>
+<svg x="52" y="40" width="48" height="48" viewBox="0 0 200 200" >
+<defs><radialGradient id="corazong" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9cc4"/><stop offset=".55" stop-color="#ff3d86"/><stop offset="1" stop-color="#c3105a"/></radialGradient></defs>
+<path d="M100 176 C60 146 20 116 20 76 C20 46 42 28 66 28 C82 28 94 36 100 50 C106 36 118 28 134 28 C158 28 180 46 180 76 C180 116 140 146 100 176Z" fill="url(#corazong)" stroke="#8e0b44" stroke-width="5" stroke-linejoin="round"/>
+<ellipse cx="62" cy="62" rx="16" ry="10" fill="#fff" fill-opacity=".7" transform="rotate(-35 62 62)"/></svg>
+<svg x="26" y="60" width="36" height="36" viewBox="0 0 200 200" >
+<defs><radialGradient id="corazong" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9cc4"/><stop offset=".55" stop-color="#ff3d86"/><stop offset="1" stop-color="#c3105a"/></radialGradient></defs>
+<path d="M100 176 C60 146 20 116 20 76 C20 46 42 28 66 28 C82 28 94 36 100 50 C106 36 118 28 134 28 C158 28 180 46 180 76 C180 116 140 146 100 176Z" fill="url(#corazong)" stroke="#8e0b44" stroke-width="5" stroke-linejoin="round"/>
+<ellipse cx="62" cy="62" rx="16" ry="10" fill="#fff" fill-opacity=".7" transform="rotate(-35 62 62)"/></svg>
+</svg>

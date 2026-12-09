@@ -8,6 +8,8 @@ const q = new URLSearchParams(location.search);
 const showWidget = q.get('widget') !== '0';
 const withAudio = q.get('audio') !== '0';
 const $ = id => document.getElementById(id);
+const PAUSE_HIDE_MS = 60_000;
+let pauseHide = null, pausedKey = '';
 let player = null, ready = false, state = null, loadedId = null, reportedDuration = null;
 
 const W = 1920, H = 1080;
@@ -39,8 +41,17 @@ function widget() {
   const scale = Number(q.get('scale')) || w.scale || 1;
   $('np-wrap').className = `np-wrap pos-${pos}`;
   $('np-wrap').style.scale = scale;
+  // En pausa más de 1 minuto la tarjeta se va desvaneciendo; vuelve al reanudar o cambiar de canción.
+  const paused = !!state?.paused && !!cur;
+  if (!paused) { clearTimeout(pauseHide); pauseHide = null; pausedKey = ''; $('np').classList.remove('idle'); }
+  else if (pausedKey !== cur.id) {
+    pausedKey = cur.id;
+    clearTimeout(pauseHide);
+    $('np').classList.remove('idle');
+    pauseHide = setTimeout(() => $('np').classList.add('idle'), PAUSE_HIDE_MS);
+  }
   $('np').classList.toggle('show', showWidget && w.show !== false && !!cur);
-  $('np').classList.toggle('paused', !!state?.paused);
+  $('np').classList.toggle('paused', paused);
   if (!cur) return;
   const img = `https://i.ytimg.com/vi/${cur.videoId}/mqdefault.jpg`;
   if ($('np-img').getAttribute('src') !== img) { $('np-img').src = img; $('np-bar').style.width = '0'; }

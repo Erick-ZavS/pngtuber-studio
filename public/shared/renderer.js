@@ -82,7 +82,8 @@ export class AvatarView {
     }
     if (!pinned) return;
     const b = document.createElement('div');
-    b.className = `pt-bubble pos-${opts.position || 'top'}`;
+    const pos = opts.position || 'auto';
+    b.className = `pt-bubble pos-${pos === 'auto' ? this.autoSide() : pos}`;
     b.style.setProperty('--bs', String(opts.scale || 1));
     if (opts.showUser !== false && pinned.user) {
       const u = document.createElement('div');
@@ -104,10 +105,25 @@ export class AvatarView {
     b.appendChild(t);
     this.el.appendChild(b);
     this.bubble = b;
+    // En automático el globo cambia de lado si el avatar se mueve (por ejemplo la mascota caminando).
+    clearInterval(this.bubbleSideTimer);
+    if (pos === 'auto') this.bubbleSideTimer = setInterval(() => {
+      if (this.bubble !== b) return;
+      const side = this.autoSide();
+      if (!b.classList.contains(`pos-${side}`)) b.className = `pt-bubble pos-${side} swap`;
+    }, 300);
+  }
+
+  // Hacia dónde sale el globo en automático: hacia el centro de la pantalla.
+  autoSide() {
+    const r = this.el.getBoundingClientRect(), vw = innerWidth || 1;
+    const cx = (r.left + r.width / 2) / vw;
+    return cx > 0.6 ? 'left' : cx < 0.4 ? 'right' : 'top';
   }
 
   destroy() {
     clearTimeout(this.tempTimer);
+    clearInterval(this.bubbleSideTimer);
     views.delete(this);
     this.ro.disconnect();
     this.el.remove();
@@ -115,6 +131,8 @@ export class AvatarView {
 
   setAvatar(avatar) {
     this.avatar = avatar;
+    // Invisible: no se dibuja, pero el globo, los golpes y las reacciones siguen funcionando.
+    this.el.classList.toggle('pt-invisible', !!avatar?.invisible);
     this.fxCfg = fillDefaults(structuredClone(avatar?.effects || {}), structuredClone(DEFAULT_EFFECTS));
     this.layout = fillDefaults(structuredClone(avatar?.layout || {}), structuredClone(DEFAULT_LAYOUT));
     const ms = Math.max(0, this.fxCfg.transitionMs);

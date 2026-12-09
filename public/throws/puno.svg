@@ -1,22 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">
-<!-- Puño de guante (nudillos hacia la derecha). Se usa para el golpe. -->
+<!-- Puño de guante de dibujo animado (nudillos hacia la derecha). Se usa para el golpe. -->
 <defs>
-  <linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e0f7"/></linearGradient>
-  <linearGradient id="c" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b9b0ff"/><stop offset="1" stop-color="#7c6cff"/></linearGradient>
+  <linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#f1eefc"/><stop offset="1" stop-color="#d9d3f3"/></linearGradient>
+  <linearGradient id="c" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c3b9ff"/><stop offset=".55" stop-color="#8a78ff"/><stop offset="1" stop-color="#6450e6"/></linearGradient>
+  <radialGradient id="sh" cx=".4" cy=".95" r=".7"><stop offset="0" stop-color="#7c6cff" stop-opacity=".25"/><stop offset="1" stop-color="#7c6cff" stop-opacity="0"/></radialGradient>
 </defs>
-<g stroke="#1b1530" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<g stroke="#1d1734" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round" fill="url(#g)">
   <!-- cuerpo del puño -->
-  <rect x="38" y="24" width="120" height="106" rx="36" fill="url(#g)"/>
-  <!-- dedos doblados (nudillos) -->
-  <rect x="118" y="22" width="62" height="28" rx="14" fill="url(#g)"/>
-  <rect x="122" y="48" width="64" height="28" rx="14" fill="url(#g)"/>
-  <rect x="120" y="74" width="62" height="28" rx="14" fill="url(#g)"/>
-  <rect x="114" y="100" width="56" height="26" rx="13" fill="url(#g)"/>
-  <!-- pulgar cruzado -->
-  <path d="M66 88 Q70 74 92 74 L128 76 Q142 78 140 92 Q138 104 124 104 L88 104 Q68 104 66 88 Z" fill="url(#g)"/>
+  <path d="M48 40 C58 22 92 16 124 20 C150 23 168 30 176 46 C186 66 186 96 176 114 C166 132 138 138 110 136 C80 134 56 130 48 114 C40 98 40 56 48 40 Z"/>
+  <!-- dedos doblados: cuatro nudillos redondos -->
+  <path d="M140 22 C160 20 182 26 184 40 C186 52 172 56 156 54 C142 52 134 44 136 34 Z"/>
+  <path d="M146 52 C168 50 190 56 190 70 C190 84 172 86 156 84 C142 82 136 72 138 62 Z"/>
+  <path d="M144 82 C166 82 186 88 184 102 C182 114 166 116 152 114 C138 112 132 102 136 92 Z"/>
+  <path d="M136 110 C154 112 170 118 166 130 C162 140 146 140 134 136 C122 132 120 120 126 114 Z"/>
+  <!-- pulgar cruzado por delante -->
+  <path d="M72 94 C74 80 92 76 112 78 L134 80 C148 82 150 100 138 104 C126 108 108 108 92 108 C78 108 70 104 72 94 Z"/>
   <!-- puño del guante -->
-  <rect x="4" y="32" width="42" height="92" rx="14" fill="url(#c)"/>
+  <path d="M6 48 C6 38 14 34 26 34 L42 34 C52 34 56 42 56 52 L56 116 C56 126 50 132 40 132 L24 132 C12 132 6 126 6 116 Z" fill="url(#c)"/>
+  <path d="M38 36 C46 62 46 104 38 130" fill="none" stroke-width="4"/>
 </g>
-<path d="M14 44 L14 112" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-linecap="round"/>
-<path d="M150 30 L168 30" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+<path d="M50 112 C60 132 100 138 130 132 C110 128 76 124 50 112 Z" fill="url(#sh)"/>
+<g fill="none" stroke="#1d1734" stroke-width="3.5" stroke-linecap="round" opacity=".38">
+  <path d="M76 46 C86 42 100 42 112 46"/><path d="M74 62 C86 59 100 59 114 62"/>
+</g>
+<g fill="none" stroke="#fff" stroke-linecap="round">
+  <path d="M60 40 C72 28 94 24 116 26" stroke-width="5" opacity=".9"/>
+  <path d="M150 30 C160 28 170 30 176 36" stroke-width="4" opacity=".85"/>
+  <path d="M156 60 C166 58 176 60 182 66" stroke-width="3.5" opacity=".7"/>
+  <path d="M16 50 L16 114" stroke-width="5" opacity=".45"/>
+</g>
 </svg>

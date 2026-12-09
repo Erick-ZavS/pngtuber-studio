@@ -141,14 +141,16 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - **Stickers propios**: tu biblioteca de imágenes y GIF, a mano para ti y tus moderadores.
 - Cada moderador tiene su propio enlace. Si le quitas o le cambias el enlace, pierde el acceso al momento.
 - Para que entren desde fuera de tu PC hace falta el [receptor en internet](relay/README.md) (el mismo de Kick; si ya lo tenías, vuelve a publicarlo con `npx wrangler deploy` para añadir esta función). El receptor solo reenvía; tu app comprueba cada enlace.
-- **Racha de emotes**: si varias personas mandan el mismo emote seguido en el chat aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti. Cuenta cada emote y emoji de un mensaje (por ejemplo «😂😂😂» suma 3), con un máximo por mensaje que eliges.
-- **Ruletas para moderadores**: si lo permites (Chat → Pantalla de moderadores), tus moderadores tienen una pestaña **Ruleta** en su enlace para mostrar, girar y ocultar las ruletas, manejar el contador de tiempo y crear o editar ruletas. Hay que volver a publicar el receptor en internet (`npx wrangler deploy` en la carpeta `relay`) para que les aparezca.
+- **Racha de emotes**: si varias personas mandan el mismo emote seguido en el chat aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti. Cuenta cada emote y emoji de un mensaje (por ejemplo «😂😂😂» suma 3), con un máximo por mensaje que eliges. Eliges en qué lado de la pantalla sale y su tamaño.
+- La página de los moderadores está ordenada en tres secciones: **Añadir** (textos, stickers, emotes e imágenes), **Ruletas** y **Contador**. Su vista previa muestra también la ruleta (girando igual que en el stream) y el contador donde salen en pantalla.
+- **Ruletas para moderadores**: si lo permites (Chat → Pantalla de moderadores), tus moderadores pueden mostrar, girar y ocultar las ruletas, manejar el contador de tiempo y **crear sus propias ruletas** (se guardan con su nombre, «creada por…»). Hay que volver a publicar el receptor en internet (`npx wrangler deploy` en la carpeta `relay`) para que les aparezca.
 
 **Música** (fuente de navegador `/music.html`, con «Controlar audio mediante OBS»)
 - `!sr canción o enlace` busca en YouTube y la añade a la cola. `!skip` salta (tú, los mods y quien la pidió al instante; el resto vota), `!cola`, `!cancion` y `!quitar`.
 - Desde el panel: añadir, pausar, saltar, reordenar, quitar, volumen y límites (canciones por persona, duración máxima, votos).
 - Canciones bloqueadas: algunos autores (sobre todo los videos oficiales de discográficas) no permiten reproducirlos fuera de YouTube, y eso no se puede saltar con el reproductor oficial. Al buscar, Onda Studio descarta esos videos y elige otra versión de la canción; si aun así YouTube la bloquea al reproducir, prueba sola con otra versión (hasta 3) y, si ninguna sirve, pasa a la siguiente y avisa.
 - Tarjeta elegante «sonando ahora» con miniatura, título y progreso: eliges en el panel su posición (esquinas, lados, arriba o abajo al centro) y su tamaño. `?widget=0` deja solo el audio y `/music.html?audio=0` muestra solo la tarjeta (para ponerla en otra escena).
+- Si la música está en pausa más de 1 minuto, la tarjeta se desvanece; vuelve al reanudar.
 - El bot responde en el chat de Twitch. Si ya habías iniciado sesión antes de esta versión, vuelve a iniciar sesión en Conexiones → Twitch para darle el permiso de chat. En Kick solo se lee el chat.
 
 **Ruleta** (pestaña Chat → Ruleta, fuente de navegador `/wheel.html`, 1920×1080)
@@ -163,7 +165,20 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - Lee en voz alta los mensajes del chat de Twitch y Kick con las voces de Windows. Puedes elegir si lee el nombre de quien escribe (y el formato, por ejemplo `{user} dice: {message}`), la voz, la velocidad y el volumen.
 - No lee comandos (`!sr`…), ni enlaces, ni los bots de la lista; acorta las risas y las letras repetidas, y tiene un máximo de letras por mensaje. Puedes limitarla a subs y VIP o a mods, y saltar o vaciar la cola desde el panel.
 - **Mascota**: cualquier avatar con «Reacciona a: **La voz del chat (mascota)**» mueve la boca al ritmo de la voz. Incluye a **Lorito** de ejemplo.
-- **Comentario fijado**: pulsa 📌 en un mensaje del chat (o escribe uno) y la mascota lo muestra en un **globo de texto** hasta que lo quites. Eliges dónde sale el globo, su tamaño y si se ve quién lo escribió.
+- **Comentario fijado**: pulsa 📌 en un mensaje del chat (o escribe uno) y la mascota lo muestra en un **globo de texto** hasta que lo quites. Eliges dónde sale el globo (en **Automático** sale hacia el centro de la pantalla: si la mascota está a la derecha, el globo sale a la izquierda), su tamaño y si se ve quién lo escribió.
+- **Mascota viva**: puede **pasear** por la parte de abajo de la pantalla con animación de caminar, explorar, mirar a los lados y dar saltitos; **vuela** de vez en cuando con **alas**; se **duerme** si el chat está callado y **reacciona** al chat (hola, jaja, <3, gg…), a las alertas y a las rachas. Tiene 13 **gestos** (saludar, saltar, amor, reír, sorpresa, duda, enfado, bailar, girar, voltereta, vergüenza, volar y dormir) que no dependen de sus imágenes: se lanzan desde el panel o desde el chat con `!mascota baila`. Para pasear, su fuente de OBS ocupa toda la pantalla («Enviar a OBS» ya la crea así).
+
+**Chat en pantalla** (pestaña Chat → Chat en pantalla, fuente de navegador `/chat.html`, 1920×1080)
+- Los mensajes de Twitch y Kick con 6 diseños animados: **Cristal**, **Burbujas**, **Neón**, **Mínimo**, **Retro** (8 bits) y **Pegatinas**. Vista previa en el panel.
+- Posición, ancho, tamaño de letra, cuántos a la vez, cuándo se van, icono de la plataforma, insignias (streamer, mod, VIP, sub), ocultar comandos y bots.
+
+**Juegos: peleas** (pestaña Chat → Juegos, fuente de navegador `/games.html` con «Controlar audio mediante OBS»)
+- Dos muñequitos con la **foto de perfil** de dos espectadores pelean (puñetazos, patadas, ataques especiales, barras de vida y K.O.). Primero una presentación discreta con los dos nombres y una **cuenta atrás de 3 segundos**. El ganador es **al azar**. Al terminar sale un pequeño **ranking** de quién ganó más peleas.
+- Cómo empiezan: el canje de puntos **«Forzar pelea»** (quien canjea contra un espectador al azar, o contra «@nombre» si lo escribe), el comando `!pelea` / `!pelea @nombre`, peleas automáticas cada X minutos o un botón en el panel.
+- `!victorias` (o `!victorias @nombre`) responde cuántas peleas ganó y cuántas hizo. Las fotos de perfil salen de Twitch (con tu sesión iniciada); si no hay foto se dibuja la inicial.
+- **Iconos para las recompensas**: en la misma página hay imágenes PNG de 112×112 listas para subir a Twitch (Forzar pelea, los lanzamientos, las manos y la mascota). También están en la carpeta `public/rewards`.
+
+**Avatar invisible**: en Avatares, «👻 Invisible en el stream» oculta el avatar pero el globo, la voz, los lanzamientos y la mascota siguen funcionando.
 
 ## Crear el bot de Discord
 
@@ -185,9 +200,11 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 | Ruleta | `/wheel.html` (opcional `?mute=1`, `?pos=cc`, `?scale=1.2`) · control: `/api/trigger/wheel/<show, spin, hide o toggle>?id=<ruleta>` |
 | Lanzar al avatar | `/api/trigger/throw/<id>?user=Nombre` (sin lanzamientos en una fuente: `&throws=0` en su URL) |
 | Contador de tiempo | `/api/trigger/timer/<add, set, pause, resume, toggle o stop>?t=5m` (`t` acepta `90` = 90 s, `1:30:00`, `10m`, `-1m`) |
-| Voz del chat | `/tts.html` (solo audio) · mascota: `/overlay.html?avatar=<id>` (sin globo: `&bubble=0`) |
+| Voz del chat | `/tts.html` (solo audio) · mascota: `/overlay.html?avatar=<id>` (sin globo: `&bubble=0`; pasear o no: `&roam=1` / `&roam=0`) |
+| Chat en pantalla | `/chat.html` (opcional `?style=` glass, bubbles, neon, minimal, retro o sticker, `?pos=bl`, `?max=8`, `?hide=30`) |
+| Peleas | `/games.html` (opcional `?pos=` bl, bc o br, `?scale=1.2`, `?sound=0`) |
 | Alertas | `/alerts.html` (opcional `?types=follow,sub`, `?mute=1`) |
-| Pantalla de moderadores | `/chat-overlay.html` (opcional `?show=board,streak`) · control: `/mod.html` |
+| Pantalla de moderadores | `/chat-overlay.html` (opcional `?show=board,streak`, `?streak=tl` para mover la racha) · control: `/mod.html` |
 | Música | `/music.html` (opcional `?widget=0`; solo tarjeta: `?audio=0`) |
 | Controlar alertas | `/api/trigger/alerts/skip` (o `pause`, `resume`, `toggle`, `clear`) |
 
@@ -198,4 +215,5 @@ Opciones del grupo: `size`, `gap`, `names=0`, `align=left|right`, `vertical=1`, 
 - Todo está en `%APPDATA%\Onda Studio` (en Windows: escribe esa ruta en la barra del Explorador). En versiones anteriores a la 2.7 estaba en la carpeta `data` de la app; la primera vez se copia sola y la carpeta vieja se queda como copia de seguridad.
 - Configuración: `config.json`. El token del bot y la sesión de Twitch se guardan aquí, así que **no compartas este archivo**.
 - Imágenes y sonidos subidos: `uploads/`.
+- Victorias y peleas del juego de peleas: `fights.json`.
 - El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede acceder.

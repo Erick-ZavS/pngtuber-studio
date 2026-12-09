@@ -10,7 +10,8 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
     ['#ch-enabled', 'enabled', 'check'], ['#ch-channel', 'twitchChannel', 'text'],
     ['#bd-duration', 'board.duration', 'num'], ['#bd-max', 'board.maxItems', 'num'],
     ['#sk-enabled', 'streak.enabled', 'check'], ['#sk-min', 'streak.min', 'num'], ['#sk-gap', 'streak.gapSec', 'num'], ['#sk-strict', 'streak.strict', 'check'],
-    ['#sk-per', 'streak.perMessage', 'num'], ['#sk-emojis', 'streak.emojis', 'check']
+    ['#sk-per', 'streak.perMessage', 'num'], ['#sk-emojis', 'streak.emojis', 'check'],
+    ['#sk-pos', 'streak.position', 'text'], ['#sk-scale', 'streak.scale', 'num']
   ];
   const get = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
   const set = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };

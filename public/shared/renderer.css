@@ -92,3 +92,5 @@
 .pt-bubble.pos-right::after { left: -.55em; bottom: .8em; transform: rotate(135deg); }
 @keyframes pt-bubble-in { 0% { transform: scale(.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes pt-bubble-out { to { transform: scale(.6); opacity: 0; } }
+.pt-bubble.swap { animation: pt-bubble-in .35s ease-out both; }
+.pt-invisible > .pt-motion { opacity: 0; }

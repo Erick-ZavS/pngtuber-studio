@@ -6,6 +6,7 @@ import express from 'express';
 import multer from 'multer';
 import { WebSocketServer } from 'ws';
 import { Store } from './src/store.js';
+import { FightGame } from './src/games.js';
 import { DiscordBridge } from './src/discord.js';
 import { ObsBridge } from './src/obs.js';
 import { TwitchBridge } from './src/twitch.js';
@@ -24,7 +25,7 @@ import { resolveDataDir } from './src/data-dir.js';
 import { spawn } from 'node:child_process';
 import { classify, groupByFolder, unzip, IMG } from './src/avatar-pack.js';
 import os from 'node:os';
-import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeWheel, MAX_WHEELS, parseDuration, MAX_TIMER_SEC, throwForReward, sampleAlert, ALERT_TYPES } from './public/shared/defaults.js';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeWheel, MAX_WHEELS, parseDuration, MAX_TIMER_SEC, throwForReward, sampleAlert, ALERT_TYPES, MASCOT_GESTURES, normalizeGames, sameReward } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -281,6 +282,14 @@ app.post('/api/obs/add-source', wrap(async req => {
     name = 'Onda - Chat en pantalla';
     url = `${BASE_URL}/chat-overlay.html`;
     w = 1920; h = 1080;
+  } else if (kind === 'chatbox') {
+    name = 'Onda - Chat';
+    url = `${BASE_URL}/chat.html`;
+    w = 1920; h = 1080;
+  } else if (kind === 'games') {
+    name = 'Onda - Juegos';
+    url = `${BASE_URL}/games.html`;
+    w = 1920; h = 1080; audio = true;
   } else if (kind === 'music') {
     name = 'Onda - Música';
     url = `${BASE_URL}/music.html`;
@@ -312,6 +321,8 @@ app.post('/api/obs/add-source', wrap(async req => {
     const a = findAvatar(avatarId);
     name = `PNGTuber - ${a.name}`;
     url = `${BASE_URL}/overlay.html?avatar=${a.id}`;
+    // La mascota que pasea necesita toda la pantalla para caminar por abajo.
+    if (a.source?.type === 'tts' && a.mascot?.roam) { w = 1920; h = 1080; }
   }
   const r = await obs.upsertBrowserSource({ name, url, width: w, height: h, audio });
   return { ok: true, name, ...r };
@@ -325,6 +336,8 @@ let alertsPaused = false;
 function pushAlert(ev, { force = false } = {}) {
   // Un canje de puntos cuyo nombre coincide con un lanzamiento: se lanza al avatar.
   if (ev.type === 'redeem' && !force && fireThrowForRedeem(ev) && cfg().throws.hideAlert) return null;
+  // «Forzar pelea»: la presentación de la pelea ya hace de aviso.
+  if (ev.type === 'redeem' && !force && games.onRedeem(ev, sameReward)) return null;
   const a = cfg().alerts;
   const t = a.types[ev.type];
   if (!t) return null;
@@ -531,15 +544,18 @@ function wheelsSaved() {
 }
 // Ruletas desde la pantalla de moderadores: mostrar, girar, ocultar, el contador y editar/crear/borrar ruletas.
 // remote = un moderador con enlace (el streamer puede no permitírselo).
-function wheelModAct(msg, remote) {
+// who = nombre del moderador (se guarda como autor de las ruletas que cree).
+function wheelModAct(msg, remote, who = '') {
   if (remote && !cfg().chat.mods.wheels) throw new Error('El streamer no permite a los moderadores usar las ruletas.');
   const items = cfg().wheels.items;
   switch (msg.a) {
     case 'wheel': return wheelAction(String(msg.action || ''), String(msg.id || ''));
-    case 'timer': return timerAction(String(msg.action || ''), String(msg.t ?? ''));
+    // «sec» y no «t»: en los mensajes de los moderadores «t» es su clave de acceso.
+    case 'timer': return timerAction(String(msg.action || ''), String(msg.sec ?? ''));
     case 'wheelSave': {
       if (!isObj(msg.wheel)) throw new Error('Datos inválidos.');
-      const w = normalizeWheel(msg.wheel);
+      const prev = items.find(x => x.id === msg.wheel.id);
+      const w = normalizeWheel({ ...msg.wheel, by: prev ? prev.by : remote ? who : '' });
       const i = items.findIndex(x => x.id === w.id);
       if (i >= 0) items[i] = w;
       else if (items.length >= MAX_WHEELS) throw new Error(`Máximo ${MAX_WHEELS} ruletas.`);
@@ -560,7 +576,10 @@ function wheelModAct(msg, remote) {
 const isWheelMsg = m => ['wheel', 'timer', 'wheelSave', 'wheelDelete'].includes(m?.a);
 // Lo que ven los moderadores de las ruletas (se manda al conectarse y en cada cambio).
 function wheelsPayload() {
-  return { type: 'wheels', allowed: !!cfg().chat.mods.wheels, items: cfg().wheels.items, live: wheelLive, timer: timerLive, now: Date.now() };
+  const w = cfg().wheels;
+  // layout: dónde salen la ruleta y el contador en el stream (para dibujarlos en la vista previa del moderador)
+  return { type: 'wheels', allowed: !!cfg().chat.mods.wheels, items: w.items, live: wheelLive, timer: timerLive, now: Date.now(),
+    layout: { position: w.position, scale: w.scale, timer: { position: w.timer.position, scale: w.timer.scale } } };
 }
 function wheelsToMods() {
   if (!modConns.size) return;
@@ -708,7 +727,11 @@ function reply(platform, text) {
 }
 const music = new MusicBot({ cfg: () => cfg().music, reply });
 const chatTts = new ChatTts({ cfg: () => cfg().chat.tts, tts, broadcast });
-const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatTts });
+const games = new FightGame({
+  cfg: () => cfg().games.fight, chatCfg: () => cfg().chat, broadcast, reply, dataDir: DATA,
+  twitchUsers: logins => twitch.users(logins)
+});
+const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatTts, games });
 music.on('state', st => broadcast({ type: 'music', state: st }));
 music.on('notice', text => broadcast({ type: 'musicNotice', text }));
 twitchChat.on('status', s => broadcast({ type: 'chatStatus', status: s }));
@@ -772,6 +795,27 @@ app.post('/api/pin', wrap(req => {
   return pinned;
 }));
 app.delete('/api/pin', wrap(() => { pinned = null; broadcast({ type: 'pinned', pinned }); }));
+// ---- Juegos: peleas ----
+app.put('/api/games', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().games = normalizeGames({ ...cfg().games, ...req.body });
+  configChanged();
+  return cfg().games;
+}));
+app.get('/api/games/ranking', wrap(() => ({ ranking: games.ranking(50), total: Object.keys(games.stats.users).length })));
+app.post('/api/games/fight', wrap(req => {
+  const r = games.test(req.body?.a, req.body?.b);
+  if (!r) throw new Error('Ya hay demasiadas peleas en cola.');
+  return r;
+}));
+app.delete('/api/games/stats', wrap(() => games.resetStats()));
+
+// Gestos de la mascota desde el panel.
+app.post('/api/mascot/gesture', wrap(req => {
+  const g = MASCOT_GESTURES.find(x => x.id === req.body?.gesture);
+  if (!g) throw new Error('Gesto desconocido.');
+  broadcast({ type: 'mascot', gesture: g.id });
+}));
 
 // ---- Pantalla de moderadores (chat-overlay) ----
 // Solo el streamer (desde este PC) y las personas con enlace de moderador pueden escribir o poner stickers.
@@ -846,7 +890,7 @@ modRelay.on('message', (conn, msg) => {
     return;
   }
   try {
-    if (isWheelMsg(msg)) wheelModAct(msg, true);
+    if (isWheelMsg(msg)) wheelModAct(msg, true, user.name);
     else board.act(msg, user.name);
     modRelay.send(conn, { type: 'ok', ref: msg.ref });
   } catch (e) {

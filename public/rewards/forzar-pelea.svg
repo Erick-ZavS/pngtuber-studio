@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="112" height="112"><defs><linearGradient id="bgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a396ff"/><stop offset="1" stop-color="#ff6fa8"/></linearGradient>
+<radialGradient id="shine" cx=".3" cy=".2" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<rect x="2" y="2" width="108" height="108" rx="30" fill="url(#bgg)"/><rect x="2" y="2" width="108" height="108" rx="30" fill="url(#shine)"/><g transform="rotate(-12 30 46)"><svg x="2" y="26" width="52" height="39" viewBox="0 0 200 150" >
+
+<defs>
+  <linearGradient id="punog" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#f1eefc"/><stop offset="1" stop-color="#d9d3f3"/></linearGradient>
+  <linearGradient id="punoc" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c3b9ff"/><stop offset=".55" stop-color="#8a78ff"/><stop offset="1" stop-color="#6450e6"/></linearGradient>
+  <radialGradient id="punosh" cx=".4" cy=".95" r=".7"><stop offset="0" stop-color="#7c6cff" stop-opacity=".25"/><stop offset="1" stop-color="#7c6cff" stop-opacity="0"/></radialGradient>
+</defs>
+<g stroke="#1d1734" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round" fill="url(#punog)">
+  
+  <path d="M48 40 C58 22 92 16 124 20 C150 23 168 30 176 46 C186 66 186 96 176 114 C166 132 138 138 110 136 C80 134 56 130 48 114 C40 98 40 56 48 40 Z"/>
+  
+  <path d="M140 22 C160 20 182 26 184 40 C186 52 172 56 156 54 C142 52 134 44 136 34 Z"/>
+  <path d="M146 52 C168 50 190 56 190 70 C190 84 172 86 156 84 C142 82 136 72 138 62 Z"/>
+  <path d="M144 82 C166 82 186 88 184 102 C182 114 166 116 152 114 C138 112 132 102 136 92 Z"/>
+  <path d="M136 110 C154 112 170 118 166 130 C162 140 146 140 134 136 C122 132 120 120 126 114 Z"/>
+  
+  <path d="M72 94 C74 80 92 76 112 78 L134 80 C148 82 150 100 138 104 C126 108 108 108 92 108 C78 108 70 104 72 94 Z"/>
+  
+  <path d="M6 48 C6 38 14 34 26 34 L42 34 C52 34 56 42 56 52 L56 116 C56 126 50 132 40 132 L24 132 C12 132 6 126 6 116 Z" fill="url(#punoc)"/>
+  <path d="M38 36 C46 62 46 104 38 130" fill="none" stroke-width="4"/>
+</g>
+<path d="M50 112 C60 132 100 138 130 132 C110 128 76 124 50 112 Z" fill="url(#punosh)"/>
+<g fill="none" stroke="#1d1734" stroke-width="3.5" stroke-linecap="round" opacity=".38">
+  <path d="M76 46 C86 42 100 42 112 46"/><path d="M74 62 C86 59 100 59 114 62"/>
+</g>
+<g fill="none" stroke="#fff" stroke-linecap="round">
+  <path d="M60 40 C72 28 94 24 116 26" stroke-width="5" opacity=".9"/>
+  <path d="M150 30 C160 28 170 30 176 36" stroke-width="4" opacity=".85"/>
+  <path d="M156 60 C166 58 176 60 182 66" stroke-width="3.5" opacity=".7"/>
+  <path d="M16 50 L16 114" stroke-width="5" opacity=".45"/>
+</g>
+</svg>
+</g><g transform="translate(112 0) scale(-1 1) rotate(-12 30 46)"><svg x="2" y="26" width="52" height="39" viewBox="0 0 200 150" >
+
+<defs>
+  <linearGradient id="punog" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#f1eefc"/><stop offset="1" stop-color="#d9d3f3"/></linearGradient>
+  <linearGradient id="punoc" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c3b9ff"/><stop offset=".55" stop-color="#8a78ff"/><stop offset="1" stop-color="#6450e6"/></linearGradient>
+  <radialGradient id="punosh" cx=".4" cy=".95" r=".7"><stop offset="0" stop-color="#7c6cff" stop-opacity=".25"/><stop offset="1" stop-color="#7c6cff" stop-opacity="0"/></radialGradient>
+</defs>
+<g stroke="#1d1734" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round" fill="url(#punog)">
+  
+  <path d="M48 40 C58 22 92 16 124 20 C150 23 168 30 176 46 C186 66 186 96 176 114 C166 132 138 138 110 136 C80 134 56 130 48 114 C40 98 40 56 48 40 Z"/>
+  
+  <path d="M140 22 C160 20 182 26 184 40 C186 52 172 56 156 54 C142 52 134 44 136 34 Z"/>
+  <path d="M146 52 C168 50 190 56 190 70 C190 84 172 86 156 84 C142 82 136 72 138 62 Z"/>
+  <path d="M144 82 C166 82 186 88 184 102 C182 114 166 116 152 114 C138 112 132 102 136 92 Z"/>
+  <path d="M136 110 C154 112 170 118 166 130 C162 140 146 140 134 136 C122 132 120 120 126 114 Z"/>
+  
+  <path d="M72 94 C74 80 92 76 112 78 L134 80 C148 82 150 100 138 104 C126 108 108 108 92 108 C78 108 70 104 72 94 Z"/>
+  
+  <path d="M6 48 C6 38 14 34 26 34 L42 34 C52 34 56 42 56 52 L56 116 C56 126 50 132 40 132 L24 132 C12 132 6 126 6 116 Z" fill="url(#punoc)"/>
+  <path d="M38 36 C46 62 46 104 38 130" fill="none" stroke-width="4"/>
+</g>
+<path d="M50 112 C60 132 100 138 130 132 C110 128 76 124 50 112 Z" fill="url(#punosh)"/>
+<g fill="none" stroke="#1d1734" stroke-width="3.5" stroke-linecap="round" opacity=".38">
+  <path d="M76 46 C86 42 100 42 112 46"/><path d="M74 62 C86 59 100 59 114 62"/>
+</g>
+<g fill="none" stroke="#fff" stroke-linecap="round">
+  <path d="M60 40 C72 28 94 24 116 26" stroke-width="5" opacity=".9"/>
+  <path d="M150 30 C160 28 170 30 176 36" stroke-width="4" opacity=".85"/>
+  <path d="M156 60 C166 58 176 60 182 66" stroke-width="3.5" opacity=".7"/>
+  <path d="M16 50 L16 114" stroke-width="5" opacity=".45"/>
+</g>
+</svg>
+</g><path d="M56 12l5 11 12-2-8 9 7 10-12-3-4 12-4-12-12 3 7-10-8-9 12 2z" fill="#ffe066" stroke="#2a1f50" stroke-width="3" stroke-linejoin="round"/><text x="56" y="98" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="26" fill="#ffe066" stroke="#2a1f50" stroke-width="5" paint-order="stroke">VS</text></svg>

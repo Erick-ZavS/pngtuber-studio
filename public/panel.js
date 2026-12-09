@@ -8,6 +8,8 @@ import { createChatUi } from '/panel-chat.js';
 import { createThrowsUi } from '/panel-throws.js';
 import { createWheelUi } from '/panel-wheel.js';
 import { createVoiceUi } from '/panel-voice.js';
+import { createChatBoxUi } from '/panel-chatbox.js';
+import { createGamesUi } from '/panel-games.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -79,6 +81,8 @@ const chatUi = createChatUi({ api, toast, run, esc, copy, uploadFile, debounce, 
 const throwsUi = createThrowsUi({ api, toast, run, esc, copy, uploadFile, debounce });
 const wheelUi = createWheelUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const voiceUi = createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const gamesUi = createGamesUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const chatBoxUi = createChatBoxUi({ api, toast, run, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
 // Barra lateral: cada botón abre una página; arriba se muestran su sección, su título y para qué sirve.
 const PAGE_INFO = {
@@ -92,6 +96,8 @@ const PAGE_INFO = {
   music: 'Las canciones que pide el chat con !sr.',
   wheel: 'Ruletas para el stream y el contador de tiempo.',
   'voice': 'El chat leído en voz alta, la mascota y el comentario fijado.',
+  chatbox: 'Los mensajes del chat en el stream, con varios diseños animados.',
+  games: 'Peleas entre espectadores con sus fotos de perfil, ranking y comandos.',
   discord: 'El bot que detecta quién habla en tu canal de voz.',
   obs: 'Conecta OBS para crear y recargar las fuentes por ti.',
   twitch: 'Tu canal de Twitch para alertas, chat y puntos.',
@@ -126,6 +132,8 @@ const ws = connect(msg => {
   throwsUi.onMessage(msg);
   wheelUi.onMessage(msg);
   voiceUi.onMessage(msg);
+  chatBoxUi.onMessage(msg);
+  gamesUi.onMessage(msg);
   switch (msg.type) {
     case 'snapshot':
       mode = msg.mode || 'local';
@@ -449,6 +457,7 @@ function selectAvatar(id, keepScroll) {
   preview.setState(stateFor(sourceKey(draft)));
   $('#editor-body').classList.toggle('is-discord', draft.source.type === 'discord');
   document.querySelectorAll('#editor-body [data-path]').forEach(el => { el.value = getPath(draft, el.dataset.path) ?? ''; });
+  $('#f-invisible').checked = !!draft.invisible;
   $('#overlay-url').value = overlayUrl(`avatar=${draft.id}`);
   renderDiscordUserSelect();
   renderSlots();
@@ -468,6 +477,13 @@ document.querySelectorAll('#editor-body [data-path]').forEach(el => {
     if (el.dataset.path === 'source.userId') renderDiscordUserSelect();
     changed({ list: true });
   });
+});
+
+$('#f-invisible').addEventListener('change', e => {
+  if (!draft) return;
+  draft.invisible = e.target.checked;
+  preview.setAvatar(draft);
+  changed({ list: true });
 });
 
 function renderDiscordUserSelect() {
