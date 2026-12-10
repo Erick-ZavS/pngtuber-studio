@@ -1044,6 +1044,46 @@
     <section class="page" id="page-games">
       <div class="two-col wide-left">
         <div class="col">
+          <div class="card" id="d2-card">
+            <div class="row gap wrap"><h3 class="grow">🎮 Dota 2</h3><span class="pill" id="d2-pill">Sin datos</span><label class="check"><input type="checkbox" id="d2-enabled"> Reacciones activadas</label></div>
+            <p class="small muted">Tu avatar reacciona a lo que pasa en tu partida de Dota 2: cambia de expresión al morir (hasta reaparecer), al hacer un asesinato o un multi-kill y al ganar o perder. Usa la <i>Game State Integration</i> oficial de Valve: solo recibe datos de tu héroe.</p>
+            <p class="status-line" id="d2-live"></p>
+            <h4 class="mt">Preparar Dota 2 (una sola vez)</h4>
+            <ol class="steps small">
+              <li><span id="d2-cfg-state">Buscando Dota 2…</span> <button class="btn sm" id="d2-install">Instalar en Dota 2</button></li>
+              <li>En Steam: clic derecho en <b>Dota 2 → Propiedades → General → Opciones de lanzamiento</b> y añade <code>-gamestateintegration</code> <button class="btn sm ghost" id="d2-copy-opt">Copiar</button> <span id="d2-opt-state" class="muted"></span></li>
+              <li>Abre (o reinicia) Dota 2. Arriba pondrá <b>«Recibiendo datos»</b>.</li>
+            </ol>
+            <details class="small mt"><summary>Instalarlo a mano</summary>
+              <p class="muted">Guarda esto como <code>gamestate_integration_onda.cfg</code> en <code>…\steamapps\common\dota 2 beta\game\dota\cfg\gamestate_integration\</code>. Contiene la clave de tu PC: no lo compartas.</p>
+              <textarea id="d2-cfg-text" class="mono" rows="8" readonly></textarea>
+              <button class="btn sm mt" id="d2-copy-cfg">Copiar</button>
+            </details>
+            <h4 class="mt">Reacciones</h4>
+            <label>Avatar que reacciona<select id="d2-avatar"></select></label>
+            <div class="form-grid mt" id="d2-exprs">
+              <label>Al morir (hasta reaparecer)<select data-k="death"></select></label>
+              <label>Al hacer un asesinato<select data-k="kill"></select></label>
+              <label>Multi-kill (2 o más seguidos)<select data-k="multikill"></select></label>
+              <label>Al ganar<select data-k="win"></select></label>
+              <label>Al perder<select data-k="lose"></select></label>
+            </div>
+            <div class="form-grid mt">
+              <label>Duración de un asesinato (s)<input type="number" id="d2-react" min="1" max="30"></label>
+              <label>Duración de ganar o perder (s)<input type="number" id="d2-end" min="1" max="120"></label>
+            </div>
+            <p class="small muted" id="d2-help"></p>
+            <div class="row gap wrap mt">
+              <span class="small muted">Probar:</span>
+              <button class="btn sm" data-d2="death">💀 Morir</button>
+              <button class="btn sm" data-d2="respawn">✨ Reaparecer</button>
+              <button class="btn sm" data-d2="kill">⚔️ Asesinato</button>
+              <button class="btn sm" data-d2="multikill">🔥 Multi-kill</button>
+              <button class="btn sm" data-d2="win">🏆 Victoria</button>
+              <button class="btn sm" data-d2="lose">😵 Derrota</button>
+              <button class="btn sm ghost" data-d2="reset">Restablecer</button>
+            </div>
+          </div>
           <div class="card">
             <div class="row gap wrap"><h3 class="grow">🥊 Peleas de espectadores</h3><label class="check"><input type="checkbox" id="gm-enabled"> Activadas</label></div>
             <p class="small muted">Dos muñequitos con la foto de perfil de dos espectadores pelean en el stream. Primero se presentan, cuenta atrás de 3 segundos y ¡a pelear! El ganador es al azar y al final sale un pequeño ranking.</p>

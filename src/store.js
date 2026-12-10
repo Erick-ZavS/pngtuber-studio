@@ -53,6 +53,7 @@ export class Store {
     delete c.twitch.auth;
     c.kick.hasRelayKey = !!c.kick.relayKey;
     delete c.kick.relayKey;
+    if (c.games?.dota2) delete c.games.dota2.token;
     return c;
   }
 }

@@ -7,6 +7,7 @@ import multer from 'multer';
 import { WebSocketServer } from 'ws';
 import { Store } from './src/store.js';
 import { FightGame } from './src/games.js';
+import { Dota2Gsi, Dota2Reactions, dota2Setup, installDota2Cfg, dota2CfgText } from './src/gsi/dota2.js';
 import { Goals } from './src/goals.js';
 import { lyricsFor } from './src/lyrics.js';
 import { StreamStatus } from './src/stream-status.js';
@@ -858,9 +859,13 @@ app.delete('/api/pin', wrap(() => { pinned = null; broadcast({ type: 'pinned', p
 // ---- Juegos: peleas ----
 app.put('/api/games', wrap(req => {
   if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  const token = cfg().games.dota2.token; // el panel no lo conoce: no se puede perder al guardar
+  const wasOn = cfg().games.dota2.enabled;
   cfg().games = normalizeGames({ ...cfg().games, ...req.body });
+  cfg().games.dota2.token = token;
+  if (wasOn && !cfg().games.dota2.enabled) dotaReact.on('stop');
   configChanged();
-  return cfg().games;
+  return store.publicConfig().games;
 }));
 app.get('/api/games/ranking', wrap(() => ({ ranking: games.ranking(50), total: Object.keys(games.stats.users).length })));
 app.post('/api/games/fight', wrap(req => {
@@ -869,6 +874,47 @@ app.post('/api/games/fight', wrap(req => {
   return r;
 }));
 app.delete('/api/games/stats', wrap(() => games.resetStats()));
+
+// ---- Juegos: Dota 2 (Game State Integration) ----
+// Dota 2 envía el estado de la partida a POST /gsi/dota2 (ver src/gsi/dota2.js).
+if (!cfg().games.dota2.token) { cfg().games.dota2.token = crypto.randomBytes(16).toString('hex'); store.save(); }
+const dotaOpts = () => ({ port: PORT, token: cfg().games.dota2.token });
+const dota = new Dota2Gsi({ token: () => cfg().games.dota2.token });
+const dotaReact = new Dota2Reactions({
+  cfg: () => cfg().games.dota2,
+  setExpression,
+  getExpression: id => expressions.get(id) || null
+});
+for (const ev of ['death', 'respawn', 'kill', 'matchStart', 'matchEnd']) {
+  dota.on(ev, data => {
+    dotaReact.on(ev, data);
+    broadcast({ type: 'dota2Event', event: ev, data });
+  });
+}
+dota.on('status', s => {
+  broadcast({ type: 'dota2Status', status: s });
+  if (!s.receiving) dotaReact.on('stop'); // Dota cerrado: no dejar al avatar «muerto»
+});
+// Dota no manda Origin ni siempre Content-Type: aceptamos cualquier cuerpo JSON y respondemos al momento.
+app.post('/gsi/dota2', express.json({ type: () => true, limit: '1mb' }), (req, res) => {
+  const ok = dota.handle(req.body);
+  res.status(ok ? 200 : 401).end();
+});
+let dotaSetupCache = null;
+app.get('/api/dota2', wrap(async req => {
+  if (!dotaSetupCache || req.query.refresh) dotaSetupCache = await dota2Setup(dotaOpts());
+  return { status: dota.status, setup: dotaSetupCache, cfgText: dota2CfgText(dotaOpts()) };
+}));
+app.post('/api/dota2/install', wrap(async () => (dotaSetupCache = await installDota2Cfg(dotaOpts()))));
+// Simular eventos desde el panel, sin abrir Dota.
+app.post('/api/dota2/simulate', wrap(req => {
+  const ev = String(req.body?.event || '');
+  const map = { death: ['death', {}], respawn: ['respawn', {}], kill: ['kill', { multi: 1 }], multikill: ['kill', { multi: 3 }], win: ['matchEnd', { win: true }], lose: ['matchEnd', { win: false }], reset: ['stop', {}] };
+  if (!map[ev]) throw new Error('Evento desconocido.');
+  if (!cfg().games.dota2.avatarId) throw new Error('Elige primero el avatar que reacciona.');
+  if (!cfg().games.dota2.enabled) throw new Error('Activa primero las reacciones de Dota 2.');
+  dotaReact.on(...map[ev]);
+}));
 
 // Gestos de la mascota desde el panel.
 app.post('/api/mascot/gesture', wrap(req => {
@@ -1125,6 +1171,7 @@ function snapshot() {
     wheel: wheelLive,
     timer: timerLive,
     now: Date.now(),
+    dota2Status: dota.status,
     modRelayStatus: modRelay.status,
     modsOnline: [...new Set([...modConns.values()].map(c => c.name))],
     ttsAvailable: tts.available,

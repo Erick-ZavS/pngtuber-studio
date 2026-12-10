@@ -85,7 +85,7 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
   // vista previa: la misma fuente de OBS con fondo
   new MutationObserver(() => {
     const on = $('#page-games').classList.contains('active');
-    if (on && !$('#gm-preview').getAttribute('src')) { $('#gm-preview').src = '/games.html?demo=1&sound=0'; loadRanking(); }
+    if (on && !$('#gm-preview').getAttribute('src')) { $('#gm-preview').src = '/games.html?demo=1&sound=0'; loadRanking(); loadDota(true); }
     else if (!on) $('#gm-preview').removeAttribute('src');
   }).observe($('#page-games'), { attributes: true, attributeFilter: ['class'] });
 
@@ -99,11 +99,84 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     toast(`${r.created ? 'Añadida' : 'Actualizada'} “${r.name}” en “${r.sceneName}”`);
   });
 
+  // ---------------- Dota 2 ----------------
+  let avatars = [], d2status = null, d2setup = null;
+  const d2 = () => games?.dota2;
+  const exprOpts = (a, cur) => `<option value="">— No cambiar —</option>` + (a?.expressions || []).map(e => `<option value="${esc(e.id)}"${e.id === cur ? ' selected' : ''}>${esc(e.name)}</option>`).join('');
+  function fillDota() {
+    const c = d2();
+    if (!c) return;
+    if (document.activeElement !== $('#d2-enabled')) $('#d2-enabled').checked = c.enabled;
+    if (document.activeElement !== $('#d2-react')) $('#d2-react').value = c.reactSec;
+    if (document.activeElement !== $('#d2-end')) $('#d2-end').value = c.endSec;
+    $('#d2-avatar').innerHTML = `<option value="">— Elige un avatar —</option>` + avatars.map(a => `<option value="${esc(a.id)}"${a.id === c.avatarId ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
+    const a = avatars.find(x => x.id === c.avatarId);
+    for (const sel of document.querySelectorAll('#d2-exprs select')) { sel.innerHTML = exprOpts(a, c[sel.dataset.k]); sel.disabled = !a; }
+    $('#d2-help').textContent = !a ? 'Elige el avatar y luego qué expresión poner en cada momento.'
+      : !a.expressions?.length ? `«${a.name}» no tiene expresiones: créalas en Avatares → Expresiones (por ejemplo «Muerto», «Feliz», «Enfadado»).` : '';
+  }
+  function fillDotaStatus() {
+    const s = d2status, pill = $('#d2-pill'), live = $('#d2-live');
+    if (!s?.receiving) {
+      pill.textContent = 'Sin datos'; pill.className = 'pill';
+      live.textContent = s?.lastAt ? `Último envío de Dota 2: ${new Date(s.lastAt).toLocaleTimeString('es-ES')}.` : 'Dota 2 todavía no ha enviado nada (¿está abierto con la opción de lanzamiento?).';
+      return;
+    }
+    pill.textContent = 'Recibiendo datos'; pill.className = 'pill ok';
+    if (s.spectating) live.textContent = 'Estás observando una partida: las reacciones solo funcionan cuando juegas tú.';
+    else if (s.hero) live.textContent = `${s.hero} · ${s.kills}/${s.deaths}/${s.assists}${s.streak >= 2 ? ` · racha de ${s.streak}` : ''}${s.alive ? '' : ` · 💀 muerto${s.respawn ? ` (${s.respawn} s)` : ''}`}`;
+    else live.textContent = s.inMatch ? 'En partida (eligiendo héroe)…' : 'Dota 2 abierto, fuera de partida.';
+  }
+  function fillSetup() {
+    const st = d2setup;
+    if (!st) return;
+    const cfgState = $('#d2-cfg-state');
+    if (!st.steam) cfgState.textContent = '❌ No se encontró Steam: instálalo a mano (abajo).';
+    else if (!st.dota) cfgState.textContent = '❌ No se encontró Dota 2 en tus bibliotecas de Steam: instálalo a mano (abajo).';
+    else cfgState.textContent = st.cfg === 'ok' ? '✅ Archivo de Onda Studio instalado en Dota 2.' : st.cfg === 'outdated' ? '⚠️ El archivo está desactualizado: vuelve a instalarlo.' : 'Falta instalar el archivo de Onda Studio en Dota 2.';
+    $('#d2-install').textContent = st.cfg === 'ok' ? 'Reinstalar' : 'Instalar en Dota 2';
+    $('#d2-install').disabled = !st.dota;
+    $('#d2-opt-state').textContent = st.launchOption === true ? '✅ ya está puesta' : st.launchOption === false ? '⚠️ todavía no está puesta' : '';
+  }
+  async function loadDota(refresh = false) {
+    try {
+      const r = await api('GET', `/api/dota2${refresh ? '?refresh=1' : ''}`);
+      d2status = r.status; d2setup = r.setup; $('#d2-cfg-text').value = r.cfgText;
+      fillDotaStatus(); fillSetup();
+    } catch { /* sin servidor */ }
+  }
+  const setD2 = (k, v) => { if (!d2()) return; d2()[k] = v; fillDota(); save(); };
+  $('#d2-enabled').addEventListener('change', e => setD2('enabled', e.target.checked));
+  $('#d2-avatar').addEventListener('change', e => {
+    if (!d2()) return;
+    Object.assign(d2(), { avatarId: e.target.value, death: '', kill: '', multikill: '', win: '', lose: '' });
+    fillDota(); save();
+  });
+  for (const sel of document.querySelectorAll('#d2-exprs select')) sel.addEventListener('change', () => setD2(sel.dataset.k, sel.value));
+  $('#d2-react').addEventListener('input', e => { const n = Number(e.target.value); if (n >= 1) { d2().reactSec = n; save(); } });
+  $('#d2-end').addEventListener('input', e => { const n = Number(e.target.value); if (n >= 1) { d2().endSec = n; save(); } });
+  $('#d2-install').onclick = run(async () => {
+    d2setup = await api('POST', '/api/dota2/install'); fillSetup();
+    toast('Instalado. Si Dota 2 estaba abierto, reinícialo.');
+  });
+  $('#d2-copy-opt').onclick = () => copy('-gamestateintegration');
+  $('#d2-copy-cfg').onclick = () => copy($('#d2-cfg-text').value);
+  for (const b of document.querySelectorAll('[data-d2]')) b.onclick = run(async () => {
+    await save.flush?.();
+    await api('POST', '/api/dota2/simulate', { event: b.dataset.d2 });
+  });
+
   // ---------------- iconos de recompensas ----------------
   $('#reward-icons').innerHTML = REWARD_ICONS.map(i => `<a href="/rewards/${i.file}.png" download="${i.file}.png" title="Descargar PNG de 112×112"><img src="/rewards/${i.file}.svg" alt="">${esc(i.label)}</a>`).join('');
 
   function onMessage(msg) {
-    if ((msg.type === 'snapshot' || msg.type === 'config') && msg.config?.games && !save.pending()) { games = structuredClone(msg.config.games); fill(); }
+    if ((msg.type === 'snapshot' || msg.type === 'config') && msg.config) {
+      avatars = msg.config.avatars || [];
+      if (msg.config.games && !save.pending()) { games = structuredClone(msg.config.games); fill(); }
+      fillDota();
+    }
+    if (msg.type === 'snapshot' && msg.dota2Status) { d2status = msg.dota2Status; fillDotaStatus(); }
+    if (msg.type === 'dota2Status') { d2status = msg.status; fillDotaStatus(); }
     if (msg.type === 'fightEnd' && $('#page-games').classList.contains('active')) loadRanking();
     if (msg.type === 'snapshot' && msg.streamStatus) { stream = msg.streamStatus; fillAuto(); }
     if (msg.type === 'streamStatus') { stream = msg.status; fillAuto(); }

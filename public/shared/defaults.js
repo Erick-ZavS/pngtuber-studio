@@ -791,6 +791,16 @@ export const DEFAULT_GAMES = {
     rankingSize: 5,
     announce: true,            // anunciar en el chat de Twitch quién ganó
     sound: true
+  },
+  // Dota 2 (Game State Integration): el avatar reacciona a lo que pasa en tu partida.
+  // Las expresiones son ids de expresiones del avatar elegido ('' = no cambiar).
+  dota2: {
+    enabled: false,
+    token: '',                 // lo genera el servidor; Dota lo manda en cada envío
+    avatarId: '',
+    death: '', kill: '', multikill: '', win: '', lose: '',
+    reactSec: 4,               // cuánto dura la reacción a un asesinato
+    endSec: 15                 // y la de ganar o perder
   }
 };
 export function normalizeGames(g = {}) {
@@ -814,7 +824,19 @@ export function normalizeGames(g = {}) {
       rankingSize: Math.round(num(f.rankingSize, 5, 3, 10)),
       announce: f.announce !== false,
       sound: f.sound !== false
-    }
+    },
+    dota2: normalizeDota2(o.dota2)
+  };
+}
+function normalizeDota2(d) {
+  const id = v => (/^[\w-]{1,40}$/.test(String(v ?? '')) ? String(v) : '');
+  return {
+    enabled: !!d.enabled,
+    token: /^[a-f0-9]{16,64}$/.test(String(d.token || '')) ? d.token : '',
+    avatarId: id(d.avatarId),
+    death: id(d.death), kill: id(d.kill), multikill: id(d.multikill), win: id(d.win), lose: id(d.lose),
+    reactSec: Math.round(num(d.reactSec, 4, 1, 30)),
+    endSec: Math.round(num(d.endSec, 15, 1, 120))
   };
 }
 export const sameReward = (a, b) => !!fold(a) && fold(a) === fold(b);

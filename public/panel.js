@@ -47,7 +47,7 @@ function debounce(fn, ms) {
   let t;
   const d = (...a) => { clearTimeout(t); t = setTimeout(() => { t = null; fn(...a); }, ms); };
   d.pending = () => t != null;
-  d.flush = (...a) => { if (t) { clearTimeout(t); t = null; fn(...a); } };
+  d.flush = (...a) => { if (t) { clearTimeout(t); t = null; return fn(...a); } };
   return d;
 }
 
@@ -103,7 +103,7 @@ const PAGE_INFO = {
   streak: 'Un contador animado cuando el chat repite el mismo emote.',
   icons: 'Iconos listos para las recompensas de puntos del canal.',
   chatbox: 'Los mensajes del chat en el stream, con varios diseños animados.',
-  games: 'Peleas entre espectadores con sus fotos de perfil, ranking y comandos.',
+  games: 'Tu avatar reacciona a Dota 2, y peleas entre espectadores con ranking y comandos.',
   discord: 'El bot que detecta quién habla en tu canal de voz.',
   obs: 'Conecta OBS para crear y recargar las fuentes por ti.',
   twitch: 'Tu canal de Twitch para alertas, chat y puntos.',
