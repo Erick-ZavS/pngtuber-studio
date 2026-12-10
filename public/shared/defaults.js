@@ -82,8 +82,52 @@ export const DEFAULT_CHAT = {
   // Chat en pantalla (/chat.html): los mensajes del chat con varios diseños.
   box: null, // normalizeChatBox()
   // Comando para que el chat pida gestos a la mascota: «!mascota baila».
-  mascot: { enabled: true, command: '!mascota', cooldownSec: 4 }
+  mascot: { enabled: true, command: '!mascota', cooldownSec: 4 },
+  // Comandos propios: «!redes» → «Sígueme en…». Ver normalizeCommands().
+  commands: null
 };
+// Comandos propios del chat con respuesta (variables: {user} {target} {args} {count} {random} {random:1-6} {pick:a|b|c}).
+export const COMMAND_EXAMPLES = [
+  { command: '!redes', response: '📱 Sígueme también en Instagram y TikTok: @tu_usuario', cooldownSec: 30 },
+  { command: '!dado', response: '🎲 {user} tira el dado y saca un {random:1-6}', cooldownSec: 5 },
+  { command: '!abrazo', response: '🤗 {user} le da un abrazo enorme a {target}', cooldownSec: 10 },
+  { command: '!amor', response: '💘 El amor entre {user} y {target} es del {random} %', cooldownSec: 10 },
+  { command: '!8ball', response: '🎱 {pick:Sí, sin duda|Ni lo sueñes|Pregúntame luego|Probablemente|Mis fuentes dicen que no}', cooldownSec: 5 },
+  { command: '!muertes', response: '💀 El streamer ya ha muerto {count} veces hoy', cooldownSec: 5 }
+];
+export function normalizeCommands(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).slice(0, 100).map(c => {
+    const o = isObj(c) ? c : {};
+    return {
+      id: /^[\w-]{1,40}$/.test(String(o.id || '')) ? String(o.id) : uid(),
+      enabled: o.enabled !== false,
+      command: cleanCommand(o.command, ''),
+      aliases: String(o.aliases ?? '').split(/[\s,]+/).map(a => cleanCommand(a, '')).filter(Boolean).slice(0, 5).join(' '),
+      response: String(o.response ?? '').replace(/\s*\n\s*/g, ' ').slice(0, 450),
+      who: WHO.includes(o.who) ? o.who : 'all',
+      cooldownSec: Math.round(num(o.cooldownSec, 10, 0, 3600)),
+      userCooldownSec: Math.round(num(o.userCooldownSec, 0, 0, 3600)),
+      count: Math.round(num(o.count, 0, 0, 1e9))
+    };
+  }).filter(c => c.command && !seen.has(c.command) && seen.add(c.command));
+}
+// Rellena la respuesta de un comando. ctx: { user, args: [], count }
+export function fillCommandText(response, ctx = {}) {
+  const user = String(ctx.user || 'alguien');
+  const args = (ctx.args || []).map(String);
+  const target = String(args[0] || '').replace(/^@+/, '').replace(/[^\p{L}\p{N}_.-]/gu, '').slice(0, 25) || user;
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  return String(response || '')
+    .replace(/\{random:(-?\d+)-(-?\d+)\}/g, (_, a, b) => { const x = Number(a), y = Number(b); return String(rnd(Math.min(x, y), Math.max(x, y))); })
+    .replace(/\{random\}/g, () => String(rnd(1, 100)))
+    .replace(/\{pick:([^}]*)\}/g, (_, list) => { const o = list.split('|').map(t => t.trim()).filter(Boolean); return o.length ? o[rnd(0, o.length - 1)] : ''; })
+    .replace(/\{user\}/g, user)
+    .replace(/\{target\}/g, target)
+    .replace(/\{args\}/g, args.join(' ').slice(0, 200))
+    .replace(/\{count\}/g, String(ctx.count ?? 0))
+    .slice(0, 480);
+}
 // «!Mascota» -> «!mascota» (una palabra, empieza por !)
 export function cleanCommand(v, def) {
   const s = String(v ?? '').trim().toLowerCase().split(/\s+/)[0].replace(/^!*/, '!').slice(0, 30);
@@ -196,7 +240,8 @@ export function normalizeChat(c = {}) {
       enabled: o.mascot.enabled !== false,
       command: cleanCommand(o.mascot.command, '!mascota'),
       cooldownSec: Math.round(num(o.mascot.cooldownSec, 4, 0, 120))
-    }
+    },
+    commands: normalizeCommands(c?.commands)
   };
 }
 
@@ -822,7 +867,10 @@ export const DEFAULT_GAMES = {
     rankingSec: 8,             // cuánto se ve el ranking al terminar (0 = no se muestra)
     rankingSize: 5,
     announce: true,            // anunciar en el chat de Twitch quién ganó
-    sound: true
+    sound: true,
+    theme: 'random',           // modo de pelea: random, brawl, armory, food, chaos, kungfu
+    darkHumor: false,          // chistes y remates de humor negro (tumbas, fantasmas…)
+    blood: false               // salpicaduras de sangre de dibujo animado
   },
   // Dota 2 (Game State Integration): el avatar reacciona a lo que pasa en tu partida.
   // Las expresiones son ids de expresiones del avatar elegido ('' = no cambiar).
@@ -866,7 +914,10 @@ export function normalizeGames(g = {}) {
       rankingSec: Math.round(num(f.rankingSec, 8, 0, 60)),
       rankingSize: Math.round(num(f.rankingSize, 5, 3, 10)),
       announce: f.announce !== false,
-      sound: f.sound !== false
+      sound: f.sound !== false,
+      theme: ['random', 'brawl', 'armory', 'food', 'chaos', 'kungfu'].includes(f.theme) ? f.theme : 'random',
+      darkHumor: !!f.darkHumor,
+      blood: !!f.blood
     },
     dota2: normalizeDota2(o.dota2)
   };

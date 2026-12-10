@@ -30,6 +30,8 @@
       <symbol id="i-streak" viewBox="0 0 24 24"><path d="M12 3c.5 3 3.5 4.5 3.5 8.5a3.5 3.5 0 0 1-7 0c0-1.6.7-2.6 1.5-3.5.2 1.3.9 2 1.6 2.3C11.3 8.3 11 5.5 12 3z"/><path d="M6.5 14.5a6 6 0 0 0 11 0"/><path d="M5 20h14"/></symbol>
       <symbol id="i-icons" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></symbol>
       <symbol id="i-games" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a2.6 2.6 0 0 1-4.4 1.3L15 15.5H9l-1.9 1.8a2.6 2.6 0 0 1-4.4-1.3l-.6-3A5 5 0 0 1 7 7z"/><path d="M7.5 10v3M6 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17" cy="12.5" r=".6"/></symbol>
+      <symbol id="i-fight" viewBox="0 0 24 24"><path d="M4 20l6-6M14 10l6-6M15 4h5v5"/><path d="M20 20l-6-6M10 10L4 4M9 4H4v5"/></symbol>
+      <symbol id="i-command" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></symbol>
       <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M10.5 9.2v5.6l4.5-2.8z"/></symbol>
       <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M9 8v3M12 7v5M15 8.5v2"/></symbol>
       <symbol id="i-discord" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4.5" height="7" rx="2"/><rect x="16.5" y="13" width="4.5" height="7" rx="2"/></symbol>
@@ -61,15 +63,18 @@
       <button class="tab local-only" data-feature="chat" data-tab="chatbox"><svg class="ic"><use href="#i-chat"/></svg><span>Chat en pantalla</span></button>
       <button class="tab local-only" data-feature="chat" data-tab="streak"><svg class="ic"><use href="#i-streak"/></svg><span>Racha de emotes</span></button>
       <button class="tab local-only" data-feature="chat" data-tab="voice"><svg class="ic"><use href="#i-voice"/></svg><span>Voz del chat</span></button>
+      <button class="tab local-only" data-feature="chat" data-tab="commands"><svg class="ic"><use href="#i-command"/></svg><span>Comandos</span></button>
       <button class="tab local-only" data-feature="chat" data-tab="music"><svg class="ic"><use href="#i-music"/></svg><span>Música</span></button>
 
       <div class="nav-title local-only">Interacción</div>
       <button class="tab local-only" data-feature="interact" data-tab="throws"><svg class="ic"><use href="#i-throw"/></svg><span>Lanzamientos</span></button>
       <button class="tab local-only" data-feature="interact" data-tab="chat"><svg class="ic"><use href="#i-board"/></svg><span>Moderadores</span></button>
       <button class="tab local-only" data-feature="interact" data-tab="wheel"><svg class="ic"><use href="#i-wheel"/></svg><span>Ruleta</span></button>
-      <button class="tab local-only" data-feature="interact" data-tab="games"><svg class="ic"><use href="#i-games"/></svg><span>Juegos</span></button>
-      <button class="tab local-only" data-feature="interact" data-tab="replay"><svg class="ic"><use href="#i-replay"/></svg><span>Repeticiones</span></button>
+      <button class="tab local-only" data-feature="interact" data-tab="games"><svg class="ic"><use href="#i-fight"/></svg><span>Juegos para Viewers</span></button>
       <button class="tab local-only" data-feature="interact" data-tab="icons"><svg class="ic"><use href="#i-icons"/></svg><span>Iconos</span></button>
+
+      <div class="nav-title local-only">Juegos AAA</div>
+      <button class="tab local-only" data-feature="aaa" data-tab="dota2"><svg class="ic"><use href="#i-games"/></svg><span>Dota 2</span></button>
 
       <div class="nav-title">Conexiones</div>
       <button class="tab" data-feature="connections" data-tab="discord"><svg class="ic"><use href="#i-discord"/></svg><span>Discord</span></button>
@@ -586,7 +591,7 @@
             <div class="form-grid mt">
               <label>Color 1<input type="color" id="gl-color"></label>
               <label>Color 2<input type="color" id="gl-color2"></label>
-              <label>Dónde<select id="gl-pos"><option value="tl">Arriba a la izquierda</option><option value="tc">Arriba al centro</option><option value="tr">Arriba a la derecha</option><option value="ml">Centro a la izquierda</option><option value="mc">Centro</option><option value="mr">Centro a la derecha</option><option value="bl">Abajo a la izquierda</option><option value="bc">Abajo al centro</option><option value="br">Abajo a la derecha</option></select></label>
+              <label>Dónde<select id="gl-pos" class="pos-pick"><option value="tl">Arriba a la izquierda</option><option value="tc">Arriba al centro</option><option value="tr">Arriba a la derecha</option><option value="ml">Centro a la izquierda</option><option value="mc">Centro</option><option value="mr">Centro a la derecha</option><option value="bl">Abajo a la izquierda</option><option value="bc">Abajo al centro</option><option value="br">Abajo a la derecha</option></select></label>
               <label>Ancho<input type="range" id="gl-width" min="240" max="1800" step="10"></label>
               <label>Tamaño<input type="range" id="gl-scale" min="0.4" max="2.5" step="0.05"></label>
               <label>Subir / bajar<input type="range" id="gl-offy" min="-500" max="500" step="5"></label>
@@ -607,95 +612,112 @@
 
     <!-- ============ MASCOTA ============ -->
     <section class="page" id="page-mascot">
-      <div class="two-col wide-left">
-        <div class="col">
-          <div class="card">
-            <h3>Mascota</h3>
-            <p class="small muted">Es un avatar normal con <b>«Reacciona a: La voz del chat (mascota)»</b>. Habla cuando suena la voz del chat y muestra el comentario fijado. Puedes usar a <b>Lorito</b> (de ejemplo) o convertir cualquier avatar tuyo.</p>
-            <div id="vc-mascots" class="mascot-list"></div>
-            <div class="row gap mt wrap">
-              <button class="btn" id="vc-add-lorito">🦜 Añadir a Lorito</button>
-              <select id="vc-convert" class="grow"></select>
-              <button class="btn" id="vc-convert-btn">Convertir en mascota</button>
-            </div>
-            <p class="small muted">La mascota tiene su <b>propia fuente</b> de OBS (botón «Enviar a OBS» en Avatares o en Voz del chat). Ya no sale en las escenas de varios avatares, para no tenerla dos veces.</p>
+      <div class="subtabs" role="tablist"><button data-sub="mascot">🐾 Mascota</button><button data-sub="bubble">💬 Globo y comentario</button><button data-sub="category">🎮 Categoría del directo</button></div>
+      <div class="subpage" data-sub="mascot" id="sub-mascot-mascot">
+        <div class="two-col">
+          <div class="col">
+    <div class="card">
+                <h3>Mascota</h3>
+                <p class="small muted">Es un avatar normal con <b>«Reacciona a: La voz del chat (mascota)»</b>. Habla cuando suena la voz del chat y muestra el comentario fijado. Puedes usar a <b>Lorito</b> (de ejemplo) o convertir cualquier avatar tuyo.</p>
+                <div id="vc-mascots" class="mascot-list"></div>
+                <div class="row gap mt wrap">
+                  <button class="btn" id="vc-add-lorito">🦜 Añadir a Lorito</button>
+                  <select id="vc-convert" class="grow"></select>
+                  <button class="btn" id="vc-convert-btn">Convertir en mascota</button>
+                </div>
+                <p class="small muted">La mascota tiene su <b>propia fuente</b> de OBS (botón «Enviar a OBS» en Avatares o en Voz del chat). Ya no sale en las escenas de varios avatares, para no tenerla dos veces.</p>
+              </div>
           </div>
-          <div class="card" id="mc-card">
-            <div class="row gap wrap"><h3 class="grow">Mascota viva</h3><select id="mc-which" hidden></select></div>
-            <p class="small muted">La mascota pasea, explora, vuela con alas y hace gestos. Todo se dibuja aparte: funciona con cualquier imagen.</p>
-            <p class="small muted" id="mc-none">Primero añade una mascota (arriba).</p>
-            <div id="mc-body">
-              <label class="check"><input type="checkbox" id="mc-roam"> 🚶 Pasear por la parte de abajo de la pantalla</label>
-              <p class="small muted" id="mc-roam-note">Para pasear, la fuente de la mascota en OBS debe ocupar toda la pantalla (1920×1080). «Enviar a OBS» ya la crea así.</p>
-              <div class="form-grid mt">
-                <label>Tamaño (% del alto)<input type="range" id="mc-size" min="8" max="60" step="1"></label>
-                <label>Velocidad<input type="range" id="mc-speed" min="0.3" max="2.5" step="0.1"></label>
-                <label>Su imagen mira<select id="mc-faces"><option value="front">De frente (se inclina al andar)</option><option value="right">A la derecha</option><option value="left">A la izquierda</option></select></label>
-                <label>Color de las alas<input type="color" id="mc-wingcolor"></label>
+          <div class="col">
+    <div class="card" id="mc-card">
+                <div class="row gap wrap"><h3 class="grow">Mascota viva</h3><select id="mc-which" hidden></select></div>
+                <p class="small muted">La mascota pasea, explora, vuela con alas y hace gestos. Todo se dibuja aparte: funciona con cualquier imagen.</p>
+                <p class="small muted" id="mc-none">Primero añade una mascota (arriba).</p>
+                <div id="mc-body">
+                  <label class="check"><input type="checkbox" id="mc-roam"> 🚶 Pasear por la parte de abajo de la pantalla</label>
+                  <p class="small muted" id="mc-roam-note">Para pasear, la fuente de la mascota en OBS debe ocupar toda la pantalla (1920×1080). «Enviar a OBS» ya la crea así.</p>
+                  <div class="form-grid mt">
+                    <label>Tamaño (% del alto)<input type="range" id="mc-size" min="8" max="60" step="1"></label>
+                    <label>Velocidad<input type="range" id="mc-speed" min="0.3" max="2.5" step="0.1"></label>
+                    <label>Su imagen mira<select id="mc-faces"><option value="front">De frente (se inclina al andar)</option><option value="right">A la derecha</option><option value="left">A la izquierda</option></select></label>
+                    <label>Color de las alas<input type="color" id="mc-wingcolor"></label>
+                  </div>
+                  <label class="check mt"><input type="checkbox" id="mc-fly"> 🪽 Vuela de vez en cuando</label>
+                  <label class="check mt"><input type="checkbox" id="mc-wings"> Le salen alas al volar</label>
+                  <label class="check mt"><input type="checkbox" id="mc-sleep"> 💤 Se duerme si el chat está callado 2 minutos</label>
+                  <label class="check mt"><input type="checkbox" id="mc-react"> Reacciona al chat (hola, jaja, &lt;3, gg…)</label>
+                  <label class="check mt"><input type="checkbox" id="mc-hidegames"> 🎮 Desaparecer mientras juegas (según la categoría del directo, abajo a la derecha)</label>
+                  <h4>Gestos <span class="muted small">— pulsa para verlo en el stream</span></h4>
+                  <div class="mc-gestures" id="mc-gestures"></div>
+                  <h4>Comando del chat</h4>
+                  <div class="row gap wrap">
+                    <label class="check"><input type="checkbox" id="mc-cmd-on"> Activado</label>
+                    <input type="text" id="mc-cmd" class="mono" style="width:140px" maxlength="30">
+                    <label class="row gap">Espera por persona (s)<input type="number" id="mc-cd" min="0" max="120" style="width:70px"></label>
+                  </div>
+                  <p class="small muted" id="mc-cmd-help"></p>
+                </div>
               </div>
-              <label class="check mt"><input type="checkbox" id="mc-fly"> 🪽 Vuela de vez en cuando</label>
-              <label class="check mt"><input type="checkbox" id="mc-wings"> Le salen alas al volar</label>
-              <label class="check mt"><input type="checkbox" id="mc-sleep"> 💤 Se duerme si el chat está callado 2 minutos</label>
-              <label class="check mt"><input type="checkbox" id="mc-react"> Reacciona al chat (hola, jaja, &lt;3, gg…)</label>
-              <label class="check mt"><input type="checkbox" id="mc-hidegames"> 🎮 Desaparecer mientras juegas (según la categoría del directo, abajo a la derecha)</label>
-              <h4>Gestos <span class="muted small">— pulsa para verlo en el stream</span></h4>
-              <div class="mc-gestures" id="mc-gestures"></div>
-              <h4>Comando del chat</h4>
-              <div class="row gap wrap">
-                <label class="check"><input type="checkbox" id="mc-cmd-on"> Activado</label>
-                <input type="text" id="mc-cmd" class="mono" style="width:140px" maxlength="30">
-                <label class="row gap">Espera por persona (s)<input type="number" id="mc-cd" min="0" max="120" style="width:70px"></label>
-              </div>
-              <p class="small muted" id="mc-cmd-help"></p>
-            </div>
           </div>
         </div>
-        <div class="col">
-          <div class="card">
-            <h3>Globo de texto</h3>
-            <div class="form-grid">
-              <label>Dónde<select id="bb-pos"><option value="auto">Automático: hacia el centro de la pantalla</option><option value="top">Encima de la cabeza</option><option value="left">A la izquierda</option><option value="right">A la derecha</option></select></label>
-              <label>Tamaño<input type="range" id="bb-scale" min="0.5" max="2.5" step="0.05"></label>
-            </div>
-            <div class="gl-styles mt" id="bb-styles">
-              <button class="style-chip" data-style="classic">Cómic</button><button class="style-chip" data-style="soft">Suave</button>
-              <button class="style-chip" data-style="dark">Oscuro</button><button class="style-chip" data-style="glass">Cristal</button>
-              <button class="style-chip" data-style="neon">Neón</button><button class="style-chip" data-style="comic">Pop</button>
-            </div>
-            <div class="form-grid mt">
-              <label>Fondo<input type="color" id="bb-bg"></label>
-              <label>Texto<input type="color" id="bb-fg"></label>
-              <label>Borde<input type="color" id="bb-border"></label>
-              <label>Opacidad del fondo<input type="range" id="bb-opacity" min="0.1" max="1" step="0.05"></label>
-              <label>Grosor del borde<input type="range" id="bb-bw" min="0" max="3" step="0.25"></label>
-              <label>Redondez<input type="range" id="bb-radius" min="0" max="2" step="0.1"></label>
-              <label>Ancho máximo (%)<input type="range" id="bb-maxw" min="30" max="100" step="2"></label>
-              <label>Letra<select id="bb-font"><option>Poppins</option><option>Baloo 2</option><option>Bebas Neue</option><option>Montserrat</option><option>Playfair Display</option><option>Comic Neue</option><option>Press Start 2P</option></select></label>
-            </div>
-            <div class="row gap wrap mt">
-              <label class="check"><input type="checkbox" id="bb-user"> Mostrar quién lo escribió</label>
-              <label class="check"><input type="checkbox" id="bb-shadow"> Sombra</label>
-              <label class="check"><input type="checkbox" id="bb-tail"> Pico del globo</label>
-            </div>
-            <div class="bb-preview" id="bb-preview"><div class="bb-demo" id="bb-demo"><div class="pt-bubble-user">Ana</div><div>¡Hola a todos! 👋 Así se ve el globo.</div></div></div>
-            <p class="small muted">Si el globo no cabe, haz la fuente de la mascota en OBS más grande o reduce el tamaño del avatar en <b>Avatares → Ajuste</b>.</p>
+      </div>
+      <div class="subpage" data-sub="bubble" id="sub-mascot-bubble">
+        <div class="two-col">
+          <div class="col">
+    <div class="card">
+                <h3>Globo de texto</h3>
+                <div class="form-grid">
+                  <label>Dónde<select id="bb-pos"><option value="auto">Automático: hacia el centro de la pantalla</option><option value="top">Encima de la cabeza</option><option value="left">A la izquierda</option><option value="right">A la derecha</option></select></label>
+                  <label>Tamaño<input type="range" id="bb-scale" min="0.5" max="2.5" step="0.05"></label>
+                </div>
+                <div class="gl-styles mt" id="bb-styles">
+                  <button class="style-chip" data-style="classic">Cómic</button><button class="style-chip" data-style="soft">Suave</button>
+                  <button class="style-chip" data-style="dark">Oscuro</button><button class="style-chip" data-style="glass">Cristal</button>
+                  <button class="style-chip" data-style="neon">Neón</button><button class="style-chip" data-style="comic">Pop</button>
+                </div>
+                <div class="form-grid mt">
+                  <label>Fondo<input type="color" id="bb-bg"></label>
+                  <label>Texto<input type="color" id="bb-fg"></label>
+                  <label>Borde<input type="color" id="bb-border"></label>
+                  <label>Opacidad del fondo<input type="range" id="bb-opacity" min="0.1" max="1" step="0.05"></label>
+                  <label>Grosor del borde<input type="range" id="bb-bw" min="0" max="3" step="0.25"></label>
+                  <label>Redondez<input type="range" id="bb-radius" min="0" max="2" step="0.1"></label>
+                  <label>Ancho máximo (%)<input type="range" id="bb-maxw" min="30" max="100" step="2"></label>
+                  <label>Letra<select id="bb-font"><option>Poppins</option><option>Baloo 2</option><option>Bebas Neue</option><option>Montserrat</option><option>Playfair Display</option><option>Comic Neue</option><option>Press Start 2P</option></select></label>
+                </div>
+                <div class="row gap wrap mt">
+                  <label class="check"><input type="checkbox" id="bb-user"> Mostrar quién lo escribió</label>
+                  <label class="check"><input type="checkbox" id="bb-shadow"> Sombra</label>
+                  <label class="check"><input type="checkbox" id="bb-tail"> Pico del globo</label>
+                </div>
+                <div class="bb-preview" id="bb-preview"><div class="bb-demo" id="bb-demo"><div class="pt-bubble-user">Ana</div><div>¡Hola a todos! 👋 Así se ve el globo.</div></div></div>
+                <p class="small muted">Si el globo no cabe, haz la fuente de la mascota en OBS más grande o reduce el tamaño del avatar en <b>Avatares → Ajuste</b>.</p>
+              </div>
           </div>
-          <div class="card">
-            <div class="row gap"><h3 class="grow">Comentario fijado</h3><button class="btn sm ghost danger" id="pn-clear">Quitar</button></div>
-            <p class="small muted">La mascota lo muestra en un <b>globo de texto</b> hasta que lo quites. Solo se ve lo que fijes tú: pulsa 📌 en un mensaje del chat de abajo o escribe uno.</p>
-            <div class="pin-now" id="pn-now"></div>
-            <div class="row gap mt">
-              <input type="text" id="pn-text" class="grow" maxlength="300" placeholder="Escribe un comentario para fijarlo">
-              <button class="btn primary" id="pn-set">📌 Fijar</button>
-            </div>
-            <div class="chat-log pin-log" id="pn-log"></div>
+          <div class="col">
+    <div class="card">
+                <div class="row gap"><h3 class="grow">Comentario fijado</h3><button class="btn sm ghost danger" id="pn-clear">Quitar</button></div>
+                <p class="small muted">La mascota lo muestra en un <b>globo de texto</b> hasta que lo quites. Solo se ve lo que fijes tú: pulsa 📌 en un mensaje del chat de abajo o escribe uno.</p>
+                <div class="pin-now" id="pn-now"></div>
+                <div class="row gap mt">
+                  <input type="text" id="pn-text" class="grow" maxlength="300" placeholder="Escribe un comentario para fijarlo">
+                  <button class="btn primary" id="pn-set">📌 Fijar</button>
+                </div>
+                <div class="chat-log pin-log" id="pn-log"></div>
+              </div>
           </div>
-          <div class="card">
-            <div class="row gap wrap"><h3 class="grow">Categoría del directo</h3><span class="pill" id="st-pill">Sin datos</span></div>
-            <p class="status-line" id="st-status"></p>
-            <p class="small muted">Onda Studio mira cada minuto tu categoría en Twitch (con tu sesión iniciada) y en Kick. Si es un <b>juego</b>, la mascota que tenga «Desaparecer mientras juegas» se va volando y deja de pasear; vuelve sola al pasar a una categoría de charla.</p>
-            <label class="mt">Ahora mismo<select id="st-force"><option value="auto">Automático (según la categoría)</option><option value="game">Estoy jugando (ocultar la mascota)</option><option value="chat">Estoy charlando (mostrar la mascota)</option></select></label>
-            <label class="mt">Categorías que <b>no</b> son juegos (separadas por comas)<textarea id="st-nongame" rows="4" class="mono"></textarea></label>
+        </div>
+      </div>
+      <div class="subpage" data-sub="category" id="sub-mascot-category">
+        <div class="two-col">
+          <div class="col">
+    <div class="card">
+                <div class="row gap wrap"><h3 class="grow">Categoría del directo</h3><span class="pill" id="st-pill">Sin datos</span></div>
+                <p class="status-line" id="st-status"></p>
+                <p class="small muted">Onda Studio mira cada minuto tu categoría en Twitch (con tu sesión iniciada) y en Kick. Si es un <b>juego</b>, la mascota que tenga «Desaparecer mientras juegas» se va volando y deja de pasear; vuelve sola al pasar a una categoría de charla.</p>
+                <label class="mt">Ahora mismo<select id="st-force"><option value="auto">Automático (según la categoría)</option><option value="game">Estoy jugando (ocultar la mascota)</option><option value="chat">Estoy charlando (mostrar la mascota)</option></select></label>
+                <label class="mt">Categorías que <b>no</b> son juegos (separadas por comas)<textarea id="st-nongame" rows="4" class="mono"></textarea></label>
+              </div>
           </div>
         </div>
       </div>
@@ -712,7 +734,7 @@
               <label>Empieza con<input type="number" id="sk-min" min="2" max="50"></label>
               <label>Se corta tras (s sin repetir)<input type="number" id="sk-gap" min="5" max="300"></label>
               <label title="Para que una sola persona no haga la racha entera con un mensaje lleno de emotes">Máximo que suma un mensaje<input type="number" id="sk-per" min="1" max="20"></label>
-              <label>Dónde sale<select id="sk-pos"><option value="tl">Arriba a la izquierda</option><option value="tc">Arriba al centro</option><option value="tr">Arriba a la derecha</option><option value="ml">Centro a la izquierda</option><option value="mr">Centro a la derecha</option><option value="bl">Abajo a la izquierda</option><option value="bc">Abajo al centro</option><option value="br">Abajo a la derecha</option></select></label>
+              <label>Dónde sale<select id="sk-pos" class="pos-pick"><option value="tl">Arriba a la izquierda</option><option value="tc">Arriba al centro</option><option value="tr">Arriba a la derecha</option><option value="ml">Centro a la izquierda</option><option value="mr">Centro a la derecha</option><option value="bl">Abajo a la izquierda</option><option value="bc">Abajo al centro</option><option value="br">Abajo a la derecha</option></select></label>
               <label>Tamaño<input type="range" id="sk-scale" min="0.4" max="2" step="0.05"></label>
             </div>
             <label class="check mt"><input type="checkbox" id="sk-emojis"> Los emojis (😂 🔥 👍) también hacen racha</label>
@@ -788,95 +810,128 @@
     </section>
 
     <!-- ============ MÚSICA ============ -->
-    <section class="page" id="page-music">
+    <section class="page" id="page-commands">
       <div class="two-col">
         <div class="col">
           <div class="card">
-            <div class="row gap"><h3 class="grow">Sonando</h3><span class="pill" id="mu-players"></span></div>
-            <div class="now-playing" id="mu-now"></div>
-            <div class="row gap wrap mt">
-              <button class="btn" id="mu-pause">⏸ Pausar</button>
-              <button class="btn" id="mu-skip">⏭ Saltar</button>
-              <label class="grow">Volumen<input type="range" id="mu-volume" min="0" max="1" step="0.05"></label>
-            </div>
+            <div class="row gap wrap"><h3 class="grow">Comandos del chat</h3><button class="btn sm primary" id="cm-add">+ Nuevo comando</button></div>
+            <p class="small muted">Cuando alguien escribe el comando en el chat, el bot responde con tu texto. Responde en el chat de <b>Twitch</b> (con tu sesión iniciada y «Leer el chat» activado); en Kick todavía no se puede escribir.</p>
+            <div class="cmd-list" id="cm-list"></div>
           </div>
           <div class="card">
-            <div class="row gap"><h3 class="grow">Cola</h3><button class="btn sm ghost danger" id="mu-clear">Vaciar</button></div>
-            <div class="row gap"><input type="text" id="mu-add-text" class="grow" placeholder="Nombre de la canción o enlace de YouTube"><button class="btn primary" id="mu-add">Añadir</button></div>
-            <div id="mu-queue" class="queue mt"></div>
-          </div>
-          <div class="card">
-            <h3>Añadir a OBS</h3>
-            <p class="muted small">Fuente de navegador que reproduce la música (con el audio controlado por OBS) y muestra una tarjeta “sonando ahora”. Añade <code>?widget=0</code> para solo audio. Abre <b>una sola</b> o sonará repetida. Puedes moverla y escalarla en OBS como cualquier fuente.</p>
-            <div class="row gap"><input type="text" readonly id="mu-url" class="mono grow"><button class="btn" id="mu-copy">Copiar</button></div>
-            <div class="row gap mt"><button class="btn" id="mu-obs">Enviar a OBS</button><button class="btn ghost" id="mu-open">Abrir reproductor</button></div>
-          </div>
-          <div class="card">
-            <div class="row gap"><h3 class="grow">Tarjeta «sonando ahora»</h3><label class="check"><input type="checkbox" id="mu-w-show"> Mostrar</label></div>
-            <p class="small muted">Miniatura, título, quién la pidió y barra de progreso, sobre el lienzo de 1920 × 1080. Aparece sola cuando suena algo.</p>
-            <div class="place-row">
-              <div>
-                <div class="muted small">Posición</div>
-                <div class="anchor-grid" id="mu-w-pos">
-                  <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
-                  <button data-a="ml" title="Izquierda">←</button><button disabled></button><button data-a="mr" title="Derecha">→</button>
-                  <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
-                </div>
-              </div>
-              <label class="grow">Tamaño<input type="range" id="mu-w-scale" min="0.5" max="2" step="0.05"></label>
-            </div>
-            <p class="small muted mt">¿La quieres en otra escena distinta de donde suena el audio? Añade también esta fuente, que muestra solo la tarjeta (sin sonido):</p>
-            <div class="row gap"><input type="text" readonly id="mu-card-url" class="mono grow"><button class="btn" id="mu-card-copy">Copiar</button></div>
-            <div class="row gap mt"><button class="btn" id="mu-card-obs">Enviar a OBS</button><button class="btn ghost" id="mu-card-open">Ver tarjeta</button></div>
-          </div>
-          <div class="card">
-            <div class="row gap wrap"><h3 class="grow">🎤 Letra de la canción</h3><label class="check"><input type="checkbox" id="ly-show"> Mostrar</label></div>
-            <p class="small muted">Busca la letra de la canción que suena en <b>LRCLIB</b> (gratis, sin cuenta) y la muestra línea a línea al ritmo de la música, como subtítulos o karaoke. Sale en la misma fuente de música. No todas las canciones tienen letra con tiempos.</p>
-            <p class="status-line" id="ly-status"></p>
-            <div class="gl-styles" id="ly-styles">
-              <button class="style-chip" data-style="karaoke">Karaoke</button><button class="style-chip" data-style="subtitle">Subtítulos</button>
-              <button class="style-chip" data-style="glass">Cristal</button><button class="style-chip" data-style="neon">Neón</button>
-            </div>
-            <div class="place-row mt">
-              <div>
-                <div class="muted small">Posición</div>
-                <div class="anchor-grid" id="ly-pos">
-                  <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
-                  <button data-a="ml" title="Izquierda">←</button><button disabled></button><button data-a="mr" title="Derecha">→</button>
-                  <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
-                </div>
-              </div>
-              <div class="grow form-grid">
-                <label>Tamaño<input type="range" id="ly-scale" min="0.4" max="2.5" step="0.05"></label>
-                <label title="Si la letra va adelantada o atrasada respecto a la canción">Ajuste (s)<input type="number" id="ly-offset" min="-10" max="10" step="0.25"></label>
-                <label>Color<input type="color" id="ly-color"></label>
-                <label>Resaltado<input type="color" id="ly-hl"></label>
-              </div>
-            </div>
-            <label class="check mt"><input type="checkbox" id="ly-plain"> Si no hay letra con tiempos, mostrar la letra normal pasando sola</label>
-            <p class="small muted">Solo la letra en otra escena: <code id="ly-url"></code></p>
+            <h3>Ideas para empezar</h3>
+            <p class="small muted">Pulsa uno para añadirlo y luego cámbialo a tu gusto.</p>
+            <div class="row gap wrap" id="cm-examples"></div>
           </div>
         </div>
         <div class="col">
-          <div class="card">
-            <div class="row gap"><h3 class="grow">Pedidos desde el chat</h3><label class="check"><input type="checkbox" id="mu-enabled"> Activado</label></div>
-            <p class="small muted">Busca en YouTube sin claves. El bot responde en el chat de Twitch si iniciaste sesión con permiso de chat.</p>
-            <div class="form-grid">
-              <label>Pedir canción<input type="text" id="mu-c-request" class="mono"></label>
-              <label>Saltar (votación)<input type="text" id="mu-c-skip" class="mono"></label>
-              <label>Ver la cola<input type="text" id="mu-c-queue" class="mono"></label>
-              <label>Canción actual<input type="text" id="mu-c-song" class="mono"></label>
-              <label>Quitar la mía<input type="text" id="mu-c-remove" class="mono"></label>
-              <label>Pausar<input type="text" id="mu-c-pause" class="mono"></label>
-              <label>Reanudar<input type="text" id="mu-c-resume" class="mono"></label>
-              <label>Quién puede pausar<select id="mu-pause-who"><option value="mods">Tú y los mods</option><option value="subs">Subs, VIP y mods</option><option value="all">Todos</option></select></label>
-              <label>Quién puede pedir<select id="mu-who"><option value="all">Todos</option><option value="subs">Subs, VIP y mods</option><option value="mods">Solo mods</option></select></label>
-              <label>Canciones por persona<input type="number" id="mu-max-user" min="1" max="50"></label>
-              <label>Duración máxima (min)<input type="number" id="mu-max-min" min="1" max="180"></label>
-              <label>Votos para saltar<input type="number" id="mu-votes" min="1" max="100"></label>
-            </div>
-            <label class="check mt"><input type="checkbox" id="mu-replies"> Responder en el chat</label>
-            <p class="small muted">Los mods, tú y quien pidió la canción la saltan al instante; el resto vota.</p>
+          <div class="card" id="cm-editor">
+            <p class="small muted">Elige un comando de la lista o crea uno nuevo.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-music">
+      <div class="subtabs" role="tablist"><button data-sub="player">🎵 Reproductor</button><button data-sub="screen">🖼️ En pantalla</button></div>
+      <div class="subpage" data-sub="player" id="sub-music-player">
+        <div class="two-col">
+          <div class="col">
+    <div class="card">
+                <div class="row gap"><h3 class="grow">Sonando</h3><span class="pill" id="mu-players"></span></div>
+                <div class="now-playing" id="mu-now"></div>
+                <div class="row gap wrap mt">
+                  <button class="btn" id="mu-pause">⏸ Pausar</button>
+                  <button class="btn" id="mu-skip">⏭ Saltar</button>
+                  <label class="grow">Volumen<input type="range" id="mu-volume" min="0" max="1" step="0.05"></label>
+                </div>
+              </div>
+    <div class="card">
+                <div class="row gap"><h3 class="grow">Cola</h3><button class="btn sm ghost danger" id="mu-clear">Vaciar</button></div>
+                <div class="row gap"><input type="text" id="mu-add-text" class="grow" placeholder="Nombre de la canción o enlace de YouTube"><button class="btn primary" id="mu-add">Añadir</button></div>
+                <div id="mu-queue" class="queue mt"></div>
+              </div>
+          </div>
+          <div class="col">
+    <div class="card">
+                <div class="row gap"><h3 class="grow">Pedidos desde el chat</h3><label class="check"><input type="checkbox" id="mu-enabled"> Activado</label></div>
+                <p class="small muted">Busca en YouTube sin claves. El bot responde en el chat de Twitch si iniciaste sesión con permiso de chat.</p>
+                <div class="form-grid">
+                  <label>Pedir canción<input type="text" id="mu-c-request" class="mono"></label>
+                  <label>Saltar (votación)<input type="text" id="mu-c-skip" class="mono"></label>
+                  <label>Ver la cola<input type="text" id="mu-c-queue" class="mono"></label>
+                  <label>Canción actual<input type="text" id="mu-c-song" class="mono"></label>
+                  <label>Quitar la mía<input type="text" id="mu-c-remove" class="mono"></label>
+                  <label>Pausar<input type="text" id="mu-c-pause" class="mono"></label>
+                  <label>Reanudar<input type="text" id="mu-c-resume" class="mono"></label>
+                  <label>Quién puede pausar<select id="mu-pause-who"><option value="mods">Tú y los mods</option><option value="subs">Subs, VIP y mods</option><option value="all">Todos</option></select></label>
+                  <label>Quién puede pedir<select id="mu-who"><option value="all">Todos</option><option value="subs">Subs, VIP y mods</option><option value="mods">Solo mods</option></select></label>
+                  <label>Canciones por persona<input type="number" id="mu-max-user" min="1" max="50"></label>
+                  <label>Duración máxima (min)<input type="number" id="mu-max-min" min="1" max="180"></label>
+                  <label>Votos para saltar<input type="number" id="mu-votes" min="1" max="100"></label>
+                </div>
+                <label class="check mt"><input type="checkbox" id="mu-replies"> Responder en el chat</label>
+                <p class="small muted">Los mods, tú y quien pidió la canción la saltan al instante; el resto vota.</p>
+              </div>
+    <div class="card">
+                <h3>Añadir a OBS</h3>
+                <p class="muted small">Fuente de navegador que reproduce la música (con el audio controlado por OBS) y muestra una tarjeta “sonando ahora”. Añade <code>?widget=0</code> para solo audio. Abre <b>una sola</b> o sonará repetida. Puedes moverla y escalarla en OBS como cualquier fuente.</p>
+                <div class="row gap"><input type="text" readonly id="mu-url" class="mono grow"><button class="btn" id="mu-copy">Copiar</button></div>
+                <div class="row gap mt"><button class="btn" id="mu-obs">Enviar a OBS</button><button class="btn ghost" id="mu-open">Abrir reproductor</button></div>
+              </div>
+          </div>
+        </div>
+      </div>
+      <div class="subpage" data-sub="screen" id="sub-music-screen">
+        <div class="two-col">
+          <div class="col">
+    <div class="card">
+                <div class="row gap"><h3 class="grow">Tarjeta «sonando ahora»</h3><label class="check"><input type="checkbox" id="mu-w-show"> Mostrar</label></div>
+                <p class="small muted">Miniatura, título, quién la pidió y barra de progreso, sobre el lienzo de 1920 × 1080. Aparece sola cuando suena algo.</p>
+                <div class="place-row">
+                  <div>
+                    <div class="muted small">Posición</div>
+                    <div class="anchor-grid cb-grid" id="mu-w-pos">
+                      <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
+                      <button data-a="ml" title="Izquierda">←</button><button disabled></button><button data-a="mr" title="Derecha">→</button>
+                      <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
+                    </div>
+                  </div>
+                  <label class="grow">Tamaño<input type="range" id="mu-w-scale" min="0.5" max="2" step="0.05"></label>
+                </div>
+                <p class="small muted mt">¿La quieres en otra escena distinta de donde suena el audio? Añade también esta fuente, que muestra solo la tarjeta (sin sonido):</p>
+                <div class="row gap"><input type="text" readonly id="mu-card-url" class="mono grow"><button class="btn" id="mu-card-copy">Copiar</button></div>
+                <div class="row gap mt"><button class="btn" id="mu-card-obs">Enviar a OBS</button><button class="btn ghost" id="mu-card-open">Ver tarjeta</button></div>
+              </div>
+          </div>
+          <div class="col">
+    <div class="card">
+                <div class="row gap wrap"><h3 class="grow">🎤 Letra de la canción</h3><label class="check"><input type="checkbox" id="ly-show"> Mostrar</label></div>
+                <p class="small muted">Busca la letra de la canción que suena en <b>LRCLIB</b> (gratis, sin cuenta) y la muestra línea a línea al ritmo de la música, como subtítulos o karaoke. Sale en la misma fuente de música. No todas las canciones tienen letra con tiempos.</p>
+                <p class="status-line" id="ly-status"></p>
+                <div class="gl-styles" id="ly-styles">
+                  <button class="style-chip" data-style="karaoke">Karaoke</button><button class="style-chip" data-style="subtitle">Subtítulos</button>
+                  <button class="style-chip" data-style="glass">Cristal</button><button class="style-chip" data-style="neon">Neón</button>
+                </div>
+                <div class="place-row mt">
+                  <div>
+                    <div class="muted small">Posición</div>
+                    <div class="anchor-grid cb-grid" id="ly-pos">
+                      <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
+                      <button data-a="ml" title="Izquierda">←</button><button disabled></button><button data-a="mr" title="Derecha">→</button>
+                      <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
+                    </div>
+                  </div>
+                  <div class="grow form-grid">
+                    <label>Tamaño<input type="range" id="ly-scale" min="0.4" max="2.5" step="0.05"></label>
+                    <label title="Si la letra va adelantada o atrasada respecto a la canción">Ajuste (s)<input type="number" id="ly-offset" min="-10" max="10" step="0.25"></label>
+                    <label>Color<input type="color" id="ly-color"></label>
+                    <label>Resaltado<input type="color" id="ly-hl"></label>
+                  </div>
+                </div>
+                <label class="check mt"><input type="checkbox" id="ly-plain"> Si no hay letra con tiempos, mostrar la letra normal pasando sola</label>
+                <p class="small muted">Solo la letra en otra escena: <code id="ly-url"></code></p>
+              </div>
           </div>
         </div>
       </div>
@@ -884,85 +939,94 @@
 
     <!-- ============ RULETA ============ -->
     <section class="page" id="page-wheel">
-      <div class="two-col wide-left">
-        <div class="col">
-          <div class="card">
-            <div class="row gap wrap">
-              <h3 class="grow">Ruleta en pantalla</h3>
-              <label class="check" title="En directo los sonidos salen por OBS. Actívalo solo si no capturas el audio del escritorio."><input type="checkbox" id="wh-panel-sound"> Oír los sonidos aquí</label>
-            </div>
-            <div class="wh-preview checker" id="wh-preview"></div>
-            <div class="row gap wrap mt">
-              <button class="btn primary" id="wh-show">⬇ Mostrar</button>
-              <button class="btn primary" id="wh-spin">🎡 Girar</button>
-              <button class="btn" id="wh-hide">⬆ Ocultar</button>
-              <span class="grow"></span>
-              <span class="pill" id="wh-status">Oculta</span>
-            </div>
-            <p class="small muted">«Girar» también la muestra si está oculta. Los botones usan la ruleta seleccionada a la derecha.</p>
-          </div>
-          <div class="card">
-            <h3>Añadir a OBS</h3>
-            <p class="muted small">Fuente de <b>Navegador</b> de <b>1920×1080</b> encima de todo. Activa «Controlar audio mediante OBS» para oír los sonidos. Mientras está oculta no se ve nada.</p>
-            <div class="row gap"><input type="text" readonly id="wh-url" class="mono grow"><button class="btn" id="wh-copy">Copiar</button></div>
-            <div class="row gap mt"><button class="btn" id="wh-obs">Enviar a OBS</button><button class="btn ghost" id="wh-open">Abrir</button></div>
-            <div class="place-row mt">
-              <div>
-                <div class="muted small">Posición</div>
-                <div class="anchor-grid" id="wh-pos">
-                  <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
-                  <button data-a="ml" title="Izquierda">←</button><button data-a="cc" title="Centro">●</button><button data-a="mr" title="Derecha">→</button>
-                  <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
+      <div class="subtabs" role="tablist"><button data-sub="wheels">🎡 Ruletas</button><button data-sub="timer">⏱ Contador de tiempo</button></div>
+      <div class="subpage" data-sub="wheels" id="sub-wheel-wheels">
+        <div class="two-col wide-left">
+          <div class="col">
+    <div class="card">
+                <div class="row gap wrap">
+                  <h3 class="grow">Ruleta en pantalla</h3>
+                  <label class="check" title="En directo los sonidos salen por OBS. Actívalo solo si no capturas el audio del escritorio."><input type="checkbox" id="wh-panel-sound"> Oír los sonidos aquí</label>
+                </div>
+                <div class="wh-preview checker" id="wh-preview"></div>
+                <div class="row gap wrap mt">
+                  <button class="btn primary" id="wh-show">⬇ Mostrar</button>
+                  <button class="btn primary" id="wh-spin">🎡 Girar</button>
+                  <button class="btn" id="wh-hide">⬆ Ocultar</button>
+                  <span class="grow"></span>
+                  <span class="pill" id="wh-status">Oculta</span>
+                </div>
+                <p class="small muted">«Girar» también la muestra si está oculta. Los botones usan la ruleta seleccionada a la derecha.</p>
+              </div>
+    <div class="card">
+                <h3>Añadir a OBS</h3>
+                <p class="muted small">Fuente de <b>Navegador</b> de <b>1920×1080</b> encima de todo. Activa «Controlar audio mediante OBS» para oír los sonidos. Mientras está oculta no se ve nada.</p>
+                <div class="row gap"><input type="text" readonly id="wh-url" class="mono grow"><button class="btn" id="wh-copy">Copiar</button></div>
+                <div class="row gap mt"><button class="btn" id="wh-obs">Enviar a OBS</button><button class="btn ghost" id="wh-open">Abrir</button></div>
+                <div class="place-row mt">
+                  <div>
+                    <div class="muted small">Posición</div>
+                    <div class="anchor-grid cb-grid" id="wh-pos">
+                      <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
+                      <button data-a="ml" title="Izquierda">←</button><button data-a="cc" title="Centro">●</button><button data-a="mr" title="Derecha">→</button>
+                      <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
+                    </div>
+                  </div>
+                  <label class="grow">Tamaño<input type="range" id="wh-scale" min="0.4" max="2" step="0.05"></label>
                 </div>
               </div>
-              <label class="grow">Tamaño<input type="range" id="wh-scale" min="0.4" max="2" step="0.05"></label>
-            </div>
           </div>
-          <div class="card">
-            <div class="row gap wrap"><h3 class="grow">Contador de tiempo</h3><span class="pill" id="tm-status">Sin contador</span></div>
-            <p class="small muted">Cada giro de una <b>ruleta de tiempo</b> (crea una con «+ De tiempo») <b>suma</b> su resultado al contador: el tiempo se acumula, nunca se reinicia. También puedes sumar o restar tiempo tú desde aquí. Sale en la misma fuente de la ruleta y se queda aunque la ruleta se oculte. Para ponerlo en otra escena usa <code>/wheel.html?wheel=0</code> (solo el contador).</p>
-            <div class="row gap wrap">
-              <button class="btn" id="tm-toggle">⏸ Pausar</button>
-              <button class="btn" data-tm-add="-60">−1 min</button>
-              <button class="btn" data-tm-add="60">+1 min</button>
-              <button class="btn" data-tm-add="300">+5 min</button>
-              <button class="btn ghost danger" id="tm-stop">Quitar</button>
-            </div>
-            <div class="row gap wrap mt">
-              <input type="text" id="tm-set-value" class="mono" style="width:140px" placeholder="HH:MM:SS" value="00:05:00" title="00:05:00, 5:00, 10 min, 1h 30m…">
-              <button class="btn primary" id="tm-add-custom">＋ Sumar</button>
-              <button class="btn" id="tm-sub-custom">− Restar</button>
-              <button class="btn ghost" id="tm-set" title="Borra el tiempo acumulado y empieza de cero con este tiempo">Reiniciar con este tiempo</button>
-            </div>
-            <label class="check mt"><input type="checkbox" id="tm-autostart"> Empezar a contar en cuanto llega el primer tiempo (si lo quitas, el contador aparece «Preparado» y acumula tiempo hasta que pulses ▶ Empezar)</label>
-            <div class="place-row mt">
-              <div>
-                <div class="muted small">Posición</div>
-                <div class="anchor-grid" id="tm-pos">
-                  <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
-                  <button data-a="ml" title="Izquierda">←</button><button data-a="cc" title="Centro">●</button><button data-a="mr" title="Derecha">→</button>
-                  <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
-                </div>
+          <div class="col">
+    <div class="card">
+                <div class="row gap"><h3 class="grow">Ruletas guardadas</h3><button class="btn sm primary" id="wh-add">+ Nueva</button><button class="btn sm" id="wh-add-time" title="Cada opción es un tiempo que pone en marcha un contador HH:MM:SS">⏱ + De tiempo</button></div>
+                <div class="th-list" id="wh-list"></div>
               </div>
-              <label class="grow">Tamaño<input type="range" id="tm-scale" min="0.4" max="2.5" step="0.05"></label>
-            </div>
-            <div class="form-grid mt">
-              <label>Texto al llegar a cero<input type="text" id="tm-end" maxlength="40"></label>
-              <label>Se oculta tras llegar a cero (s, 0 = se queda)<input type="number" id="tm-hide" min="0" max="300"></label>
-            </div>
-            <label class="check mt"><input type="checkbox" id="tm-sound"> Sonidos (tic en los últimos 10 s y alarma al final)</label>
-            <details class="mt"><summary class="small"><b>Stream Deck / atajos</b></summary>
-              <p class="small muted">Con <code>t</code> en segundos (<code>90</code>) o como en la ruleta (<code>5:00</code>, <code>10 min</code>, <code>-30s</code>).</p>
-              <div id="tm-urls"></div>
-            </details>
+    <div class="card" id="wh-editor"></div>
           </div>
         </div>
-        <div class="col">
-          <div class="card">
-            <div class="row gap"><h3 class="grow">Ruletas guardadas</h3><button class="btn sm primary" id="wh-add">+ Nueva</button><button class="btn sm" id="wh-add-time" title="Cada opción es un tiempo que pone en marcha un contador HH:MM:SS">⏱ + De tiempo</button></div>
-            <div class="th-list" id="wh-list"></div>
+      </div>
+      <div class="subpage" data-sub="timer" id="sub-wheel-timer">
+        <div class="two-col">
+          <div class="col">
+    <div class="card">
+                <div class="row gap wrap"><h3 class="grow">Contador de tiempo</h3><span class="pill" id="tm-status">Sin contador</span></div>
+                <p class="small muted">Cada giro de una <b>ruleta de tiempo</b> (crea una con «+ De tiempo») <b>suma</b> su resultado al contador: el tiempo se acumula, nunca se reinicia. También puedes sumar o restar tiempo tú desde aquí. Sale en la misma fuente de la ruleta y se queda aunque la ruleta se oculte. Para ponerlo en otra escena usa <code>/wheel.html?wheel=0</code> (solo el contador).</p>
+                <div class="row gap wrap">
+                  <button class="btn" id="tm-toggle">⏸ Pausar</button>
+                  <button class="btn" data-tm-add="-60">−1 min</button>
+                  <button class="btn" data-tm-add="60">+1 min</button>
+                  <button class="btn" data-tm-add="300">+5 min</button>
+                  <button class="btn ghost danger" id="tm-stop">Quitar</button>
+                </div>
+                <div class="row gap wrap mt">
+                  <input type="text" id="tm-set-value" class="mono" style="width:140px" placeholder="HH:MM:SS" value="00:05:00" title="00:05:00, 5:00, 10 min, 1h 30m…">
+                  <button class="btn primary" id="tm-add-custom">＋ Sumar</button>
+                  <button class="btn" id="tm-sub-custom">− Restar</button>
+                  <button class="btn ghost" id="tm-set" title="Borra el tiempo acumulado y empieza de cero con este tiempo">Reiniciar con este tiempo</button>
+                </div>
+                <label class="check mt"><input type="checkbox" id="tm-autostart"> Empezar a contar en cuanto llega el primer tiempo (si lo quitas, el contador aparece «Preparado» y acumula tiempo hasta que pulses ▶ Empezar)</label>
+                <div class="place-row mt">
+                  <div>
+                    <div class="muted small">Posición</div>
+                    <div class="anchor-grid cb-grid" id="tm-pos">
+                      <button data-a="tl" title="Arriba a la izquierda">↖</button><button data-a="tc" title="Arriba al centro">↑</button><button data-a="tr" title="Arriba a la derecha">↗</button>
+                      <button data-a="ml" title="Izquierda">←</button><button data-a="cc" title="Centro">●</button><button data-a="mr" title="Derecha">→</button>
+                      <button data-a="bl" title="Abajo a la izquierda">↙</button><button data-a="bc" title="Abajo al centro">↓</button><button data-a="br" title="Abajo a la derecha">↘</button>
+                    </div>
+                  </div>
+                  <label class="grow">Tamaño<input type="range" id="tm-scale" min="0.4" max="2.5" step="0.05"></label>
+                </div>
+                <div class="form-grid mt">
+                  <label>Texto al llegar a cero<input type="text" id="tm-end" maxlength="40"></label>
+                  <label>Se oculta tras llegar a cero (s, 0 = se queda)<input type="number" id="tm-hide" min="0" max="300"></label>
+                </div>
+                <label class="check mt"><input type="checkbox" id="tm-sound"> Sonidos (tic en los últimos 10 s y alarma al final)</label>
+                <details class="mt"><summary class="small"><b>Stream Deck / atajos</b></summary>
+                  <p class="small muted">Con <code>t</code> en segundos (<code>90</code>) o como en la ruleta (<code>5:00</code>, <code>10 min</code>, <code>-30s</code>).</p>
+                  <div id="tm-urls"></div>
+                </details>
+              </div>
           </div>
-          <div class="card" id="wh-editor"></div>
         </div>
       </div>
     </section>
@@ -1024,20 +1088,9 @@
           </div>
           <div class="card">
             <h3>Añadir a OBS</h3>
-            <p class="small muted">Fuente de <b>Navegador</b> de 1920×1080. Necesita el chat conectado (abajo, «Chat en vivo», o Kick).</p>
+            <p class="small muted">Fuente de <b>Navegador</b> de 1920×1080. Necesita el chat conectado (en <b>Conexiones → Twitch</b>, «Chat de Twitch», o Kick).</p>
             <div class="row gap"><input type="text" readonly id="cb-url" class="mono grow"><button class="btn" id="cb-copy">Copiar</button></div>
             <div class="row gap mt"><button class="btn primary" id="cb-obs">Enviar a OBS</button><button class="btn ghost" id="cb-open">Abrir</button><button class="btn ghost" id="cb-test">💬 Mensaje de prueba</button></div>
-          </div>
-          <div class="card">
-            <div class="row gap"><h3 class="grow">Chat en vivo</h3><label class="check"><input type="checkbox" id="ch-enabled"> Leer el chat</label></div>
-            <p class="status-line" id="ch-status"></p>
-            <div class="row gap wrap">
-              <label class="grow">Canal de Twitch a leer<input type="text" id="ch-channel" class="mono" placeholder="(el de tu sesión de Twitch)" autocomplete="off" spellcheck="false"></label>
-              <button class="btn" id="ch-reconnect">Reconectar</button>
-            </div>
-            <p class="small muted" id="ch-reply-note"></p>
-            <p class="small muted">El chat se usa para el bot de música, las rachas y la lluvia de emotes. El de Kick se lee al conectar tu canal en <b>Conexiones → Kick</b>.</p>
-            <div class="chat-log" id="ch-log"></div>
           </div>
         </div>
       </div>
@@ -1046,92 +1099,9 @@
     <section class="page" id="page-games">
       <div class="two-col wide-left">
         <div class="col">
-          <div class="card" id="d2-card">
-            <div class="row gap wrap"><h3 class="grow">🎮 Dota 2</h3><span class="pill" id="d2-pill">Sin datos</span><label class="check"><input type="checkbox" id="d2-enabled"> Reacciones activadas</label></div>
-            <p class="small muted">Tu avatar reacciona a lo que pasa en tu partida de Dota 2: cambia de expresión al morir (hasta reaparecer), al hacer un asesinato o un multi-kill y al ganar o perder. Usa la <i>Game State Integration</i> oficial de Valve: solo recibe datos de tu héroe.</p>
-            <p class="status-line" id="d2-live"></p>
-            <h4 class="mt">Preparar Dota 2 (una sola vez)</h4>
-            <ol class="steps small">
-              <li><span id="d2-cfg-state">Buscando Dota 2…</span> <button class="btn sm" id="d2-install">Instalar en Dota 2</button></li>
-              <li>En Steam: clic derecho en <b>Dota 2 → Propiedades → General → Opciones de lanzamiento</b> y añade <code>-gamestateintegration</code> <button class="btn sm ghost" id="d2-copy-opt">Copiar</button> <span id="d2-opt-state" class="muted"></span></li>
-              <li>Abre (o reinicia) Dota 2. Arriba pondrá <b>«Recibiendo datos»</b>.</li>
-            </ol>
-            <details class="small mt"><summary>Instalarlo a mano</summary>
-              <p class="muted">Guarda esto como <code>gamestate_integration_onda.cfg</code> en <code>…\steamapps\common\dota 2 beta\game\dota\cfg\gamestate_integration\</code>. Contiene la clave de tu PC: no lo compartas.</p>
-              <textarea id="d2-cfg-text" class="mono" rows="8" readonly></textarea>
-              <button class="btn sm mt" id="d2-copy-cfg">Copiar</button>
-            </details>
-            <h4 class="mt">Reacciones</h4>
-            <label>Avatar que reacciona<select id="d2-avatar"></select></label>
-            <div class="form-grid mt" id="d2-exprs">
-              <label>Al morir (hasta reaparecer)<select data-k="death"></select></label>
-              <label>Al hacer un asesinato<select data-k="kill"></select></label>
-              <label>Multi-kill (2 o más seguidos)<select data-k="multikill"></select></label>
-              <label>Al ganar<select data-k="win"></select></label>
-              <label>Al perder<select data-k="lose"></select></label>
-            </div>
-            <div class="form-grid mt">
-              <label>Duración de un asesinato (s)<input type="number" id="d2-react" min="1" max="30"></label>
-              <label>Duración de ganar o perder (s)<input type="number" id="d2-end" min="1" max="120"></label>
-            </div>
-            <p class="small muted" id="d2-help"></p>
-            <div class="row gap wrap mt">
-              <span class="small muted">Probar:</span>
-              <button class="btn sm" data-d2="death">💀 Morir</button>
-              <button class="btn sm" data-d2="respawn">✨ Reaparecer</button>
-              <button class="btn sm" data-d2="kill">⚔️ Asesinato</button>
-              <button class="btn sm" data-d2="multikill">🔥 Multi-kill</button>
-              <button class="btn sm" data-d2="win">🏆 Victoria</button>
-              <button class="btn sm" data-d2="lose">😵 Derrota</button>
-              <button class="btn sm ghost" data-d2="reset">Restablecer</button>
-            </div>
-          </div>
-          <div class="card" id="d2-card2">
-            <h3>🎮 Dota 2 en el directo</h3>
-            <p class="small muted">Todo esto funciona con las reacciones de Dota 2 activadas. Los botones de prueba de arriba también lo disparan (sin sumar a metas ni escribir en el chat).</p>
-            <label class="check mt"><input type="checkbox" id="d2-alerts"> Alertas en pantalla: multi-kill, First Blood, Roshan y fin de partida</label>
-            <p class="small muted">Se diseñan en <b>Alertas → Editor de alertas</b> (las que empiezan por «Dota 2 · …») y salen en la fuente de Alertas de OBS.</p>
-            <h4 class="mt">Chat</h4>
-            <label class="check"><input type="checkbox" id="d2-chat"> Comandos en el chat</label>
-            <div class="form-grid mt">
-              <label>K/D/A<input type="text" id="d2-cmd-kda" class="mono" maxlength="30"></label>
-              <label>Héroe<input type="text" id="d2-cmd-hero" class="mono" maxlength="30"></label>
-              <label>Marcador<input type="text" id="d2-cmd-score" class="mono" maxlength="30"></label>
-            </div>
-            <label class="check mt"><input type="checkbox" id="d2-announce"> Anunciar en el chat de Twitch al ganar o perder</label>
-            <h4 class="mt">Más reacciones</h4>
-            <div class="form-grid">
-              <label>Al morir, lanzar al avatar<select id="d2-throw"></select></label>
-              <label>Al perder, girar la ruleta<select id="d2-wheel"></select></label>
-            </div>
-            <label class="check mt"><input type="checkbox" id="d2-pause"> Sin peleas automáticas de espectadores mientras juego</label>
-            <p class="small muted">Para una meta de asesinatos: en <b>Metas</b> elige «Qué suma → Asesinatos en Dota 2».</p>
-            <h4 class="mt">Predicción de Twitch <span class="pill" id="d2-pred-pill"></span></h4>
-            <label class="check"><input type="checkbox" id="d2-pred"> Abrir una predicción al empezar cada partida y resolverla al acabar</label>
-            <div class="form-grid mt">
-              <label>Pregunta<input type="text" id="d2-pred-title" maxlength="45"></label>
-              <label>Tiempo para votar (s)<input type="number" id="d2-pred-win" min="30" max="1800"></label>
-            </div>
-            <p class="small muted" id="d2-pred-note"></p>
-            <div class="row gap mt"><button class="btn sm" id="d2-pred-open">Abrir ahora</button><button class="btn sm ghost danger" id="d2-pred-cancel">Cancelar la abierta</button></div>
-            <h4 class="mt">Pantalla (HUD)</h4>
-            <p class="small muted">Tu héroe, K/D/A, GPM, últimos golpes y reloj; cuando mueres, cuánto falta para reaparecer. Solo se ve durante tus partidas.</p>
-            <div class="form-grid">
-              <label>Posición<select id="d2-hud-pos"><option value="tl">Arriba a la izquierda</option><option value="tc">Arriba al centro</option><option value="tr">Arriba a la derecha</option><option value="ml">Centro izquierda</option><option value="mr">Centro derecha</option><option value="bl">Abajo a la izquierda</option><option value="bc">Abajo al centro</option><option value="br">Abajo a la derecha</option></select></label>
-              <label>Tamaño<input type="range" id="d2-hud-scale" min="0.5" max="2" step="0.05"></label>
-            </div>
-            <div class="row gap wrap mt">
-              <label class="check"><input type="checkbox" id="d2-hud-gpm"> GPM</label>
-              <label class="check"><input type="checkbox" id="d2-hud-lh"> Últimos golpes</label>
-              <label class="check"><input type="checkbox" id="d2-hud-clock"> Reloj</label>
-            </div>
-            <div class="gm-preview"><iframe id="d2-preview" title="Vista previa del HUD de Dota 2"></iframe></div>
-            <div class="row gap mt"><input type="text" readonly id="d2-url" class="mono grow"><button class="btn" id="d2-copy">Copiar</button></div>
-            <div class="row gap mt"><button class="btn primary" id="d2-obs">Enviar a OBS</button><button class="btn ghost" id="d2-open">Abrir</button></div>
-          </div>
           <div class="card">
             <div class="row gap wrap"><h3 class="grow">🥊 Peleas de espectadores</h3><label class="check"><input type="checkbox" id="gm-enabled"> Activadas</label></div>
-            <p class="small muted">Dos muñequitos con la foto de perfil de dos espectadores pelean en el stream. Primero se presentan, cuenta atrás de 3 segundos y ¡a pelear! El ganador es al azar y al final sale un pequeño ranking.</p>
+            <p class="small muted">Dos muñequitos con la foto de perfil de dos espectadores se pelean en el stream con sartenes, pescados, chanclas, pianos que caen del cielo y cosas peores. El ganador es al azar y al final sale un pequeño ranking.</p>
             <div class="row gap wrap mt">
               <input type="text" id="gm-a" placeholder="Luchador 1 (vacío = alguien del chat)" class="grow" maxlength="25">
               <span class="muted">vs</span>
@@ -1140,6 +1110,13 @@
             </div>
             <p class="small muted">Las peleas con nombres inventados (si el chat está vacío) no cuentan para el ranking.</p>
             <div class="gm-preview"><iframe id="gm-preview" title="Vista previa de las peleas"></iframe></div>
+          </div>
+          <div class="card">
+            <h3>Estilo de las peleas</h3>
+            <label>Modo<select id="gm-theme"><option value="random">🎲 Uno distinto cada vez</option><option value="brawl">🍺 Pelea de bar (puños, patadas y alguna silla)</option><option value="armory">🔨 Armería de chiste (sartenes, pescados, guitarras…)</option><option value="food">🍅 Guerra de comida</option><option value="chaos">🌪️ Caos absoluto (pianos y vacas del cielo)</option><option value="kungfu">🥋 Kung-fu de mercadillo</option></select></label>
+            <label class="check mt"><input type="checkbox" id="gm-dark"> 💀 Humor negro: lápidas, fantasmas, armas más bestias y frases oscuras</label>
+            <label class="check mt"><input type="checkbox" id="gm-blood"> 🩸 Sangre de dibujo animado (salpicaduras y manchas)</label>
+            <p class="small muted">Las dos opciones vienen apagadas. Mira cómo queda con «¡Pelea!» antes de activarlas en directo.</p>
           </div>
           <div class="card">
             <div class="row gap wrap"><h3 class="grow">🏆 Ranking</h3><span class="small muted" id="gm-total"></span><button class="btn sm ghost danger" id="gm-reset">Borrar el ranking</button></div>
@@ -1174,7 +1151,7 @@
           <div class="card">
             <h3>Pantalla</h3>
             <div class="form-grid">
-              <label>Dónde pelean<select id="gm-pos"><option value="bl">Abajo a la izquierda</option><option value="bc">Abajo al centro</option><option value="br">Abajo a la derecha</option></select></label>
+              <label>Dónde pelean<select id="gm-pos" class="pos-pick"><option value="bl">Abajo a la izquierda</option><option value="bc">Abajo al centro</option><option value="br">Abajo a la derecha</option></select></label>
               <label>Tamaño<input type="range" id="gm-scale" min="0.5" max="2" step="0.05"></label>
               <label title="0 = no se muestra">Ranking al terminar (s)<input type="number" id="gm-rksec" min="0" max="60"></label>
               <label>Personas en el ranking<input type="number" id="gm-rksize" min="3" max="10"></label>
@@ -1192,7 +1169,159 @@
       </div>
     </section>
 
-    <section class="page" id="page-replay">
+
+    <section class="page" id="page-dota2">
+      <div class="card d2-head">
+        <div class="row gap wrap"><img src="/games/dota2.svg" alt="" class="game-logo"><div class="grow"><h3 style="margin:0">Dota 2</h3><p class="status-line" id="d2-live" style="margin:2px 0 0"></p></div><span class="pill" id="d2-pill">Sin datos</span><label class="check"><input type="checkbox" id="d2-enabled"> Activado</label></div>
+        <div class="row gap wrap mt">
+          <span class="small muted">Probar:</span>
+          <button class="btn sm" data-d2="death">💀 Morir</button>
+          <button class="btn sm" data-d2="respawn">✨ Reaparecer</button>
+          <button class="btn sm" data-d2="kill">⚔️ Asesinato</button>
+          <button class="btn sm" data-d2="multikill">🔥 Multi-kill</button>
+          <button class="btn sm" data-d2="win">🏆 Victoria</button>
+          <button class="btn sm" data-d2="lose">😵 Derrota</button>
+          <button class="btn sm ghost" data-d2="reset">Restablecer</button>
+        </div>
+      </div>
+      <div class="subtabs" role="tablist">
+        <button data-sub="setup">🔌 Conexión</button><button data-sub="avatar">🙂 Avatar</button><button data-sub="live">📣 En el directo</button><button data-sub="hud">📊 HUD</button><button data-sub="replay">🎬 Repeticiones</button>
+      </div>
+
+      <div class="subpage" data-sub="setup" id="sub-d2-setup">
+        <div class="two-col">
+          <div class="col">
+            <div class="card">
+              <h3>Preparar Dota 2 (una sola vez)</h3>
+              <p class="small muted">Usa la <i>Game State Integration</i> oficial de Valve: Dota 2 le manda a Onda Studio lo que pasa en tu partida (solo datos de tu héroe).</p>
+            <ol class="steps small">
+              <li><span id="d2-cfg-state">Buscando Dota 2…</span> <button class="btn sm" id="d2-install">Instalar en Dota 2</button></li>
+              <li>En Steam: clic derecho en <b>Dota 2 → Propiedades → General → Opciones de lanzamiento</b> y añade <code>-gamestateintegration</code> <button class="btn sm ghost" id="d2-copy-opt">Copiar</button> <span id="d2-opt-state" class="muted"></span></li>
+              <li>Abre (o reinicia) Dota 2. Arriba pondrá <b>«Recibiendo datos»</b>.</li>
+            </ol>
+            <details class="small mt"><summary>Instalarlo a mano</summary>
+              <p class="muted">Guarda esto como <code>gamestate_integration_onda.cfg</code> en <code>…\steamapps\common\dota 2 beta\game\dota\cfg\gamestate_integration\</code>. Contiene la clave de tu PC: no lo compartas.</p>
+              <textarea id="d2-cfg-text" class="mono" rows="8" readonly></textarea>
+              <button class="btn sm mt" id="d2-copy-cfg">Copiar</button>
+            </details>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <h3>¿Qué hace cada parte?</h3>
+              <ul class="small muted tight">
+                <li><b>Avatar</b>: tu avatar cambia de cara al morir, matar, ganar o perder, y puede recibir un lanzamiento o girar una ruleta.</li>
+                <li><b>En el directo</b>: alertas, comandos del chat y predicciones de Twitch.</li>
+                <li><b>HUD</b>: tu héroe, K/D/A y la cuenta atrás al morir, en una fuente de OBS.</li>
+                <li><b>Repeticiones</b>: repite tus mejores jugadas con el directo en pequeño.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="subpage" data-sub="avatar" id="sub-d2-avatar">
+        <div class="two-col wide-left">
+          <div class="col">
+            <div class="card">
+              <h3>Reacciones del avatar</h3>
+              <p class="small muted">Elige qué cara pone tu avatar en cada momento. Si todavía no tiene esa expresión, créala aquí con <b>+ Nueva</b> y sube sus imágenes.</p>
+              <label>Avatar que reacciona<select id="d2-avatar"></select></label>
+              <div class="d2-reacts mt" id="d2-exprs"></div>
+              <p class="small muted" id="d2-help"></p>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <h3>Duración</h3>
+              <div class="form-grid">
+                <label>Asesinato (s)<input type="number" id="d2-react" min="1" max="30"></label>
+                <label>Ganar o perder (s)<input type="number" id="d2-end" min="1" max="120"></label>
+              </div>
+              <p class="small muted">Al morir, la cara dura hasta que reapareces.</p>
+            </div>
+            <div class="card">
+              <h3>Más reacciones</h3>
+              <div class="form-grid">
+              <label>Al morir, lanzar al avatar<select id="d2-throw"></select></label>
+              <label>Al perder, girar la ruleta<select id="d2-wheel"></select></label>
+            </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="subpage" data-sub="live" id="sub-d2-live">
+        <div class="two-col">
+          <div class="col">
+            <div class="card">
+              <h3>Alertas</h3>
+              <label class="check"><input type="checkbox" id="d2-alerts"> Alertas en pantalla: multi-kill, First Blood, Roshan y fin de partida</label>
+            <p class="small muted">Se diseñan en <b>Alertas → Editor de alertas</b> (las que empiezan por «Dota 2 · …») y salen en la fuente de Alertas de OBS.</p>
+            
+            </div>
+            <div class="card">
+              <h3>Chat</h3>
+            <label class="check"><input type="checkbox" id="d2-chat"> Comandos en el chat</label>
+            <div class="form-grid mt">
+              <label>K/D/A<input type="text" id="d2-cmd-kda" class="mono" maxlength="30"></label>
+              <label>Héroe<input type="text" id="d2-cmd-hero" class="mono" maxlength="30"></label>
+              <label>Marcador<input type="text" id="d2-cmd-score" class="mono" maxlength="30"></label>
+            </div>
+            <label class="check mt"><input type="checkbox" id="d2-announce"> Anunciar en el chat de Twitch al ganar o perder</label>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <h3>Predicción de Twitch <span class="pill" id="d2-pred-pill"></span></h3>
+            <label class="check"><input type="checkbox" id="d2-pred"> Abrir una predicción al empezar cada partida y resolverla al acabar</label>
+            <div class="form-grid mt">
+              <label>Pregunta<input type="text" id="d2-pred-title" maxlength="45"></label>
+              <label>Tiempo para votar (s)<input type="number" id="d2-pred-win" min="30" max="1800"></label>
+            </div>
+            <p class="small muted" id="d2-pred-note"></p>
+            <div class="row gap mt"><button class="btn sm" id="d2-pred-open">Abrir ahora</button><button class="btn sm ghost danger" id="d2-pred-cancel">Cancelar la abierta</button></div>
+            </div>
+            <div class="card">
+              <h3>Mientras juegas</h3>
+              <label class="check mt"><input type="checkbox" id="d2-pause"> Sin peleas automáticas de espectadores mientras juego</label>
+            <p class="small muted">Para una meta de asesinatos: en <b>Metas</b> elige «Qué suma → Asesinatos en Dota 2».</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="subpage" data-sub="hud" id="sub-d2-hud">
+        <div class="two-col wide-left">
+          <div class="col">
+            <div class="card">
+              <h3>Vista previa</h3>
+              <p class="small muted">Tu héroe, K/D/A, GPM, últimos golpes y reloj; cuando mueres, la cuenta atrás para reaparecer. Solo se ve durante tus partidas.</p>
+              <div class="gm-preview"><iframe id="d2-preview" title="Vista previa del HUD de Dota 2"></iframe></div>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <h3>Diseño</h3>
+              <label>Posición<select id="d2-hud-pos" class="pos-pick"><option value="tl">Arriba a la izquierda</option><option value="tc">Arriba al centro</option><option value="tr">Arriba a la derecha</option><option value="ml">Centro izquierda</option><option value="mr">Centro derecha</option><option value="bl">Abajo a la izquierda</option><option value="bc">Abajo al centro</option><option value="br">Abajo a la derecha</option></select></label>
+              <label class="mt">Tamaño<input type="range" id="d2-hud-scale" min="0.5" max="2" step="0.05"></label>
+              <div class="row gap wrap mt">
+                <label class="check"><input type="checkbox" id="d2-hud-gpm"> GPM</label>
+                <label class="check"><input type="checkbox" id="d2-hud-lh"> Últimos golpes</label>
+                <label class="check"><input type="checkbox" id="d2-hud-clock"> Reloj</label>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Añadir a OBS</h3>
+              <p class="small muted">Fuente de <b>Navegador</b> de 1920×1080.</p>
+              <div class="row gap"><input type="text" readonly id="d2-url" class="mono grow"><button class="btn" id="d2-copy">Copiar</button></div>
+              <div class="row gap mt"><button class="btn primary" id="d2-obs">Enviar a OBS</button><button class="btn ghost" id="d2-open">Abrir</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="subpage" data-sub="replay" id="page-replay">
       <div class="two-col wide-left">
         <div class="col">
           <div class="card">
@@ -1229,7 +1358,7 @@
           <div class="card">
             <h3>Transición</h3>
             <div class="form-grid">
-              <label>Directo en pequeño<select id="rp-corner"><option value="tl">Arriba a la izquierda</option><option value="tr">Arriba a la derecha</option><option value="bl">Abajo a la izquierda</option><option value="br">Abajo a la derecha</option></select></label>
+              <label>Directo en pequeño<select id="rp-corner" class="pos-pick"><option value="tl">Arriba a la izquierda</option><option value="tr">Arriba a la derecha</option><option value="bl">Abajo a la izquierda</option><option value="br">Abajo a la derecha</option></select></label>
               <label>Tamaño del directo<input type="range" id="rp-size" min="0.15" max="0.5" step="0.01"></label>
               <label>Duración de la transición<select id="rp-ms"><option value="500">Rápida (0,5 s)</option><option value="800">Normal (0,8 s)</option><option value="1200">Lenta (1,2 s)</option><option value="1800">Muy lenta (1,8 s)</option></select></label>
               <label>Velocidad<select id="rp-speed"><option value="100">Normal</option><option value="75">Algo lenta (75 %)</option><option value="50">Cámara lenta (50 %)</option><option value="35">Muy lenta (35 %)</option></select></label>
@@ -1241,7 +1370,7 @@
           </div>
           <div class="card">
             <h3>Automáticas con Dota 2</h3>
-            <p class="small muted">Con Dota 2 activado en <b>Juegos</b>, estas jugadas se repiten solas.</p>
+            <p class="small muted">Con Dota 2 activado, estas jugadas se repiten solas.</p>
             <label class="check"><input type="checkbox" id="rp-d2-multi"> Multi-kill desde <select id="rp-d2-min" style="width:auto;display:inline-block"><option value="2">Double Kill</option><option value="3">Triple Kill</option><option value="4">Ultra Kill</option><option value="5">Rampage</option></select></label>
             <label class="check mt"><input type="checkbox" id="rp-d2-fb"> First Blood</label>
             <label class="check mt"><input type="checkbox" id="rp-d2-rosh"> Roshan (cuando lo mata tu equipo)</label>
@@ -1257,6 +1386,7 @@
           </div>
         </div>
       </div>
+</div>
     </section>
 
     <section class="page" id="page-voice">
@@ -1380,6 +1510,17 @@
             <label class="check"><input type="checkbox" id="tw-auto"> Conectar al abrir la app</label>
           </div>
           <p class="status-line" id="tw-status"></p>
+        </div>
+<div class="card">
+          <div class="row gap"><h3 class="grow">Chat de Twitch</h3><label class="check"><input type="checkbox" id="ch-enabled"> Leer el chat</label></div>
+          <p class="status-line" id="ch-status"></p>
+          <div class="row gap wrap">
+            <label class="grow">Canal de Twitch a leer<input type="text" id="ch-channel" class="mono" placeholder="(el de tu sesión de Twitch)" autocomplete="off" spellcheck="false"></label>
+            <button class="btn" id="ch-reconnect">Reconectar</button>
+          </div>
+          <p class="small muted" id="ch-reply-note"></p>
+          <p class="small muted">El chat se usa para el chat en pantalla, los comandos, el bot de música, las peleas, las rachas y la lluvia de emotes. El de Kick se lee al conectar tu canal en <b>Conexiones → Kick</b>.</p>
+          <div class="chat-log" id="ch-log"></div>
         </div>
         <details class="card" id="tw-help">
           <summary><b>Cómo conseguir el Client ID (una sola vez, 2 minutos)</b></summary>

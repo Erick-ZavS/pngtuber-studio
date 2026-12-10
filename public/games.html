@@ -71,6 +71,29 @@
       background: linear-gradient(90deg, #ffb547, #ff7ab6); color: #fff; -webkit-text-stroke: 1px rgba(0,0,0,.15); box-shadow: 0 12px 30px rgba(0,0,0,.35); }
     .ko-txt { position: absolute; left: 50%; top: 40%; translate: -50% -50%; font-weight: 900; font-size: 140px; color: #ff5a5a; -webkit-text-stroke: 7px #2a1f50; paint-order: stroke fill; }
 
+    /* ---------- modo, armas y remates ---------- */
+    .intro { flex-wrap: wrap; justify-content: center; }
+    .intro .mode { flex-basis: 100%; text-align: center; font-weight: 800; font-size: 17px; letter-spacing: .08em; text-transform: uppercase; color: #ffe066; margin-top: 2px; }
+    .wpn { position: absolute; left: 50%; bottom: -54px; translate: -50% 0; rotate: -30deg; font-size: 58px; line-height: 1; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); pointer-events: none; }
+    .proj { position: absolute; left: 0; top: 0; line-height: 1; pointer-events: none; filter: drop-shadow(0 4px 2px rgba(0,0,0,.35)); will-change: transform; }
+    .pow.small { font-size: 34px; -webkit-text-stroke: 4px #2a1f50; }
+    .boom { position: absolute; font-size: 220px; pointer-events: none; }
+    .smoke { position: absolute; font-size: 54px; pointer-events: none; opacity: .85; }
+    .fighter.burnt .head, .fighter.burnt .part { filter: brightness(.25) saturate(.2) !important; }
+    .quip { position: absolute; top: 112px; max-width: 260px; padding: 8px 14px; border-radius: 16px; background: #fff; color: #1b1530; font-weight: 800; font-size: 19px; line-height: 1.15; text-align: center;
+      box-shadow: 0 6px 18px rgba(0,0,0,.35); pointer-events: none; z-index: 5; }
+    .quip::after { content: ''; position: absolute; left: 50%; bottom: -10px; translate: -50% 0; border: 10px solid transparent; border-bottom: 0; border-top-color: #fff; }
+    .drop { position: absolute; margin: -6px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 35% 30%, #ff6b6b, #c0101e 60%, #7a0010); pointer-events: none; z-index: 4; }
+    .stain { position: absolute; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgba(170, 0, 18, .85), rgba(120, 0, 12, .6) 70%, transparent); pointer-events: none; }
+    .tomb { position: absolute; bottom: 24px; display: grid; justify-items: center; pointer-events: none; }
+    .tomb span { font-size: 150px; line-height: 1; filter: drop-shadow(0 8px 6px rgba(0,0,0,.4)); }
+    .tomb b { position: absolute; top: 58px; font-weight: 900; font-size: 26px; color: #3a3a46; letter-spacing: .08em; }
+    .ghost { position: absolute; bottom: 120px; width: 100px; height: 100px; pointer-events: none; filter: grayscale(1) brightness(1.4); }
+    .ghost .head { position: relative; left: 0; top: 0; box-shadow: 0 0 30px 10px rgba(255,255,255,.6); }
+    .ghost i { position: absolute; left: 50%; top: -48px; translate: -50% 0; font-size: 50px; font-style: normal; filter: none; }
+    .banner { text-align: center; }
+    .banner small { display: block; margin-top: 4px; font-size: 21px; font-weight: 700; opacity: .95; white-space: normal; max-width: 640px; }
+
     /* ---------- ranking ---------- */
     .rank { position: absolute; left: 50%; bottom: 20px; translate: -50% 0; width: 460px; padding: 18px 20px; border-radius: 22px; background: rgba(16, 12, 34, .86); backdrop-filter: blur(8px);
       border: 2px solid rgba(255,255,255,.14); box-shadow: 0 14px 40px rgba(0,0,0,.45); }

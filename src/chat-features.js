@@ -1,5 +1,5 @@
 import { plainText } from './chat.js';
-import { MASCOT_GESTURES } from '../public/shared/defaults.js';
+import { MASCOT_GESTURES, fillCommandText } from '../public/shared/defaults.js';
 
 // Funciones que reaccionan al chat de Twitch y Kick:
 //  - Comandos del bot de música
@@ -56,8 +56,42 @@ export class ChatFeatures {
     if (command.startsWith('!') && this.deps.music?.onCommand(command, rest.join(' '), m)) return;
     if (command.startsWith('!') && this.deps.games?.onCommand(command, rest, m)) return;
     if (command.startsWith('!') && this.deps.dota?.onCommand(command, m)) return;
+    if (command.startsWith('!') && this.customCommand(command, rest, m)) return;
     if (c.mascot.enabled && command === c.mascot.command) { this.mascotCommand(rest[0], m, c.mascot); return; }
     if (c.streak.enabled) this.trackStreak(m, c.streak);
+  }
+
+  // Comandos propios («!redes», «!dado»…). Devuelve true si era uno de ellos.
+  // Con {count} en la respuesta: cada uso suma 1; tú y los mods podéis usar «!cmd +», «!cmd -», «!cmd = 5» o «!cmd reset».
+  customCommand(command, args, m) {
+    const list = this.deps.cfg().chat.commands || [];
+    const cmd = list.find(x => x.enabled && (x.command === command || x.aliases.split(' ').includes(command)));
+    if (!cmd) return false;
+    const roles = m.roles || {}, boss = roles.broadcaster || roles.mod;
+    if (!allowed(cmd.who, roles)) return true;
+    const counts = /\{count\}/.test(cmd.response);
+    const a0 = String(args[0] || '').toLowerCase();
+    if (counts && boss && /^(\+|-|=|reset)$/.test(a0)) {
+      const n = a0 === '+' ? cmd.count + 1 : a0 === '-' ? Math.max(0, cmd.count - 1) : a0 === 'reset' ? 0 : Math.max(0, Math.round(Number(args[1]) || 0));
+      this.deps.setCommandCount?.(cmd.id, n);
+      this.deps.reply(m.platform, fillCommandText(cmd.response, { user: m.user, args: [], count: n }));
+      return true;
+    }
+    const now = Date.now();
+    this.cmdCd ??= new Map();
+    if (!boss) {
+      if (now - (this.cmdCd.get(cmd.id) || 0) < cmd.cooldownSec * 1000) return true;
+      const uk = `${cmd.id}:${String(m.user).toLowerCase()}`;
+      if (cmd.userCooldownSec && now - (this.cmdCd.get(uk) || 0) < cmd.userCooldownSec * 1000) return true;
+      this.cmdCd.set(uk, now);
+    }
+    this.cmdCd.set(cmd.id, now);
+    let count = cmd.count;
+    if (counts) { count++; this.deps.setCommandCount?.(cmd.id, count); }
+    const text = fillCommandText(cmd.response, { user: m.user, args, count });
+    if (text.trim()) this.deps.reply(m.platform, text);
+    this.deps.broadcast({ type: 'commandUsed', id: cmd.id, user: m.user, platform: m.platform, text });
+    return true;
   }
 
   // «!mascota baila»: la mascota hace ese gesto (sin nombre, uno al azar). Con espera por persona.

@@ -1,7 +1,7 @@
 // Panel: juegos (peleas de espectadores) e iconos para las recompensas.
 import { REWARD_ICONS } from '/shared/reward-icons.js';
 
-export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnected }) {
+export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnected, uploadFile, editAvatar }) {
   const $ = s => document.querySelector(s);
   let games = null;
   const save = debounce(() => api('PUT', '/api/games', games).catch(e => toast(e.message, true)), 400);
@@ -9,7 +9,8 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     ['#gm-enabled', 'enabled', 'check'], ['#gm-reward', 'reward', 'text'], ['#gm-chat', 'chatChallenge', 'check'], ['#gm-cmd', 'command', 'text'],
     ['#gm-stats', 'statsCommand', 'text'], ['#gm-cd', 'cooldownSec', 'num'], ['#gm-auto', 'autoEveryMin', 'num'], ['#gm-pos', 'position', 'text'],
     ['#gm-scale', 'scale', 'num'], ['#gm-rksec', 'rankingSec', 'num'], ['#gm-rksize', 'rankingSize', 'num'], ['#gm-sound', 'sound', 'check'], ['#gm-announce', 'announce', 'check'],
-    ['#gm-auto-max', 'autoMaxMin', 'num'], ['#gm-only-live', 'onlyLive', 'check'], ['#gm-delay', 'liveDelayMin', 'num']
+    ['#gm-auto-max', 'autoMaxMin', 'num'], ['#gm-only-live', 'onlyLive', 'check'], ['#gm-delay', 'liveDelayMin', 'num'],
+    ['#gm-theme', 'theme', 'text'], ['#gm-dark', 'darkHumor', 'check'], ['#gm-blood', 'blood', 'check']
   ];
   let stream = null;
   const PRESETS = ['0', '5', '10', '15', '20', '30', '45', '60'];
@@ -86,9 +87,16 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
   // vista previa: la misma fuente de OBS con fondo
   new MutationObserver(() => {
     const on = $('#page-games').classList.contains('active');
-    if (on && !$('#gm-preview').getAttribute('src')) { $('#gm-preview').src = '/games.html?demo=1&sound=0'; $('#d2-preview').src = '/dota.html?demo=1'; loadRanking(); loadDota(true); }
-    else if (!on) { $('#gm-preview').removeAttribute('src'); $('#d2-preview').removeAttribute('src'); }
+    if (on && !$('#gm-preview').getAttribute('src')) { $('#gm-preview').src = '/games.html?demo=1&sound=0'; loadRanking(); }
+    else if (!on) $('#gm-preview').removeAttribute('src');
   }).observe($('#page-games'), { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { if ($('#page-dota2').classList.contains('active')) loadDota(true); })
+    .observe($('#page-dota2'), { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => {
+    const on = $('#sub-d2-hud').classList.contains('active');
+    if (on && !$('#d2-preview').getAttribute('src')) $('#d2-preview').src = '/dota.html?demo=1';
+    else if (!on) $('#d2-preview').removeAttribute('src');
+  }).observe($('#sub-d2-hud'), { attributes: true, attributeFilter: ['class'] });
 
   const url = () => `${location.origin}/games.html`;
   $('#gm-url').value = url();
@@ -112,7 +120,7 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     if (document.activeElement !== $('#d2-end')) $('#d2-end').value = c.endSec;
     $('#d2-avatar').innerHTML = `<option value="">— Elige un avatar —</option>` + avatars.map(a => `<option value="${esc(a.id)}"${a.id === c.avatarId ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
     const a = avatars.find(x => x.id === c.avatarId);
-    for (const sel of document.querySelectorAll('#d2-exprs select')) { sel.innerHTML = exprOpts(a, c[sel.dataset.k]); sel.disabled = !a; }
+    renderReacts(a, c);
     // fase 2 y 3
     const setVal = (sel, v, prop = 'value') => { const el = $(sel); if (document.activeElement !== el) el[prop] = v; };
     setVal('#d2-alerts', c.alerts, 'checked'); setVal('#d2-chat', c.chat, 'checked'); setVal('#d2-announce', c.announce, 'checked');
@@ -124,8 +132,8 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     $('#d2-throw').innerHTML = `<option value="">— Nada —</option>` + throwItems.map(t => `<option value="${esc(t.id)}"${t.id === c.deathThrow ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
     $('#d2-wheel').innerHTML = `<option value="">— Ninguna —</option>` + wheels.map(w => `<option value="${esc(w.id)}"${w.id === c.loseWheel ? ' selected' : ''}>${esc(w.name || w.title || 'Ruleta')}</option>`).join('');
     fillPred();
-    $('#d2-help').textContent = !a ? 'Elige el avatar y luego qué expresión poner en cada momento.'
-      : !a.expressions?.length ? `«${a.name}» no tiene expresiones: créalas en Avatares → Expresiones (por ejemplo «Muerto», «Feliz», «Enfadado»).` : '';
+    $('#d2-help').textContent = !a ? (avatars.length ? 'Elige primero el avatar que reacciona.' : 'Crea primero un avatar en PNGTuber → Avatares.')
+      : 'Las imágenes: la de la izquierda es en silencio y la de la derecha hablando (si la dejas vacía, usa la de silencio). También se editan en Avatares → Expresiones.';
   }
   function fillDotaStatus() {
     const s = d2status, pill = $('#d2-pill'), live = $('#d2-live');
@@ -166,6 +174,54 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
       fillDotaStatus(); fillSetup();
     } catch { /* sin servidor */ }
   }
+  // ---- reacciones: elegir, crear y subir imágenes de expresiones sin salir de aquí ----
+  const REACTS = [
+    ['death', 'Al morir', 'hasta reaparecer', 'Muerto'], ['kill', 'Asesinato', 'unos segundos', 'Asesino'],
+    ['multikill', 'Multi-kill', '2 o más seguidos', 'Imparable'], ['win', 'Victoria', 'al ganar', 'Feliz'], ['lose', 'Derrota', 'al perder', 'Triste']
+  ];
+  let reactKey = '';
+  function renderReacts(a, c) {
+    const box = $('#d2-exprs');
+    const key = JSON.stringify([a?.id, a?.expressions, REACTS.map(r => c[r[0]])]);
+    if (key === reactKey && box.childElementCount) return; // no rehacer mientras eliges
+    reactKey = key;
+    box.innerHTML = REACTS.map(([k, label, sub]) => {
+      const ex = a?.expressions?.find(e => e.id === c[k]);
+      const th = (slot, name) => `<button type="button" class="thumb${ex?.[slot] ? ' has' : ''}" data-k="${k}" data-slot="${slot}" title="${ex ? `Subir imagen ${name}` : 'Elige o crea primero una expresión'}"${ex?.[slot] ? ` style="background-image:url('${esc(ex[slot])}')"` : ''}${ex ? '' : ' disabled'}>＋<span>${name}</span></button>`;
+      return `<div class="d2-react${a ? '' : ' disabled'}">
+        <div class="lbl">${label}<small>${sub}</small></div>
+        <div class="row gap"><select data-k="${k}"${a ? '' : ' disabled'}>${exprOpts(a, c[k])}</select><button type="button" class="btn sm" data-new="${k}"${a ? '' : ' disabled'} title="Crear una expresión nueva para esto">+ Nueva</button></div>
+        <div class="imgs">${th('idle', 'callado')}${th('talking', 'hablando')}</div>
+      </div>`;
+    }).join('');
+  }
+  $('#d2-exprs').addEventListener('change', e => { const sel = e.target.closest('select[data-k]'); if (sel) setD2(sel.dataset.k, sel.value); });
+  $('#d2-exprs').addEventListener('click', run(async e => {
+    const nb = e.target.closest('[data-new]'), tb = e.target.closest('.thumb');
+    const c = d2(), id = c?.avatarId;
+    if (!id) return;
+    if (nb) {
+      const r = REACTS.find(x => x[0] === nb.dataset.new);
+      const name = prompt('Nombre de la nueva expresión:', `Dota · ${r[3]}`);
+      if (!name) return;
+      const exId = `x${Math.random().toString(36).slice(2, 9)}`;
+      await editAvatar(id, av => { av.expressions.push({ id: exId, name: name.slice(0, 40), key: '', idle: '', talking: '' }); });
+      setD2(r[0], exId);
+      toast('Expresión creada: ahora sube sus imágenes.');
+    } else if (tb && !tb.disabled) {
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/gif,image/webp,image/jpeg' });
+      input.onchange = run(async () => {
+        const f = input.files[0];
+        if (!f) return;
+        const url = await uploadFile(f);
+        const exId = d2()[tb.dataset.k];
+        await editAvatar(id, av => { const ex = av.expressions.find(x => x.id === exId); if (ex) ex[tb.dataset.slot] = url; });
+        toast('Imagen guardada.');
+      });
+      input.click();
+    }
+  }));
+
   const setD2 = (k, v) => { if (!d2()) return; d2()[k] = v; fillDota(); save(); };
   $('#d2-enabled').addEventListener('change', e => setD2('enabled', e.target.checked));
   $('#d2-avatar').addEventListener('change', e => {
@@ -173,7 +229,6 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     Object.assign(d2(), { avatarId: e.target.value, death: '', kill: '', multikill: '', win: '', lose: '' });
     fillDota(); save();
   });
-  for (const sel of document.querySelectorAll('#d2-exprs select')) sel.addEventListener('change', () => setD2(sel.dataset.k, sel.value));
   $('#d2-react').addEventListener('input', e => { const n = Number(e.target.value); if (n >= 1) { d2().reactSec = n; save(); } });
   $('#d2-end').addEventListener('input', e => { const n = Number(e.target.value); if (n >= 1) { d2().endSec = n; save(); } });
   const bindD2 = (sel, key, kind = 'text', obj = () => d2()) => {
@@ -234,7 +289,7 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     if (msg.type === 'fightEnd' && $('#page-games').classList.contains('active')) loadRanking();
     if (msg.type === 'snapshot' && msg.streamStatus) { stream = msg.streamStatus; fillAuto(); }
     if (msg.type === 'streamStatus') { stream = msg.status; fillAuto(); }
-    if (msg.type === 'gamesAnnounce' && !msg.ok) toast('No se pudo anunciar al ganador en Twitch: inicia sesión en Conexiones → Twitch y activa «Leer el chat» en Chat en pantalla.', true);
+    if (msg.type === 'gamesAnnounce' && !msg.ok) toast('No se pudo anunciar al ganador en Twitch: inicia sesión en Conexiones → Twitch y activa «Leer el chat» en Conexiones → Twitch.', true);
   }
   return { onMessage };
 }

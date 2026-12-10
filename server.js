@@ -32,7 +32,7 @@ import { resolveDataDir } from './src/data-dir.js';
 import { spawn } from 'node:child_process';
 import { classify, groupByFolder, unzip, IMG } from './src/avatar-pack.js';
 import os from 'node:os';
-import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeWheel, MAX_WHEELS, parseDuration, MAX_TIMER_SEC, throwForReward, sampleAlert, ALERT_TYPES, MASCOT_GESTURES, normalizeGames, sameReward, normalizeReplay } from './public/shared/defaults.js';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeWheel, MAX_WHEELS, parseDuration, MAX_TIMER_SEC, throwForReward, sampleAlert, ALERT_TYPES, MASCOT_GESTURES, normalizeGames, sameReward, normalizeReplay, normalizeCommands } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -802,7 +802,16 @@ const games = new FightGame({
   cfg: () => cfg().games.fight, chatCfg: () => cfg().chat, broadcast, reply, dataDir: DATA,
   twitchUsers: logins => twitch.users(logins)
 });
-const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatTts, games });
+const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatTts, games,
+  // Contador de un comando propio ({count}): se guarda sin mandar la configuración entera a todos.
+  setCommandCount(id, n) {
+    const c = cfg().chat.commands.find(x => x.id === id);
+    if (!c) return;
+    c.count = n;
+    store.save();
+    broadcast({ type: 'commandCount', id, count: n });
+  }
+});
 music.on('state', st => broadcast({ type: 'music', state: st }));
 music.on('notice', text => broadcast({ type: 'musicNotice', text }));
 twitchChat.on('status', s => broadcast({ type: 'chatStatus', status: s }));
@@ -820,10 +829,18 @@ app.put('/api/chat', wrap(req => {
   if (!isObj(req.body)) throw new Error('Datos inválidos.');
   const prev = cfg().chat;
   // Los moderadores y la sala se cambian solo con /api/mods.
-  cfg().chat = normalizeChat({ ...prev, ...req.body, mods: prev.mods });
+  cfg().chat = normalizeChat({ ...prev, ...req.body, mods: prev.mods, commands: prev.commands }); // los comandos van por /api/commands
   configChanged();
   if (prev.twitchChannel !== cfg().chat.twitchChannel || prev.enabled !== cfg().chat.enabled) connectTwitchChat();
   return cfg().chat;
+}));
+// Comandos propios del chat. Los contadores ({count}) se conservan salvo que se pida otro valor con setCount.
+app.put('/api/commands', wrap(req => {
+  if (!Array.isArray(req.body?.commands)) throw new Error('Datos inválidos.');
+  const prev = new Map(cfg().chat.commands.map(c => [c.id, c]));
+  cfg().chat.commands = normalizeCommands(req.body.commands.map(c => ({ ...c, count: Number.isFinite(c?.setCount) ? c.setCount : prev.get(c?.id)?.count ?? 0 })));
+  configChanged();
+  return cfg().chat.commands;
 }));
 app.post('/api/chat/reconnect', wrap(() => connectTwitchChat()));
 // Probar las funciones del chat sin tener a nadie escribiendo.

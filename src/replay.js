@@ -24,6 +24,7 @@ export class ReplayDirector extends EventEmitter {
     this.live = null;   // repetición en curso: { scene, gameId, mediaId, orig, endTimer, ... }
     this.waiters = [];  // promesas esperando ReplayBufferSaved
     this.status = { state: 'idle', reason: '', error: '' };
+    this.lastEndAt = 0; // cuándo terminó la última repetición (lo anterior del búfer es esa repetición, no juego)
     const ws = deps.obs.obs;
     ws.on('ReplayBufferSaved', e => { for (const w of this.waiters.splice(0)) w(e.savedReplayPath); });
     ws.on('MediaInputPlaybackEnded', e => { if (this.live && e.inputName === REPLAY_INPUT) this.finish(); });
@@ -67,7 +68,7 @@ export class ReplayDirector extends EventEmitter {
     const c = this.deps.cfg();
     if (this.busy) throw new Error('Ya hay una repetición en marcha.');
     this.deps.obs.ensure();
-    if (!c.gameSource) throw new Error('Elige primero la fuente del juego en Repeticiones.');
+    if (!c.gameSource) throw new Error('Elige primero la fuente del juego en Dota 2 → Repeticiones.');
     this.busy = true;
     this.setStatus({ state: 'saving', reason, error: '' });
     try {
@@ -78,7 +79,7 @@ export class ReplayDirector extends EventEmitter {
       }
       if (delaySec > 0) await sleep(delaySec * 1000);
       const file = await this.save();
-      await this.show(file, reason);
+      await this.show(file, reason, Date.now());
     } catch (e) {
       this.busy = false;
       await this.restore().catch(() => {});
@@ -96,7 +97,7 @@ export class ReplayDirector extends EventEmitter {
     return file;
   }
 
-  async show(file, reason) {
+  async show(file, reason, savedAt) {
     const c = this.deps.cfg();
     const { currentProgramSceneName } = await this.obs.call('GetCurrentProgramScene');
     const scene = c.sceneName || currentProgramSceneName;
@@ -123,16 +124,32 @@ export class ReplayDirector extends EventEmitter {
     const { sceneItemTransform: orig } = await this.obs.call('GetSceneItemTransform', { sceneName: scene, sceneItemId: gameId });
     this.live = { scene, gameId, mediaId, orig, W, H };
     await this.obs.call('SetSceneItemEnabled', { sceneName: scene, sceneItemId: mediaId, sceneItemEnabled: true });
+
+    // Duración real del vídeo guardado (tarda un poco en abrirse).
+    let mediaMs = 0;
+    for (let i = 0; i < 10 && !mediaMs; i++) {
+      const st = await this.obs.call('GetMediaInputStatus', { inputName: REPLAY_INPUT }).catch(() => ({}));
+      mediaMs = Number(st.mediaDuration) > 0 ? Number(st.mediaDuration) : 0;
+      if (!mediaMs) await sleep(120);
+    }
+    // Qué parte del vídeo se ve: el final (ahí está la jugada) y nunca lo grabado durante la repetición
+    // anterior, porque el búfer graba el directo y repetiría la repetición (y esa, la anterior…).
+    const speed = c.speed / 100;
+    let startMs = 0;
+    if (mediaMs) {
+      if (c.maxSec) startMs = Math.max(startMs, mediaMs - c.maxSec * 1000 * speed);
+      if (this.lastEndAt) startMs = Math.max(startMs, mediaMs - (savedAt - this.lastEndAt));
+      if (mediaMs - startMs < 1500) {
+        await this.obs.call('SetSceneItemEnabled', { sceneName: scene, sceneItemId: mediaId, sceneItemEnabled: false }).catch(() => {});
+        this.live = null;
+        throw new Error('No hay ninguna jugada nueva desde la última repetición. Juega unos segundos y vuelve a intentarlo.');
+      }
+      if (startMs > 0) await this.obs.call('SetMediaInputCursor', { inputName: REPLAY_INPUT, mediaCursor: Math.round(startMs) }).catch(() => {});
+    }
     await sleep(300); // que el vídeo empiece antes de destapar (sin fotograma negro)
 
-    // Duración: la del vídeo a la velocidad elegida, recortada a maxSec.
-    let durMs = 0;
-    for (let i = 0; i < 6 && !durMs; i++) {
-      const st = await this.obs.call('GetMediaInputStatus', { inputName: REPLAY_INPUT }).catch(() => ({}));
-      durMs = Number(st.mediaDuration) > 0 ? st.mediaDuration / (c.speed / 100) : 0;
-      if (!durMs) await sleep(150);
-    }
-    if (!durMs) durMs = 15000;
+    // Duración en pantalla: lo que queda del vídeo a la velocidad elegida.
+    let durMs = mediaMs ? (mediaMs - startMs) / speed : 15000;
     if (c.maxSec) durMs = Math.min(durMs, c.maxSec * 1000);
     durMs = Math.max(durMs, c.transitionMs * 2 + 1000);
 
@@ -217,6 +234,7 @@ export class ReplayDirector extends EventEmitter {
       if (l.rect) await this.animate(l.orig, l.rect, c.transitionMs, true);
     } finally {
       await this.restore().catch(() => {});
+      this.lastEndAt = Date.now();
       this.busy = false;
       this.setStatus({ state: 'idle', reason: '' });
       this.deps.broadcast({ type: 'replay', phase: 'done' });

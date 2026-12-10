@@ -1,5 +1,5 @@
 // Dota 2 para OBS (fuente de navegador de 1920x1080): tu héroe, K/D/A, GPM, últimos golpes, reloj y
-// cuánto falta para reaparecer. Solo se ve durante tus partidas. Se configura en Juegos → Dota 2.
+// cuánto falta para reaparecer. Solo se ve durante tus partidas. Se configura en Juegos AAA → Dota 2 → HUD.
 // Opciones en la URL: ?bg=1 (fondo para probar) · ?demo=1 (datos inventados, para ver cómo queda)
 import { connect } from '/shared/client.js';
 
@@ -14,7 +14,7 @@ addEventListener('resize', fit);
 fit();
 
 let hud = { position: 'tl', scale: 1, gpm: true, lastHits: true, clock: true };
-let status = null, enabled = false, deadUntil = 0, lastKills = -1;
+let status = null, enabled = false, deadUntil = 0, deadTotal = 0, wasAlive = true, lastKills = -1;
 const clock = sec => { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 function place() {
@@ -42,15 +42,22 @@ function render() {
   $('gpm').textContent = s.gpm; $('lh').textContent = s.lastHits; $('dn').textContent = s.denies;
   $('clock').textContent = clock(s.clock);
   $('s-gpm').hidden = !hud.gpm; $('s-lh').hidden = !hud.lastHits; $('s-clock').hidden = !hud.clock;
-  if (!s.alive && s.respawn) deadUntil = Date.now() + s.respawn * 1000;
+  if (!s.alive && s.respawn) {
+    deadUntil = Date.now() + s.respawn * 1000;
+    if (wasAlive || s.respawn > deadTotal) deadTotal = s.respawn; // al morir: el total para el anillo
+  }
+  wasAlive = !!s.alive;
   el.classList.toggle('is-dead', !s.alive);
   tick();
   place();
 }
 // Cuenta atrás para reaparecer entre envío y envío.
 function tick() {
-  const left = Math.ceil((deadUntil - Date.now()) / 1000);
-  $('respawn').textContent = status && !status.alive && left > 0 ? `reaparece en ${left} s` : '';
+  const left = Math.max(0, (deadUntil - Date.now()) / 1000);
+  const dead = status && !status.alive, n = Math.ceil(left);
+  $('respawn').textContent = dead && n > 0 ? n : '💀';
+  $('respawn-lbl').textContent = dead && n > 0 ? `Reapareces en ${n} ${n === 1 ? 'segundo' : 'segundos'}` : 'Esperando para reaparecer';
+  $('ring').style.strokeDashoffset = dead && deadTotal ? 100 - Math.min(1, left / deadTotal) * 100 : 100;
 }
 setInterval(tick, 250);
 
@@ -67,10 +74,10 @@ if (demo) {
   let t = 0;
   const step = () => {
     t++;
-    const dead = t % 12 >= 10;
+    const dead = t % 12 >= 8;
     status = { receiving: true, hero: heroes[Math.floor(t / 24) % heroes.length], level: 6 + Math.floor(t / 4) % 20, team: t % 48 < 24 ? 'radiant' : 'dire',
       kills: Math.floor(t / 3) % 25, deaths: Math.floor(t / 12) % 10, assists: Math.floor(t / 2) % 30, streak: Math.floor(t / 3) % 7,
-      gpm: 380 + t * 3 % 400, lastHits: t * 4 % 300, denies: t % 25, clock: 600 + t * 7, alive: !dead, respawn: dead ? 14 : 0 };
+      gpm: 380 + t * 3 % 400, lastHits: t * 4 % 300, denies: t % 25, clock: 600 + t * 7, alive: !dead, respawn: dead ? (12 - t % 12) * 1.5 : 0 };
     render();
   };
   step();
