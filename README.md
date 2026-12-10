@@ -130,30 +130,38 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 
 **Seguidores, KICKs y canjes de Kick**: Kick solo los envía a una dirección pública. Para eso está el **receptor gratuito en Cloudflare** de la carpeta [`relay/`](relay/README.md): lo instala una persona y sus amigos solo pegan la URL y la clave.
 
+**Metas** (pestaña Alertas → Metas, fuente de navegador `/goals.html` con «Controlar audio mediante OBS», 1920×1080)
+- Barras de meta que se llenan solas con los **bits** de Twitch y los **KICKs** de Kick (juntos o por separado), con **subs** o con **seguidores**. Las alertas de prueba no cuentan.
+- **Metas personalizadas**: no suman ninguna donación; las llenas tú a mano (+1, +10, una cantidad, restar o fijar), por ejemplo «100 flexiones» o «$50 para el micro».
+- Al llegar a la meta: **celebración** con confeti, barra dorada, el texto «¡Meta conseguida!» y fanfarria. Después puede seguir sumando, ocultarse o empezar otra vuelta.
+- 6 diseños (Caramelo, Cristal, Neón, Mínimo, Retro y Píldora), dos colores, posición, ancho y tamaño. Muestra «+500 · Ana» al sumar. Varias metas en la misma posición se apilan.
+- Una sola meta en otra escena: `/goals.html?id=<meta>`. Desde el Stream Deck: `/api/trigger/goal/<meta>/add?n=10` (o `sub`, `set`, `reset`, `show`, `hide`, `toggle`, `celebrate`).
+
 ## Qué incluye — Chat
 
 En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o el canal que escribas) y el de Kick (al conectar tu canal en Conexiones → Kick) para el bot de música, las rachas y la lluvia de emotes.
 
 **Pantalla de moderadores** (fuente de navegador `/chat-overlay.html`, 1920×1080)
 - Tú y las personas a las que des un **enlace privado** (por ejemplo tus moderadores) pueden **escribir textos** y **poner stickers, emotes o imágenes** encima del stream, sin usar comandos del chat. **El chat normal no puede escribir en esta pantalla.**
-- Desde el panel (Chat → Pantalla de moderadores) o desde el enlace, en el ordenador o el móvil: vista previa en vivo, tocar para colocar, arrastrar para mover, cambiar tamaño, girar, traer al frente, quitar y borrar todo.
+- Desde el panel (Interacción → Moderadores) o desde el enlace, en el ordenador o el móvil: vista previa en vivo, tocar para colocar, arrastrar para mover, cambiar tamaño, girar, traer al frente, quitar y borrar todo.
 - Textos con color, letra, fondo y tamaño; los nombres de emotes recientes del chat se ven como emote. Imágenes propias de hasta 700 KB (1 MB desde tu PC). Cada cosa dura lo que elijas o hasta que se borre.
 - **Stickers propios**: tu biblioteca de imágenes y GIF, a mano para ti y tus moderadores.
 - Cada moderador tiene su propio enlace. Si le quitas o le cambias el enlace, pierde el acceso al momento.
 - Para que entren desde fuera de tu PC hace falta el [receptor en internet](relay/README.md) (el mismo de Kick; si ya lo tenías, vuelve a publicarlo con `npx wrangler deploy` para añadir esta función). El receptor solo reenvía; tu app comprueba cada enlace.
-- **Racha de emotes**: si varias personas mandan el mismo emote seguido en el chat aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti. Cuenta cada emote y emoji de un mensaje (por ejemplo «😂😂😂» suma 3), con un máximo por mensaje que eliges. Eliges en qué lado de la pantalla sale y su tamaño.
+- **Racha de emotes**: si varias personas mandan el mismo emote seguido en el chat aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti. Cuenta cada emote y emoji de un mensaje (por ejemplo «😂😂😂» suma 3), con un máximo por mensaje que eliges. Eliges en qué lado de la pantalla sale y su tamaño (pestaña Chat → Racha de emotes).
 - La página de los moderadores está ordenada en tres secciones: **Añadir** (textos, stickers, emotes e imágenes), **Ruletas** y **Contador**. Su vista previa muestra también la ruleta (girando igual que en el stream) y el contador donde salen en pantalla.
-- **Ruletas para moderadores**: si lo permites (Chat → Pantalla de moderadores), tus moderadores pueden mostrar, girar y ocultar las ruletas, manejar el contador de tiempo y **crear sus propias ruletas** (se guardan con su nombre, «creada por…»). Hay que volver a publicar el receptor en internet (`npx wrangler deploy` en la carpeta `relay`) para que les aparezca.
+- **Ruletas para moderadores**: si lo permites (Interacción → Moderadores), tus moderadores pueden mostrar, girar y ocultar las ruletas, manejar el contador de tiempo y **crear sus propias ruletas** (se guardan con su nombre, «creada por…»). Hay que volver a publicar el receptor en internet (`npx wrangler deploy` en la carpeta `relay`) para que les aparezca.
 
 **Música** (fuente de navegador `/music.html`, con «Controlar audio mediante OBS»)
-- `!sr canción o enlace` busca en YouTube y la añade a la cola. `!skip` salta (tú, los mods y quien la pidió al instante; el resto vota), `!cola`, `!cancion` y `!quitar`.
+- `!sr canción o enlace` busca en YouTube y la añade a la cola. `!skip` salta (tú, los mods y quien la pidió al instante; el resto vota), `!cola`, `!cancion` y `!quitar`. `!pausa` pausa (o reanuda) y `!seguir` reanuda: por defecto solo tú y los mods (se puede cambiar).
+- **Letra de la canción**: busca la letra en [LRCLIB](https://lrclib.net) (gratis, sin cuenta) y la muestra en la fuente de música línea a línea al ritmo de la canción, en estilo karaoke, subtítulos, cristal o neón, con posición, tamaño, colores y un ajuste si va adelantada o atrasada. Si no hay letra con tiempos, puede mostrar la letra normal pasando sola. Solo la letra en otra escena: `/music.html?audio=0&widget=0&lyrics=1`.
 - Desde el panel: añadir, pausar, saltar, reordenar, quitar, volumen y límites (canciones por persona, duración máxima, votos).
 - Canciones bloqueadas: algunos autores (sobre todo los videos oficiales de discográficas) no permiten reproducirlos fuera de YouTube, y eso no se puede saltar con el reproductor oficial. Al buscar, Onda Studio descarta esos videos y elige otra versión de la canción; si aun así YouTube la bloquea al reproducir, prueba sola con otra versión (hasta 3) y, si ninguna sirve, pasa a la siguiente y avisa.
 - Tarjeta elegante «sonando ahora» con miniatura, título y progreso: eliges en el panel su posición (esquinas, lados, arriba o abajo al centro) y su tamaño. `?widget=0` deja solo el audio y `/music.html?audio=0` muestra solo la tarjeta (para ponerla en otra escena).
 - Si la música está en pausa más de 1 minuto, la tarjeta se desvanece; vuelve al reanudar.
 - El bot responde en el chat de Twitch. Si ya habías iniciado sesión antes de esta versión, vuelve a iniciar sesión en Conexiones → Twitch para darle el permiso de chat. En Kick solo se lee el chat.
 
-**Ruleta** (pestaña Chat → Ruleta, fuente de navegador `/wheel.html`, 1920×1080)
+**Ruleta** (pestaña Interacción → Ruleta, fuente de navegador `/wheel.html`, 1920×1080)
 - Guarda varias ruletas (por ejemplo «¿Qué jugamos?» o «Reto del stream»), cada una con hasta 24 opciones, su color y su **peso**: una opción con más peso ocupa un trozo más grande y sale más.
 - Desde el panel: **Mostrar** (cae desde arriba con un rebote), **Girar** (arranca con un pequeño impulso, la aguja hace «tic» en cada opción y frena poco a poco) y **Ocultar** (vuelve a subir).
 - Al terminar muestra el **resultado** con fanfarria y confeti. Puede ocultarse sola tras unos segundos.
@@ -161,22 +169,26 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - Posición y tamaño en el lienzo, vista previa en vivo en el panel y URLs para Stream Deck.
 - **Ruleta de tiempo** (botón ⏱ + De tiempo): cada opción es una duración (`5 min`, `1:30:00`, `1h 30m`…). Al salir, **suma** ese tiempo a un **contador HH:MM:SS** en pantalla: el tiempo se **acumula** entre giros, nunca se reinicia. Puedes elegir si el contador empieza a correr con el primer giro o espera «Preparado» (acumulando) hasta que pulses ▶ Empezar. El contador también se maneja a mano desde el panel y la pantalla de moderadores (pausar, ±1 min, sumar o restar un tiempo personalizado, reiniciar, quitar): cambia de cifra con una animación, avisa con un tic en los últimos 10 segundos y suena una alarma con un texto al llegar a cero. `/wheel.html?timer=0` oculta el contador y `?wheel=0` deja solo el contador.
 
-**Voz del chat y mascota** (pestaña Chat → Voz del chat, fuente de navegador `/tts.html` con «Controlar audio mediante OBS»)
+**Voz del chat y mascota** (pestañas Chat → Voz del chat, fuente de navegador `/tts.html` con «Controlar audio mediante OBS», y PNGTuber → Mascota)
 - Lee en voz alta los mensajes del chat de Twitch y Kick con las voces de Windows. Puedes elegir si lee el nombre de quien escribe (y el formato, por ejemplo `{user} dice: {message}`), la voz, la velocidad y el volumen.
 - No lee comandos (`!sr`…), ni enlaces, ni los bots de la lista; acorta las risas y las letras repetidas, y tiene un máximo de letras por mensaje. Puedes limitarla a subs y VIP o a mods, y saltar o vaciar la cola desde el panel.
 - **Mascota**: cualquier avatar con «Reacciona a: **La voz del chat (mascota)**» mueve la boca al ritmo de la voz. Incluye a **Lorito** de ejemplo.
-- **Comentario fijado**: pulsa 📌 en un mensaje del chat (o escribe uno) y la mascota lo muestra en un **globo de texto** hasta que lo quites. Eliges dónde sale el globo (en **Automático** sale hacia el centro de la pantalla: si la mascota está a la derecha, el globo sale a la izquierda), su tamaño y si se ve quién lo escribió.
+- **Comentario fijado**: pulsa 📌 en un mensaje del chat (o escribe uno) y la mascota lo muestra en un **globo de texto** hasta que lo quites. Eliges dónde sale el globo (en **Automático** sale hacia el centro de la pantalla: si la mascota está a la derecha, el globo sale a la izquierda), su tamaño y si se ve quién lo escribió. El globo se puede personalizar: 6 estilos de partida (Cómic, Suave, Oscuro, Cristal, Neón y Pop), colores de fondo, texto y borde, **transparencia** del fondo, grosor del borde, redondez, ancho máximo, letra, sombra y pico.
 - **Mascota viva**: puede **pasear** por la parte de abajo de la pantalla con animación de caminar, explorar, mirar a los lados y dar saltitos; **vuela** de vez en cuando con **alas**; se **duerme** si el chat está callado y **reacciona** al chat (hola, jaja, <3, gg…), a las alertas y a las rachas. Tiene 13 **gestos** (saludar, saltar, amor, reír, sorpresa, duda, enfado, bailar, girar, voltereta, vergüenza, volar y dormir) que no dependen de sus imágenes: se lanzan desde el panel o desde el chat con `!mascota baila`. Para pasear, su fuente de OBS ocupa toda la pantalla («Enviar a OBS» ya la crea así).
+- **Se esconde mientras juegas**: Onda Studio mira cada minuto la categoría de tu directo en Twitch (con tu sesión) y en Kick. Si es un juego, la mascota se va volando y deja de pasear; al volver a una categoría de charla (Just Chatting, IRL, Música…) baja planeando y saluda. La lista de categorías que no son juegos se puede editar, y también puedes elegirlo a mano («estoy jugando» o «estoy charlando»).
+- La mascota tiene su **propia fuente** y ya no se pone en las escenas de varios avatares (antes podía salir dos veces).
 
 **Chat en pantalla** (pestaña Chat → Chat en pantalla, fuente de navegador `/chat.html`, 1920×1080)
 - Los mensajes de Twitch y Kick con 6 diseños animados: **Cristal**, **Burbujas**, **Neón**, **Mínimo**, **Retro** (8 bits) y **Pegatinas**. Vista previa en el panel.
-- Posición, ancho, tamaño de letra, cuántos a la vez, cuándo se van, icono de la plataforma, insignias (streamer, mod, VIP, sub), ocultar comandos y bots.
+- Posición en una de 8 zonas con separación del borde, ajuste fino a los lados y arriba/abajo y alto fijo; **alineación del texto** (izquierda, centro o derecha) y si el mensaje nuevo sale arriba o abajo. Ancho, tamaño de letra, cuántos a la vez, cuándo se van, icono de la plataforma, insignias (streamer, mod, VIP, sub), ocultar comandos y bots.
 
-**Juegos: peleas** (pestaña Chat → Juegos, fuente de navegador `/games.html` con «Controlar audio mediante OBS»)
+**Juegos: peleas** (pestaña Interacción → Juegos, fuente de navegador `/games.html` con «Controlar audio mediante OBS»)
 - Dos muñequitos con la **foto de perfil** de dos espectadores pelean (puñetazos, patadas, ataques especiales, barras de vida y K.O.). Primero una presentación discreta con los dos nombres y una **cuenta atrás de 3 segundos**. El ganador es **al azar**. Al terminar sale un pequeño **ranking** de quién ganó más peleas.
-- Cómo empiezan: el canje de puntos **«Forzar pelea»** (quien canjea contra un espectador al azar, o contra «@nombre» si lo escribe), el comando `!pelea` / `!pelea @nombre`, peleas automáticas cada X minutos o un botón en el panel.
+- Cómo empiezan: el canje de puntos **«Forzar pelea»** (quien canjea contra un espectador al azar, o contra «@nombre» si lo escribe), el comando `!pelea` / `!pelea @nombre`, peleas automáticas o un botón en el panel.
+- **Peleas automáticas**: cada X minutos o a un tiempo al azar entre X e Y. Pueden esperar a que estés en directo y empezar pasados unos minutos del inicio (5 por defecto; se puede cambiar).
+- El ganador se anuncia siempre en el chat de Twitch (también si gana alguien de Kick). Hace falta iniciar sesión en Twitch y tener «Leer el chat» activado; si no se puede, el panel avisa.
 - `!victorias` (o `!victorias @nombre`) responde cuántas peleas ganó y cuántas hizo. Las fotos de perfil salen de Twitch (con tu sesión iniciada); si no hay foto se dibuja la inicial.
-- **Iconos para las recompensas**: en la misma página hay imágenes PNG de 112×112 listas para subir a Twitch (Forzar pelea, los lanzamientos, las manos y la mascota). También están en la carpeta `public/rewards`.
+- **Iconos para las recompensas** (pestaña Interacción → Iconos): imágenes PNG de 112×112 listas para subir a Twitch (Forzar pelea, los lanzamientos, las manos y la mascota). También están en la carpeta `public/rewards`.
 
 **Avatar invisible**: en Avatares, «👻 Invisible en el stream» oculta el avatar pero el globo, la voz, los lanzamientos y la mascota siguen funcionando.
 
@@ -202,6 +214,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 | Contador de tiempo | `/api/trigger/timer/<add, set, pause, resume, toggle o stop>?t=5m` (`t` acepta `90` = 90 s, `1:30:00`, `10m`, `-1m`) |
 | Voz del chat | `/tts.html` (solo audio) · mascota: `/overlay.html?avatar=<id>` (sin globo: `&bubble=0`; pasear o no: `&roam=1` / `&roam=0`) |
 | Chat en pantalla | `/chat.html` (opcional `?style=` glass, bubbles, neon, minimal, retro o sticker, `?pos=bl`, `?max=8`, `?hide=30`) |
+| Metas | `/goals.html` (opcional `?id=<meta>`, `?sound=0`) · control: `/api/trigger/goal/<meta>/add?n=5` |
 | Peleas | `/games.html` (opcional `?pos=` bl, bc o br, `?scale=1.2`, `?sound=0`) |
 | Alertas | `/alerts.html` (opcional `?types=follow,sub`, `?mute=1`) |
 | Pantalla de moderadores | `/chat-overlay.html` (opcional `?show=board,streak`, `?streak=tl` para mover la racha) · control: `/mod.html` |

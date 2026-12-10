@@ -84,7 +84,7 @@ export class MusicBot extends EventEmitter {
   }
 
   state() {
-    return { current: this.current, queue: this.queue, paused: this.paused, volume: this.deps.cfg().volume, widget: this.deps.cfg().widget, players: this.players, votes: this.votes.size };
+    return { current: this.current, queue: this.queue, paused: this.paused, volume: this.deps.cfg().volume, widget: this.deps.cfg().widget, lyrics: this.deps.cfg().lyrics, players: this.players, votes: this.votes.size };
   }
 
   changed() { this.emit('state', this.state()); }
@@ -214,6 +214,16 @@ export class MusicBot extends EventEmitter {
     }
     if (command === c.song) {
       this.reply(m, this.current ? `Sonando: «${this.current.title}» pedida por ${this.current.user} · https://youtu.be/${this.current.videoId}` : 'No hay ninguna canción sonando.');
+      return true;
+    }
+    if (command === c.pause || command === c.resume) {
+      // Mismo comando para alternar: «!pausa» pausa (o reanuda si ya estaba en pausa) y «!seguir» reanuda.
+      if (!(m.roles.broadcaster || allowed(c.pauseWho, m.roles))) return true;
+      if (!this.current) { this.reply(m, 'No hay ninguna canción sonando.'); return true; }
+      const pause = command === c.pause ? !this.paused : false;
+      if (pause === this.paused) return true;
+      this.setPaused(pause);
+      this.reply(m, pause ? `⏸ Música en pausa (${c.resume} para seguir).` : `▶ Sigue sonando «${this.current.title}».`);
       return true;
     }
     if (command === c.remove) {

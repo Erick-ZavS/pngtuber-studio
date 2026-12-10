@@ -23,6 +23,7 @@ function opts() {
   if (/^(t|m|b)(l|c|r)$/.test(q.get('pos') || '')) o.position = q.get('pos');
   if (q.get('max')) o.maxMessages = Number(q.get('max')) || o.maxMessages;
   if (q.get('hide') != null) o.hideAfterSec = Number(q.get('hide')) || 0;
+  if (['left', 'center', 'right'].includes(q.get('align'))) o.align = q.get('align');
   return normalizeChatBox(o);
 }
 
@@ -30,10 +31,14 @@ function apply() {
   const o = opts(), col = $('col');
   document.body.className = `s-${o.style}`;
   document.documentElement.classList.toggle('demo-bg', demo && q.get('bg') !== '0');
-  col.className = `col r-${o.position[0]} c-${o.position[1]}`;
+  col.className = `col r-${o.position[0]} c-${o.position[1]} a-${o.align}${o.newestTop ? ' newest-top' : ''}${o.height ? ' fixed-h' : ''}`;
   col.style.setProperty('--w', `${o.width}px`);
+  col.style.setProperty('--m', `${o.margin}px`);
+  col.style.setProperty('--ox', `${o.offsetX}px`);
+  col.style.setProperty('--oy', `${o.offsetY}px`);
+  col.style.setProperty('--h', `${o.height}px`);
   col.style.setProperty('--fs', `${o.fontSize}px`);
-  col.style.setProperty('--from', o.position[1] === 'r' ? '40px' : '-40px');
+  col.style.setProperty('--from', o.align === 'right' ? '40px' : o.align === 'center' ? '0px' : '-40px');
   trim();
 }
 

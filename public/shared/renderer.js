@@ -85,6 +85,7 @@ export class AvatarView {
     const pos = opts.position || 'auto';
     b.className = `pt-bubble pos-${pos === 'auto' ? this.autoSide() : pos}`;
     b.style.setProperty('--bs', String(opts.scale || 1));
+    bubbleStyle(b, opts);
     if (opts.showUser !== false && pinned.user) {
       const u = document.createElement('div');
       u.className = 'pt-bubble-user';
@@ -110,7 +111,7 @@ export class AvatarView {
     if (pos === 'auto') this.bubbleSideTimer = setInterval(() => {
       if (this.bubble !== b) return;
       const side = this.autoSide();
-      if (!b.classList.contains(`pos-${side}`)) b.className = `pt-bubble pos-${side} swap`;
+      if (!b.classList.contains(`pos-${side}`)) { b.className = `pt-bubble pos-${side} swap`; bubbleStyle(b, opts); }
     }, 300);
   }
 
@@ -394,4 +395,22 @@ function setSrc(img, src) {
   if (img.dataset.src === src) return; // no reiniciar GIFs animados
   img.dataset.src = src;
   if (src) img.src = src; else img.removeAttribute('src');
+}
+
+// Aspecto del globo (colores, opacidad del fondo, borde, redondez, letra, ancho). También lo usa el panel.
+export function bubbleStyle(el, o = {}) {
+  const hex = /^#[0-9a-f]{6}$/i.test(o.bg || '') ? o.bg : '#ffffff';
+  const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',');
+  const s = el.style;
+  s.setProperty('--bb-bg', `rgba(${rgb},${o.opacity ?? 1})`);
+  s.setProperty('--bb-fg', o.fg || '#1b1530');
+  s.setProperty('--bb-bd', o.border || '#1b1530');
+  s.setProperty('--bb-bw', String(o.borderWidth ?? 1));
+  s.setProperty('--bb-r', String(o.radius ?? 1));
+  s.setProperty('--bb-font', `'${String(o.font || 'Poppins').replace(/'/g, '')}'`);
+  s.setProperty('--bb-max', `${o.maxWidth || 92}%`);
+  for (const c of [...el.classList]) if (c.startsWith('bs-')) el.classList.remove(c);
+  el.classList.add(`bs-${o.style || 'classic'}`);
+  el.classList.toggle('no-shadow', o.shadow === false);
+  el.classList.toggle('no-tail', o.tail === false);
 }

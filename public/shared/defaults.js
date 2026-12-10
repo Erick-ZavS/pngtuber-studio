@@ -20,7 +20,7 @@ export const DEFAULT_LAYOUT = { scale: 1, flip: false, offsetY: 0 };
 // Mascota viva (avatares con la fuente «Voz del chat»): pasear, volar, dormirse y reaccionar al chat.
 // roam: pasea por abajo (la fuente de OBS debe ocupar toda la pantalla) · size: % del alto de la pantalla
 // faces: hacia dónde mira la imagen (front = de frente; se inclina al caminar en vez de girarse)
-export const DEFAULT_MASCOT = { roam: false, size: 28, speed: 1, fly: true, wings: true, wingColor: '#c9bfff', faces: 'front', sleep: true, react: true };
+export const DEFAULT_MASCOT = { roam: false, size: 28, speed: 1, fly: true, wings: true, wingColor: '#c9bfff', faces: 'front', sleep: true, react: true, hideInGames: true };
 // Gestos de la mascota (no dependen de sus imágenes). words: palabras del chat que lo provocan;
 // names: cómo se pide con el comando (!mascota baila).
 export const MASCOT_GESTURES = [
@@ -52,7 +52,9 @@ export const DEFAULT_CONFIG = {
   music: null,  // normalizeMusic()
   throws: null, // normalizeThrows()
   wheels: null, // normalizeWheels()
-  games: null   // normalizeGames()
+  games: null,  // normalizeGames()
+  goals: null,  // normalizeGoals()
+  stream: null  // normalizeStream()
 };
 
 // ---------------- Chat y pantalla de moderadores ----------------
@@ -75,7 +77,7 @@ export const DEFAULT_CHAT = {
     voice: '', rate: 0, volume: 0.8, maxChars: 200, maxQueue: 6
   },
   // Globo de texto de la mascota: solo muestra el comentario que fijes a mano.
-  bubble: { position: 'auto', scale: 1, showUser: true },
+  bubble: { position: 'auto', scale: 1, showUser: true, style: 'classic', bg: '#ffffff', fg: '#1b1530', border: '#1b1530', opacity: 1, borderWidth: 1, radius: 1, font: 'Poppins', maxWidth: 92, shadow: true, tail: true },
   // Chat en pantalla (/chat.html): los mensajes del chat con varios diseños.
   box: null, // normalizeChatBox()
   // Comando para que el chat pida gestos a la mascota: «!mascota baila».
@@ -92,6 +94,12 @@ export function normalizeChatBox(b = {}) {
   return {
     style: CHATBOX_STYLES.includes(o.style) ? o.style : 'glass',
     position: STREAK_POSITIONS.includes(o.position) ? o.position : 'bl',
+    offsetX: Math.round(num(o.offsetX, 0, -900, 900)),   // ajuste fino desde la esquina elegida (px en 1920×1080)
+    offsetY: Math.round(num(o.offsetY, 0, -500, 500)),
+    margin: Math.round(num(o.margin, 40, 0, 200)),       // separación de los bordes de la pantalla
+    height: Math.round(num(o.height, 0, 0, 1000)),       // 0 = automático
+    align: CHAT_ALIGNS.includes(o.align) ? o.align : (String(o.position || 'bl').endsWith('r') ? 'right' : String(o.position || '').endsWith('c') ? 'center' : 'left'),
+    newestTop: !!o.newestTop,                             // el mensaje nuevo arriba (en vez de abajo)
     width: Math.round(num(o.width, 520, 240, 1400)),
     fontSize: Math.round(num(o.fontSize, 24, 12, 64)),
     maxMessages: Math.round(num(o.maxMessages, 7, 1, 30)),
@@ -105,6 +113,18 @@ export function normalizeChatBox(b = {}) {
 // auto = sale hacia el centro de la pantalla (mascota a la derecha -> globo a la izquierda)
 export const STREAK_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br'];
 export const BUBBLE_POSITIONS = ['auto', 'top', 'left', 'right'];
+// classic = blanco de cómic · el resto son puntos de partida que rellenan colores (luego se pueden cambiar)
+export const BUBBLE_STYLES = ['classic', 'soft', 'dark', 'glass', 'neon', 'comic'];
+export const BUBBLE_PRESETS = {
+  classic: { bg: '#ffffff', fg: '#1b1530', border: '#1b1530', opacity: 1, borderWidth: 1, radius: 1, shadow: true, font: 'Poppins' },
+  soft: { bg: '#ffffff', fg: '#3a3357', border: '#e3ddff', opacity: 0.92, borderWidth: 0.5, radius: 1.6, shadow: true, font: 'Poppins' },
+  dark: { bg: '#16122b', fg: '#ffffff', border: '#7c6cff', opacity: 0.88, borderWidth: 0.75, radius: 1, shadow: true, font: 'Poppins' },
+  glass: { bg: '#ffffff', fg: '#ffffff', border: '#ffffff', opacity: 0.2, borderWidth: 0.5, radius: 1.2, shadow: true, font: 'Poppins' },
+  neon: { bg: '#0b0618', fg: '#ffffff', border: '#ff4fd8', opacity: 0.85, borderWidth: 0.8, radius: 0.6, shadow: true, font: 'Montserrat' },
+  comic: { bg: '#ffe14d', fg: '#1b1530', border: '#1b1530', opacity: 1, borderWidth: 1.4, radius: 0.4, shadow: true, font: 'Comic Neue' }
+};
+export const FONTS = ['Poppins', 'Baloo 2', 'Bebas Neue', 'Montserrat', 'Playfair Display', 'Comic Neue', 'Press Start 2P'];
+export const CHAT_ALIGNS = ['left', 'center', 'right'];
 
 const cleanStickers = list => (Array.isArray(list) ? list : []).slice(0, 200)
   .map(x => ({ name: String(x?.name || '').trim().toLowerCase().replace(/\s+/g, '').slice(0, 30), url: String(x?.url || '').slice(0, 500) }))
@@ -159,7 +179,16 @@ export function normalizeChat(c = {}) {
     bubble: {
       position: BUBBLE_POSITIONS.includes(o.bubble.position) ? o.bubble.position : 'auto',
       scale: num(o.bubble.scale, 1, 0.5, 2.5),
-      showUser: o.bubble.showUser !== false
+      showUser: o.bubble.showUser !== false,
+      style: BUBBLE_STYLES.includes(o.bubble.style) ? o.bubble.style : 'classic',
+      bg: color(o.bubble.bg, '#ffffff'), fg: color(o.bubble.fg, '#1b1530'), border: color(o.bubble.border, '#1b1530'),
+      opacity: num(o.bubble.opacity, 1, 0.1, 1),
+      borderWidth: num(o.bubble.borderWidth, 1, 0, 3),
+      radius: num(o.bubble.radius, 1, 0, 2),
+      font: FONTS.includes(o.bubble.font) ? o.bubble.font : 'Poppins',
+      maxWidth: Math.round(num(o.bubble.maxWidth, 92, 30, 100)),
+      shadow: o.bubble.shadow !== false,
+      tail: o.bubble.tail !== false
     },
     box: normalizeChatBox(c?.box),
     mascot: {
@@ -174,12 +203,16 @@ const cmd = (v, def) => (/^![a-z0-9áéíóúñ_]{1,20}$/i.test(String(v || '').
 
 // ---------------- Bot de música (YouTube) ----------------
 export const MUSIC_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br'];
+export const LYRICS_STYLES = ['karaoke', 'subtitle', 'glass', 'neon'];
 
 export const DEFAULT_MUSIC = {
   enabled: true, who: 'all',
   request: '!sr', skip: '!skip', queue: '!cola', song: '!cancion', remove: '!quitar',
+  pause: '!pausa', resume: '!seguir', pauseWho: 'mods', // pausar y reanudar desde el chat (por defecto tú y los mods)
   maxPerUser: 3, maxMinutes: 10, voteSkip: 3, volume: 0.4, replies: true,
-  widget: { show: true, position: 'bl', scale: 1 } // tarjeta «sonando ahora» en el lienzo de 1920x1080
+  widget: { show: true, position: 'bl', scale: 1 }, // tarjeta «sonando ahora» en el lienzo de 1920x1080
+  // Letra de la canción (de LRCLIB) sincronizada línea a línea en la fuente de música.
+  lyrics: { show: false, position: 'bc', scale: 1, style: 'karaoke', offsetMs: 0, color: '#ffffff', highlight: '#ffd34d', plain: false }
 };
 
 export function normalizeMusic(m = {}) {
@@ -190,11 +223,23 @@ export function normalizeMusic(m = {}) {
     who: WHO.includes(o.who) ? o.who : 'all',
     request: cmd(o.request, d.request), skip: cmd(o.skip, d.skip), queue: cmd(o.queue, d.queue),
     song: cmd(o.song, d.song), remove: cmd(o.remove, d.remove),
+    pause: cmd(o.pause, d.pause), resume: cmd(o.resume, d.resume),
+    pauseWho: WHO.includes(o.pauseWho) ? o.pauseWho : 'mods',
     maxPerUser: num(o.maxPerUser, 3, 1, 50),
     maxMinutes: num(o.maxMinutes, 10, 1, 180),
     voteSkip: num(o.voteSkip, 3, 1, 100),
     volume: num(o.volume, 0.4, 0, 1),
     replies: o.replies !== false,
+    lyrics: {
+      show: !!o.lyrics.show,
+      position: MUSIC_POSITIONS.includes(o.lyrics.position) ? o.lyrics.position : 'bc',
+      scale: num(o.lyrics.scale, 1, 0.4, 2.5),
+      style: LYRICS_STYLES.includes(o.lyrics.style) ? o.lyrics.style : 'karaoke',
+      offsetMs: Math.round(num(o.lyrics.offsetMs, 0, -10000, 10000)), // adelantar o retrasar la letra
+      color: color(o.lyrics.color, '#ffffff'),
+      highlight: color(o.lyrics.highlight, '#ffd34d'),
+      plain: !!o.lyrics.plain // si no hay letra con tiempos, mostrar la letra sin tiempos pasando sola
+    },
     widget: {
       show: o.widget.show !== false,
       position: MUSIC_POSITIONS.includes(o.widget.position) ? o.widget.position : 'bl',
@@ -740,6 +785,8 @@ export const DEFAULT_GAMES = {
     reward: 'Forzar pelea',    // canje de puntos: quien canjea pelea contra un espectador al azar
     cooldownSec: 60,           // espera por persona entre peleas pedidas con el comando
     autoEveryMin: 0,           // peleas automáticas entre gente del chat cada X minutos (0 = no)
+    autoMaxMin: 0,             // hasta Y minutos (al azar entre X e Y; 0 = siempre X)
+    onlyLive: true, liveDelayMin: 5,
     rankingSec: 8,             // cuánto se ve el ranking al terminar (0 = no se muestra)
     rankingSize: 5,
     announce: true,            // anunciar en el chat de Twitch quién ganó
@@ -760,6 +807,9 @@ export function normalizeGames(g = {}) {
       reward: String(f.reward ?? '').trim().slice(0, 45),
       cooldownSec: Math.round(num(f.cooldownSec, 60, 0, 3600)),
       autoEveryMin: Math.round(num(f.autoEveryMin, 0, 0, 240)),
+      autoMaxMin: Math.round(num(f.autoMaxMin, 0, 0, 240)), // si es mayor, cada vez se elige un tiempo al azar entre los dos
+      onlyLive: f.onlyLive !== false,                       // las automáticas solo con el directo en marcha
+      liveDelayMin: Math.round(num(f.liveDelayMin, 5, 0, 120)), // y pasados X minutos desde que empezó
       rankingSec: Math.round(num(f.rankingSec, 8, 0, 60)),
       rankingSize: Math.round(num(f.rankingSize, 5, 3, 10)),
       announce: f.announce !== false,
@@ -768,3 +818,68 @@ export function normalizeGames(g = {}) {
   };
 }
 export const sameReward = (a, b) => !!fold(a) && fold(a) === fold(b);
+
+// ---------------- Metas (barra de donaciones) ----------------
+// source: qué suma solo · donations = bits de Twitch + KICKs de Kick · manual = solo a mano.
+export const GOAL_SOURCES = ['donations', 'bits', 'kicks', 'subs', 'follows', 'manual'];
+export const GOAL_STYLES = ['candy', 'glass', 'neon', 'minimal', 'retro', 'pill'];
+export const GOAL_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
+export function newGoal(o = {}) {
+  return normalizeGoal({ id: o.id || `g${Math.random().toString(36).slice(2, 9)}`, ...o });
+}
+export function normalizeGoal(g = {}) {
+  const o = isObj(g) ? g : {};
+  const source = GOAL_SOURCES.includes(o.source) ? o.source : 'donations';
+  const unitDef = { donations: 'bits', bits: 'bits', kicks: 'KICKs', subs: 'subs', follows: 'seguidores', manual: '' }[source];
+  return {
+    id: /^[a-z0-9_-]{2,30}$/i.test(o.id || '') ? o.id : `g${Math.random().toString(36).slice(2, 9)}`,
+    name: String(o.name ?? 'Meta del stream').slice(0, 60),
+    source,
+    unit: String(o.unit ?? unitDef).slice(0, 20),
+    prefix: String(o.prefix ?? '').slice(0, 6),     // por ejemplo «$» en una meta a mano
+    target: num(o.target, 1000, 1, 1e9),
+    current: num(o.current, 0, -1e9, 1e9),
+    start: num(o.start, 0, 0, 1e9),                  // punto de partida (no cuenta para la barra)
+    visible: o.visible !== false,
+    style: GOAL_STYLES.includes(o.style) ? o.style : 'candy',
+    color: color(o.color, '#7c6cff'),
+    color2: color(o.color2, '#ff5fa2'),
+    position: GOAL_POSITIONS.includes(o.position) ? o.position : 'tc',
+    width: Math.round(num(o.width, 760, 240, 1800)),
+    scale: num(o.scale, 1, 0.4, 2.5),
+    offsetY: Math.round(num(o.offsetY, 0, -500, 500)),
+    showNumbers: o.showNumbers !== false,
+    showPercent: o.showPercent !== false,
+    showLast: o.showLast !== false,                 // «+500 de Ana» al sumar
+    sound: o.sound !== false,
+    celebrateSec: Math.round(num(o.celebrateSec, 8, 2, 60)),
+    whenReached: ['keep', 'hide', 'reset'].includes(o.whenReached) ? o.whenReached : 'keep', // seguir sumando, ocultarse o empezar de nuevo
+    reachedAt: num(o.reachedAt, 0, 0, 1e15),
+    last: isObj(o.last) ? { user: String(o.last.user || '').slice(0, 40), amount: num(o.last.amount, 0, -1e9, 1e9), at: num(o.last.at, 0, 0, 1e15) } : null
+  };
+}
+export function normalizeGoals(g = {}) {
+  const o = isObj(g) ? g : {};
+  const items = (Array.isArray(o.items) ? o.items : [{ id: 'bits', name: 'Meta de bits y KICKs', source: 'donations', target: 5000 }]).slice(0, 12).map(normalizeGoal);
+  const seen = new Set();
+  return { items: items.filter(x => !seen.has(x.id) && seen.add(x.id)) };
+}
+
+// ---------------- Estado del directo ----------------
+// Categorías que NO son juegos (en ellas la mascota sigue paseando). Una por línea o separadas por comas.
+export const NON_GAME_CATEGORIES = ['Just Chatting', 'Charlando', 'IRL', 'Music', 'Música', 'Art', 'Arte', 'ASMR', 'Talk Shows & Podcasts', 'Pools, Hot Tubs, and Beaches',
+  'Science & Technology', 'Software and Game Development', 'Makers & Crafting', 'Food & Drink', 'Travel & Outdoors', 'Sports', 'Fitness & Health', 'Special Events',
+  "I'm Only Sleeping", 'Beauty & Body Art', 'Animals, Aquariums, and Zoos', 'Politics', 'Writing & Reading', 'Co-working & Studying', 'DJs', 'Pools, Hot Tubs & Bikinis',
+  'Slots & Casino', 'Podcasts', 'Chess'];
+export function normalizeStream(s = {}) {
+  const o = isObj(s) ? s : {};
+  return {
+    nonGameCategories: String(o.nonGameCategories ?? NON_GAME_CATEGORIES.join(', ')).slice(0, 3000),
+    forceGame: ['auto', 'game', 'chat'].includes(o.forceGame) ? o.forceGame : 'auto' // a mano: «estoy jugando» o «estoy charlando»
+  };
+}
+export const isGameCategory = (category, list) => {
+  const c = fold(category);
+  if (!c) return false;
+  return !String(list || '').split(/[,\n]/).map(fold).filter(Boolean).includes(c);
+};

@@ -17,7 +17,8 @@ const WING = color => `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><line
   <path d="M100 56 C84 44 66 38 46 36 M96 62 C80 56 62 54 44 56" fill="none" stroke="#2a2147" stroke-width="3.5" stroke-linecap="round" opacity=".35"/></svg>`;
 
 const CSS = `
-.mc { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
+.mc { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; transition: opacity .6s; }
+.mc.gone { opacity: 0; }
 .mc.fill { width: 100% !important; height: 100% !important; transform: none !important; }
 .mc-shadow { position: absolute; left: 22%; right: 22%; bottom: -1.5%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.35), transparent); transform-origin: 50% 50%; }
 .mc.fill .mc-shadow { display: none; }
@@ -42,6 +43,7 @@ const CSS = `
 .mc.shy .mc-holder::after { content: ''; position: absolute; left: 24%; right: 24%; top: 46%; height: 9%;
   background: radial-gradient(closest-side, rgba(255,110,150,.65), transparent) 0 0 / 30% 100% no-repeat, radial-gradient(closest-side, rgba(255,110,150,.65), transparent) 100% 0 / 30% 100% no-repeat; }
 `;
+const AWAY_MODES = ['fly', 'leave', 'gone', 'arrive'];
 let cssAdded = false;
 
 export class Mascot {
@@ -94,13 +96,30 @@ export class Mascot {
   // Un mensaje del chat: a veces mira, da un saltito o hace el gesto de alguna palabra clave.
   onChat(text = '') {
     this.activity();
-    if (!this.opts.react || this.busy) return;
+    if (!this.opts.react || this.busy || this.away) return;
     const t = String(text).toLowerCase();
     const hit = MASCOT_GESTURES.find(g => g.words?.some(w => t.includes(w)));
     if (hit && Math.random() < 0.7) { this.gesture(hit.id); return; }
     if (Math.random() < 0.3 && !this.speaking) {
       if (Math.random() < 0.5) this.setMode('look', 1300);
       else this.hop(0.5);
+    }
+  }
+  // Categoría de juego: se va volando hacia arriba y deja de pasear. away = false: vuelve bajando con las alas.
+  setAway(away) {
+    away = !!away;
+    if (away === !!this.away) return;
+    this.away = away;
+    this.queue = [];
+    if (away) {
+      this.sleeping = false; this.root.classList.remove('sleep');
+      this.mode = 'leave'; this.until = 1e15; this.hopV = 0;
+    } else {
+      this.root.classList.remove('gone');
+      this.y = Math.max(this.y, innerHeight * (this.opts.roam ? 0.7 : 1.2));
+      this.mode = 'arrive'; this.until = 1e15;
+      if (this.opts.roam) this.x = innerWidth * rand(0.25, 0.75);
+      this.activity();
     }
   }
   onHit() {
@@ -147,8 +166,8 @@ export class Mascot {
     const face = this.opts.faces === 'front' ? 1 : this.opts.faces === 'left' ? -1 : 1;
     let walking = false, winged = false, glide = false, tiltT = 0, leanT = 0;
 
-    if (this.speaking && this.mode !== 'fly') { if (this.mode === 'walk') this.setMode('idle', 800); }
-    else if (!this.busy && now > this.until && this.mode !== 'fly') this.decide(now);
+    if (this.speaking && !AWAY_MODES.includes(this.mode)) { if (this.mode === 'walk') this.setMode('idle', 800); }
+    else if (!this.busy && now > this.until && !AWAY_MODES.includes(this.mode)) this.decide(now);
 
     if (this.mode === 'walk' && !this.busy && !this.speaking) {
       const dir = Math.sign(this.target - this.x);
@@ -170,6 +189,21 @@ export class Mascot {
       glide = t > 0.35 && t < 0.65;
       tiltT = 8 * this.facing * (t < 0.5 ? 1 : -0.6);
       if (t >= 1) { this.y = 0; this.squash(0.22); this.setMode('idle', rand(1200, 2500)); }
+    } else if (this.mode === 'leave') {
+      // se va volando: cada vez más rápido, hacia arriba y fuera de la pantalla
+      winged = true;
+      this.y += S * 1.4 * dt * (1 + this.y / S);
+      tiltT = -8 * this.facing;
+      if (this.y > innerHeight * 1.15) { this.mode = 'gone'; this.root.classList.add('gone'); }
+    } else if (this.mode === 'gone') {
+      this.y = innerHeight * 1.2;
+    } else if (this.mode === 'arrive') {
+      // baja planeando hasta el suelo
+      winged = true;
+      glide = this.y > S;
+      this.y = Math.max(0, this.y - S * 1.3 * dt * (0.35 + Math.min(2, this.y / S) * 0.6));
+      tiltT = 5 * this.facing;
+      if (this.y <= 0) { this.y = 0; this.squash(0.24); this.setMode('idle', 1200); setTimeout(() => this.gesture('wave'), 500); }
     } else if (this.mode === 'look') {
       // mira a un lado y luego al otro
       const left = this.until - now;
@@ -184,7 +218,7 @@ export class Mascot {
 
     // salto (gravedad)
     if (this.hopV || this.y > 0) {
-      if (this.mode !== 'fly') {
+      if (!AWAY_MODES.includes(this.mode)) {
         this.hopV = (this.hopV || 0) - S * 11 * dt;
         this.y = Math.max(0, this.y + this.hopV * dt);
         if (this.y === 0 && this.hopV < 0) { this.hopV = 0; this.squash(0.16); }
@@ -241,7 +275,7 @@ export class Mascot {
 
   // ---------------- gestos ----------------
   gesture(id) {
-    if (!GESTURES[id]) return;
+    if (!GESTURES[id] || this.away || this.mode === "leave" || this.mode === "arrive") return;
     if (this.busy) { if (this.queue.length < 3) this.queue.push(id); return; }
     this.lastActivity = performance.now();
     if (this.sleeping && id !== 'sleep') { this.sleeping = false; this.root.classList.remove('sleep'); this.setMode('idle', 900); }

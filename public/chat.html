@@ -6,14 +6,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Press+Start+2P&family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
   <style>
-    html, body { margin: 0; background: transparent; overflow: hidden; }
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
     html.demo-bg { background: linear-gradient(135deg, #2b3550, #1c2233 60%, #3a2c4f); }
     .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font-family: Poppins, 'Segoe UI', sans-serif; }
     .col { position: absolute; display: flex; gap: var(--gap, 12px); width: var(--w, 520px); font-size: var(--fs, 24px); }
-    .col.r-b { bottom: 40px; flex-direction: column; justify-content: flex-end; }
-    .col.r-t { top: 40px; flex-direction: column-reverse; justify-content: flex-end; }
-    .col.r-m { top: 50%; translate: 0 -50%; flex-direction: column; justify-content: flex-end; max-height: 900px; }
-    .col.c-l { left: 40px; align-items: flex-start; } .col.c-r { right: 40px; align-items: flex-end; } .col.c-c { left: 50%; margin-left: calc(var(--w, 520px) / -2); align-items: center; }
+    /* posición: esquina o lado + margen + ajuste fino (--ox, --oy) */
+    .col { flex-direction: column; justify-content: flex-end; translate: var(--ox, 0px) var(--oy, 0px); max-height: calc(1080px - 2 * var(--m, 40px)); overflow: hidden; }
+    .col.newest-top { flex-direction: column-reverse; }
+    .col.r-b { bottom: var(--m, 40px); }
+    .col.r-t { top: var(--m, 40px); }
+    .col.r-t, .col.r-t.newest-top { justify-content: flex-start; }
+    .col.r-m { top: 50%; translate: var(--ox, 0px) calc(-50% + var(--oy, 0px)); max-height: 900px; }
+    .col.fixed-h { height: var(--h); max-height: none; }
+    .col.c-l { left: var(--m, 40px); } .col.c-r { right: var(--m, 40px); } .col.c-c { left: 50%; margin-left: calc(var(--w, 520px) / -2); }
+    /* alineación del texto y de las tarjetas */
+    .col.a-left { align-items: flex-start; } .col.a-center { align-items: center; } .col.a-right { align-items: flex-end; }
+    .a-center .msg { text-align: center; } .a-center .msg .head { justify-content: center; }
+    .a-right .msg { text-align: right; } .a-right .msg .head { justify-content: flex-end; }
     .msg { position: relative; max-width: 100%; box-sizing: border-box; line-height: 1.35; overflow-wrap: anywhere; color: #fff; }
     .msg .head { display: flex; align-items: center; gap: .35em; font-weight: 800; }
     .msg .name { color: var(--uc, #a396ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -29,16 +38,19 @@
       box-shadow: 0 10px 30px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.12); animation: glass-in .55s cubic-bezier(.16,1,.3,1) both; }
     .s-glass .msg::before { content: ''; position: absolute; left: 0; top: .6em; bottom: .6em; width: 4px; border-radius: 4px; background: var(--uc); }
     .s-glass .msg .head { font-size: .78em; margin-bottom: .1em; }
-    .s-glass .c-r .msg::before { left: auto; right: 0; }
+    .s-glass .a-right .msg::before { left: auto; right: 0; }
+    .s-glass .a-center .msg::before { left: 50%; right: auto; top: auto; bottom: 0; width: 40%; height: 3px; translate: -50% 0; }
     @keyframes glass-in { from { opacity: 0; transform: translateX(var(--from, -40px)); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 
     /* ---------- 2. Burbujas ---------- */
     .s-bubbles .msg { display: flex; flex-direction: column; align-items: flex-start; animation: bub-in .6s cubic-bezier(.3,1.7,.5,1) both; transform-origin: 0 100%; }
-    .s-bubbles .c-r .msg { align-items: flex-end; transform-origin: 100% 100%; }
+    .s-bubbles .a-right .msg { align-items: flex-end; transform-origin: 100% 100%; }
+    .s-bubbles .a-center .msg { align-items: center; transform-origin: 50% 100%; }
+    .s-bubbles .a-center .msg .text { border-radius: 1.2em; }
     .s-bubbles .msg .head { font-size: .72em; padding: 0 .9em .2em; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
     .s-bubbles .msg .text { padding: .5em .95em; border-radius: 1.2em 1.2em 1.2em .35em; background: #fff; color: #1b1530; font-weight: 600;
       box-shadow: 0 8px 22px rgba(0,0,0,.28), inset 0 -3px 0 color-mix(in srgb, var(--uc) 35%, transparent); border: 3px solid var(--uc); }
-    .s-bubbles .c-r .msg .text { border-radius: 1.2em 1.2em .35em 1.2em; }
+    .s-bubbles .a-right .msg .text { border-radius: 1.2em 1.2em .35em 1.2em; }
     @keyframes bub-in { 0% { opacity: 0; transform: scale(.3) translateY(30px); } 100% { opacity: 1; transform: none; } }
 
     /* ---------- 3. Neón ---------- */

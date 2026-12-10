@@ -165,18 +165,46 @@ export class FightGame {
       if (W.avatar) uw.avatar = W.avatar;
       if (L.avatar) ul.avatar = L.avatar;
       this.save();
-      if (c.announce) this.deps.reply(W.platform, `🥊 ¡${W.name} le ganó a ${L.name}! Lleva ${uw.wins} ${uw.wins === 1 ? 'victoria' : 'victorias'}.`);
-    }
+      // Se anuncia siempre en el chat de Twitch (en Kick no se puede escribir), gane quien gane.
+      if (c.announce) this.announce(`🥊 ¡${W.name} le ganó a ${L.name}! Lleva ${uw.wins} ${uw.wins === 1 ? 'victoria' : 'victorias'}.`);
+    } else if (c.announce) this.announce(`🥊 ¡${W.name} le ganó a ${L.name}! (pelea de prueba, no cuenta)`);
     const rk = this.ranking();
     this.deps.broadcast({ type: 'fightEnd', id: fight.id, winner, ranking: f.test && !rk.length ? demoRanking(W, L) : rk, rankingSec: c.rankingSec });
   }
+  announce(text) {
+    const ok = this.deps.reply('twitch', text);
+    if (ok === false) console.warn('[peleas] No se pudo anunciar en Twitch: inicia sesión en Conexiones → Twitch con permiso de chat.');
+    this.deps.broadcast({ type: 'gamesAnnounce', ok: ok !== false, text });
+  }
+  // Cuánto falta para la próxima automática (entre «cada» y «hasta», al azar si son distintos).
+  nextGapMs(c) {
+    const lo = c.autoEveryMin, hi = Math.max(lo, c.autoMaxMin || 0);
+    return (lo + (hi > lo ? Math.random() * (hi - lo) : 0)) * 60_000;
+  }
+  // Por qué no hay peleas automáticas ahora mismo ('' = sí puede haber).
+  autoBlock(c = this.deps.cfg()) {
+    if (!c.enabled || !c.autoEveryMin) return 'off';
+    const l = this.deps.live?.();
+    if (c.onlyLive && l?.known) {
+      if (!l.live) return 'offline';
+      if (l.forMs < c.liveDelayMin * 60_000) return 'starting';
+    }
+    return '';
+  }
   autoTick() {
     const c = this.deps.cfg();
-    if (!c.enabled || !c.autoEveryMin || this.current) return;
-    if (Date.now() - this.lastAuto < c.autoEveryMin * 60_000) return;
+    const block = this.autoBlock(c);
+    // Mientras no se puede (apagado, sin directo o recién empezado) el reloj vuelve a empezar.
+    if (block) { this.lastAuto = Date.now(); this.gap = 0; this.waited = block !== 'off'; return; }
+    // Al terminar la espera del inicio del directo, la primera pelea llega en un minuto más o menos.
+    if (this.waited) { this.waited = false; this.lastAuto = Date.now(); this.gap = 60_000; }
+    if (this.current) return;
+    this.gap ||= this.nextGapMs(c);
+    if (Date.now() - this.lastAuto < this.gap) return;
     const now = Date.now(), pool = [...this.recent.values()].filter(r => now - r.at < 15 * 60_000);
     if (pool.length < 2) return;
     this.lastAuto = now;
+    this.gap = this.nextGapMs(c);
     const i = crypto.randomInt(pool.length);
     let j = crypto.randomInt(pool.length - 1); if (j >= i) j++;
     this.enqueue(pool[i], pool[j]);

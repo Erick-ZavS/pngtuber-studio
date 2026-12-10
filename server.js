@@ -7,6 +7,10 @@ import multer from 'multer';
 import { WebSocketServer } from 'ws';
 import { Store } from './src/store.js';
 import { FightGame } from './src/games.js';
+import { Goals } from './src/goals.js';
+import { lyricsFor } from './src/lyrics.js';
+import { StreamStatus } from './src/stream-status.js';
+import { normalizeStream } from './public/shared/defaults.js';
 import { DiscordBridge } from './src/discord.js';
 import { ObsBridge } from './src/obs.js';
 import { TwitchBridge } from './src/twitch.js';
@@ -290,6 +294,10 @@ app.post('/api/obs/add-source', wrap(async req => {
     name = 'Onda - Juegos';
     url = `${BASE_URL}/games.html`;
     w = 1920; h = 1080; audio = true;
+  } else if (kind === 'goals') {
+    name = 'Onda - Metas';
+    url = `${BASE_URL}/goals.html`;
+    w = 1920; h = 1080; audio = true;
   } else if (kind === 'music') {
     name = 'Onda - Música';
     url = `${BASE_URL}/music.html`;
@@ -334,6 +342,8 @@ const alertHistory = []; // últimas alertas, la más reciente primero
 let alertsPaused = false;
 
 function pushAlert(ev, { force = false } = {}) {
+  // Las donaciones, subs y seguidores reales suman a las metas (aunque la alerta esté apagada).
+  if (!force) goals.onAlert(ev);
   // Un canje de puntos cuyo nombre coincide con un lanzamiento: se lanza al avatar.
   if (ev.type === 'redeem' && !force && fireThrowForRedeem(ev) && cfg().throws.hideAlert) return null;
   // «Forzar pelea»: la presentación de la pelea ya hace de aviso.
@@ -722,12 +732,62 @@ app.use('/tts', express.static(path.join(DATA, 'tts'), { maxAge: '1h' }));
 
 // ---- Chat de Twitch / Kick ----
 function reply(platform, text) {
-  if (platform === 'twitch') twitchChat.say(text);
+  if (platform === 'twitch') return twitchChat.say(text);
+  return false;
   // Kick: responder en el chat necesita la API oficial con inicio de sesión; de momento solo se lee.
 }
 const music = new MusicBot({ cfg: () => cfg().music, reply });
+// Letra de una canción de la cola (o la que suena): GET /api/music/lyrics?id=<id de la cola>
+app.get('/api/music/lyrics', wrap(async req => {
+  const s = music.state(), id = String(req.query.id || '');
+  const song = id ? [s.current, ...s.queue].find(x => x?.id === id) : s.current;
+  if (!song) return { found: false };
+  return { id: song.id, ...(await lyricsFor({ videoId: song.videoId, title: song.title, author: song.author, duration: song.duration })) };
+}));
 const chatTts = new ChatTts({ cfg: () => cfg().chat.tts, tts, broadcast });
+// ---- Metas (barras de donaciones o a mano) ----
+const goals = new Goals({ cfg: () => cfg().goals, save: () => store.save(), broadcast });
+app.put('/api/goals', wrap(req => {
+  if (!Array.isArray(req.body?.items)) throw new Error('Datos inválidos.');
+  goals.replaceAll(req.body.items);
+  broadcast({ type: 'config', config: store.publicConfig() });
+  return cfg().goals;
+}));
+function goalAction(id, action, n) {
+  if (action === 'add') return goals.add(id, n, '');
+  if (action === 'sub') return goals.add(id, -Math.abs(Number(n)), '');
+  if (action === 'set') return goals.set(id, n);
+  if (action === 'reset') return goals.reset(id);
+  if (action === 'celebrate') { goals.celebrate(id); return goals.find(id); }
+  if (action === 'show' || action === 'hide' || action === 'toggle') {
+    const g = goals.find(id);
+    if (!g) throw new Error('Esa meta no existe.');
+    g.visible = action === 'toggle' ? !g.visible : action === 'show';
+    goals.changed(null);
+    return g;
+  }
+  throw new Error('Acción desconocida.');
+}
+app.post('/api/goals/:id/:action', wrap(req => goalAction(req.params.id, req.params.action, req.body?.n)));
+// Stream Deck: /api/trigger/goal/<id>/add?n=5 (o sub, set, reset, show, hide, toggle, celebrate)
+app.get('/api/trigger/goal/:id/:action', wrap(req => goalAction(req.params.id, req.params.action, req.query.n)));
+
+// ---- Estado del directo (en directo, desde cuándo y categoría) ----
+const streamStatus = new StreamStatus({ twitch, kickSlug: () => kick.slug || cfg().kick.channel || '', cfg: () => cfg().stream });
+streamStatus.on('change', s => broadcast({ type: 'streamStatus', status: s }));
+app.get('/api/stream', wrap(() => streamStatus.summary()));
+app.put('/api/stream', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().stream = normalizeStream({ ...cfg().stream, ...req.body });
+  configChanged();
+  const s = streamStatus.summary();
+  broadcast({ type: 'streamStatus', status: s });
+  return s;
+}));
+app.post('/api/stream/refresh', wrap(async () => { await streamStatus.poll(); return streamStatus.summary(); }));
+
 const games = new FightGame({
+  live: () => ({ live: streamStatus.summary().live, forMs: streamStatus.liveForMs(), known: !!(twitch.auth?.userId || kick.slug || cfg().kick.channel) }),
   cfg: () => cfg().games.fight, chatCfg: () => cfg().chat, broadcast, reply, dataDir: DATA,
   twitchUsers: logins => twitch.users(logins)
 });
@@ -1056,6 +1116,7 @@ function snapshot() {
     alertHistory,
     alertsPaused,
     chatStatus: twitchChat.status,
+    streamStatus: streamStatus.summary(),
     chatLog: chatFeatures.log.slice(-30),
     music: music.state(),
     board: board.items,

@@ -4,7 +4,8 @@ export function createChatBoxUi({ api, toast, run, copy, debounce, obsConnected 
   let box = null;
   const save = debounce(() => api('PUT', '/api/chat', { box }).catch(e => toast(e.message, true)), 400);
   const binds = [
-    ['#cb-pos', 'position', 'text'], ['#cb-width', 'width', 'num'], ['#cb-font', 'fontSize', 'num'], ['#cb-max', 'maxMessages', 'num'],
+    ['#cb-width', 'width', 'num'], ['#cb-margin', 'margin', 'num'], ['#cb-offx', 'offsetX', 'num'], ['#cb-offy', 'offsetY', 'num'],
+    ['#cb-height', 'height', 'num'], ['#cb-newest-top', 'newestTop', 'check'], ['#cb-font', 'fontSize', 'num'], ['#cb-max', 'maxMessages', 'num'],
     ['#cb-hide', 'hideAfterSec', 'num'], ['#cb-platform', 'showPlatform', 'check'], ['#cb-badges', 'showBadges', 'check'],
     ['#cb-commands', 'hideCommands', 'check'], ['#cb-ignore', 'ignore', 'text']
   ];
@@ -25,7 +26,22 @@ export function createChatBoxUi({ api, toast, run, copy, debounce, obsConnected 
     render();
     save();
   });
-  // La vista previa usa mensajes de ejemplo; se recarga solo al cambiar el diseño o la posición.
+  // Posición: al elegir una esquina, el texto se alinea con ella (luego se puede cambiar).
+  $('#cb-posgrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-pos]');
+    if (!b || !box) return;
+    box.position = b.dataset.pos;
+    box.align = { l: 'left', c: 'center', r: 'right' }[box.position[1]];
+    render(); save();
+  });
+  $('#cb-align').addEventListener('click', e => {
+    const b = e.target.closest('[data-align]');
+    if (!b || !box) return;
+    box.align = b.dataset.align;
+    render(); save();
+  });
+  $('#cb-pos-reset').onclick = () => { if (!box) return; Object.assign(box, { offsetX: 0, offsetY: 0, margin: 40, height: 0 }); render(); save(); };
+  // La vista previa usa mensajes de ejemplo y se actualiza sola con cada cambio (no se recarga).
   let previewKey = '';
   function render() {
     document.querySelectorAll('#cb-styles [data-style]').forEach(b => b.classList.toggle('on', b.dataset.style === box.style));
@@ -34,10 +50,11 @@ export function createChatBoxUi({ api, toast, run, copy, debounce, obsConnected 
       if (document.activeElement === el) continue;
       if (kind === 'check') el.checked = !!box[key]; else el.value = box[key] ?? '';
     }
-    const key = `${box.style}|${box.position}`;
-    if (key !== previewKey && $('#page-chatbox').classList.contains('active')) {
-      previewKey = key;
-      $('#cb-preview').src = `/chat.html?demo=1&style=${box.style}&pos=${box.position}`;
+    document.querySelectorAll('#cb-posgrid [data-pos]').forEach(b => b.classList.toggle('on', b.dataset.pos === box.position));
+    document.querySelectorAll('#cb-align [data-align]').forEach(b => b.classList.toggle('on', b.dataset.align === box.align));
+    if (!previewKey && $('#page-chatbox').classList.contains('active')) {
+      previewKey = 'on';
+      $('#cb-preview').src = '/chat.html?demo=1';
     }
   }
   // Al abrir la página (no antes, para no tener la animación corriendo de fondo).

@@ -177,6 +177,8 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
     toast(`${r.created ? 'Añadida' : 'Actualizada'} “${r.name}” en “${r.sceneName}”`);
   });
   $('#ch-copy').onclick = () => copy(chatUrl());
+  const streakUrl = () => `${chatUrl()}?show=streak`;
+  $('#sk-copy').onclick = () => copy(streakUrl());
   $('#ch-open').onclick = () => window.open(chatUrl(), '_blank');
   $('#ch-obs').onclick = addToObs('chat');
   $('#mu-copy').onclick = () => copy(musicUrl());
@@ -195,6 +197,40 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
     if (document.activeElement !== $('#mu-w-scale')) $('#mu-w-scale').value = w.scale;
     document.querySelectorAll('#mu-w-pos [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === w.position));
   }
+  // ---- letra ----
+  function fillLyrics() {
+    const l = music?.lyrics;
+    if (!l) return;
+    $('#ly-show').checked = l.show;
+    $('#ly-plain').checked = l.plain;
+    for (const [s, v] of [['#ly-scale', l.scale], ['#ly-offset', l.offsetMs / 1000], ['#ly-color', l.color], ['#ly-hl', l.highlight]]) if (document.activeElement !== $(s)) $(s).value = v;
+    document.querySelectorAll('#ly-pos [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === l.position));
+    document.querySelectorAll('#ly-styles [data-style]').forEach(b => b.classList.toggle('on', b.dataset.style === l.style));
+    $('#ly-url').textContent = `${location.origin}/music.html?audio=0&widget=0&lyrics=1`;
+  }
+  const lySet = (k, v) => { if (!music) return; music.lyrics[k] = v; fillLyrics(); saveMusic(); };
+  $('#ly-show').onchange = e => { lySet('show', e.target.checked); lyricsStatus(); };
+  $('#ly-plain').onchange = e => lySet('plain', e.target.checked);
+  $('#ly-scale').oninput = e => lySet('scale', Number(e.target.value));
+  $('#ly-offset').oninput = e => { const v = Number(e.target.value); if (Number.isFinite(v)) lySet('offsetMs', Math.round(v * 1000)); };
+  $('#ly-color').oninput = e => lySet('color', e.target.value);
+  $('#ly-hl').oninput = e => lySet('highlight', e.target.value);
+  document.querySelectorAll('#ly-pos [data-a]').forEach(b => b.addEventListener('click', () => lySet('position', b.dataset.a)));
+  document.querySelectorAll('#ly-styles [data-style]').forEach(b => b.addEventListener('click', () => lySet('style', b.dataset.style)));
+  // Qué letra encontró para la canción actual.
+  let lyFor = '';
+  async function lyricsStatus(cur) {
+    const el = $('#ly-status');
+    if (cur !== undefined) lyFor = cur?.id || '';
+    if (!music?.lyrics?.show) { el.textContent = ''; return; }
+    if (!lyFor) { el.textContent = 'Cuando suene una canción, aquí verás si tiene letra.'; return; }
+    const id = lyFor;
+    try {
+      const r = await api('GET', `/api/music/lyrics?id=${encodeURIComponent(id)}`);
+      if (id !== lyFor) return;
+      el.textContent = r.found ? (r.synced ? `✅ Letra con tiempos: «${r.track}» de ${r.artist}` : `📝 Solo letra sin tiempos: «${r.track}» de ${r.artist}${music.lyrics.plain ? '' : ' (activa la opción de abajo para verla)'}`) : '❌ No se encontró la letra de esta canción.';
+    } catch { el.textContent = ''; }
+  }
   $('#mu-w-show').onchange = e => { music.widget.show = e.target.checked; saveMusic(); };
   $('#mu-w-scale').oninput = e => { music.widget.scale = Number(e.target.value); saveMusic(); };
   document.querySelectorAll('#mu-w-pos [data-a]').forEach(b => b.addEventListener('click', () => {
@@ -207,7 +243,7 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
   const saveMusic = debounce(() => api('PUT', '/api/music', music).then(m => { music = m; }).catch(e => toast(e.message, true)), 400);
   const musicBindings = [
     ['#mu-enabled', 'enabled', 'check'], ['#mu-c-request', 'request', 'text'], ['#mu-c-skip', 'skip', 'text'], ['#mu-c-queue', 'queue', 'text'],
-    ['#mu-c-song', 'song', 'text'], ['#mu-c-remove', 'remove', 'text'], ['#mu-who', 'who', 'text'], ['#mu-max-user', 'maxPerUser', 'num'],
+    ['#mu-c-song', 'song', 'text'], ['#mu-c-remove', 'remove', 'text'], ['#mu-c-pause', 'pause', 'text'], ['#mu-c-resume', 'resume', 'text'], ['#mu-pause-who', 'pauseWho', 'text'], ['#mu-who', 'who', 'text'], ['#mu-max-user', 'maxPerUser', 'num'],
     ['#mu-max-min', 'maxMinutes', 'num'], ['#mu-votes', 'voteSkip', 'num'], ['#mu-replies', 'replies', 'check'], ['#mu-volume', 'volume', 'num']
   ];
   bind(musicBindings, () => music, saveMusic);
@@ -217,6 +253,7 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
     const s = mstate;
     if (!s) return;
     const cur = s.current;
+    if ((cur?.id || "") !== lyFor) lyricsStatus(cur || null);
     $('#mu-now').innerHTML = cur
       ? `<img src="${thumb(cur.videoId)}" alt=""><div><div class="t">${esc(cur.title)}</div><div class="small muted">${esc(cur.author)}${cur.duration ? ` · ${fmt(cur.duration)}` : ''} · pedida por ${esc(cur.user)}${s.votes ? ` · ${s.votes} voto(s) para saltar` : ''}</div></div>`
       : '<p class="muted">No suena nada. Añade una canción o pídela desde el chat.</p>';
@@ -259,8 +296,9 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
     if (c.chat && !saveChat.pending()) { chat = c.chat; fillFields(bindings, chat); fillChatHelp(); }
     if (c.chat) $('#md-wheels').checked = c.chat.mods.wheels !== false;
     renderMods();
-    if (c.music && !saveMusic.pending()) { music = c.music; fillFields(musicBindings, music); fillWidget(); }
+    if (c.music && !saveMusic.pending()) { music = c.music; fillFields(musicBindings, music); fillWidget(); fillLyrics(); }
     $('#ch-url').value = chatUrl();
+    $('#sk-url').value = streakUrl();
     $('#mu-url').value = musicUrl();
     $('#mu-card-url').value = cardUrl();
   }

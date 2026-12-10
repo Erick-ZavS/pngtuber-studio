@@ -38,6 +38,36 @@
     .eq b:nth-child(2) { animation-delay: -.3s; } .eq b:nth-child(3) { animation-delay: -.6s; }
     .paused .eq b { animation-play-state: paused; }
     @keyframes eq { 0%, 100% { height: 5px } 50% { height: 22px } }
+    /* ---------- letra de la canción ---------- */
+    .ly-wrap { position: absolute; --m: 60px; width: 1500px; display: flex; justify-content: center; pointer-events: none; }
+    .ly-wrap.pos-tl, .ly-wrap.pos-ml, .ly-wrap.pos-bl { justify-content: flex-start; width: 1100px; }
+    .ly-wrap.pos-tr, .ly-wrap.pos-mr, .ly-wrap.pos-br { justify-content: flex-end; width: 1100px; }
+    .ly { --fg: #fff; --hl: #ffd34d; display: flex; flex-direction: column; align-items: inherit; gap: 6px; max-width: 100%; text-align: center; opacity: 0; transform: translateY(20px); transition: opacity .5s, transform .5s; }
+    .ly-wrap.pos-tl .ly, .ly-wrap.pos-ml .ly, .ly-wrap.pos-bl .ly { align-items: flex-start; text-align: left; }
+    .ly-wrap.pos-tr .ly, .ly-wrap.pos-mr .ly, .ly-wrap.pos-br .ly { align-items: flex-end; text-align: right; }
+    .ly.show { opacity: 1; transform: none; }
+    .ly.idle { opacity: 0; transition: opacity 2.5s; }
+    .ly-line { font-weight: 800; line-height: 1.2; max-width: 100%; overflow-wrap: anywhere; }
+    .ly-line:empty { display: none; }
+    .ly-line.cur { font-size: 54px; color: var(--fg); }
+    .ly-line.cur.k { background: linear-gradient(90deg, var(--hl) calc(var(--k, 0) * 100%), var(--fg) calc(var(--k, 0) * 100%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .ly-line.next { font-size: 34px; color: var(--fg); opacity: .55; }
+    .ly-line.pause { opacity: .7; letter-spacing: .3em; }
+    .ly-line.in { animation: ly-in .45s cubic-bezier(.2,1.3,.4,1) both; }
+    @keyframes ly-in { from { opacity: 0; transform: translateY(18px) scale(.96); } }
+    /* karaoke: letra grande con contorno, sin caja */
+    .st-karaoke .ly-line { -webkit-text-stroke: 0; filter: drop-shadow(0 3px 0 rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(0,0,0,.6)); }
+    /* subtítulos: caja negra como en la tele */
+    .st-subtitle .ly-line { padding: 4px 18px; border-radius: 8px; background: rgba(0,0,0,.72); font-weight: 600; }
+    .st-subtitle .ly-line.cur { font-size: 42px; }
+    .st-subtitle .ly-line.next { display: none; }
+    /* cristal: tarjeta translúcida */
+    .st-glass { padding: 18px 34px; border-radius: 26px; background: rgba(14, 12, 24, .55); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.18); box-shadow: 0 16px 40px rgba(0,0,0,.35); }
+    .st-glass .ly-line.cur { font-size: 46px; }
+    .st-glass .ly-line.next { font-size: 28px; }
+    /* neón: brilla con el color resaltado */
+    .st-neon .ly-line { text-shadow: 0 0 6px var(--hl), 0 0 18px var(--hl), 0 0 2px #fff; }
+    .st-neon .ly-line.cur.k { text-shadow: none; filter: drop-shadow(0 0 10px var(--hl)); }
     #unlock { position: fixed; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; cursor: pointer; }
     #unlock.show { display: grid; }
   </style>
@@ -50,7 +80,9 @@
       <div class="txt"><div class="t" id="np-t"></div><div class="a" id="np-a"></div><div class="bar"><i id="np-bar"></i></div></div>
       <div class="eq"><b></b><b></b><b></b></div>
     </div>
-  </div></div>
+  </div>
+  <div class="ly-wrap pos-bc" id="ly-wrap"><div class="ly st-karaoke" id="ly"><div class="ly-line cur" id="ly-cur"></div><div class="ly-line next" id="ly-next"></div></div></div>
+  </div>
   <div id="unlock">▶ Haz clic para activar el sonido</div>
   <script type="module" src="/music.js"></script>
 </body>

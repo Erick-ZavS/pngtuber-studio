@@ -1,6 +1,7 @@
 // Panel: voz del chat (TTS), mascota y comentario fijado.
 import { SAMPLES } from '/shared/samples.js';
-import { MASCOT_GESTURES, DEFAULT_MASCOT } from '/shared/defaults.js';
+import { MASCOT_GESTURES, DEFAULT_MASCOT, BUBBLE_PRESETS } from '/shared/defaults.js';
+import { bubbleStyle } from '/shared/renderer.js';
 
 export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnected }) {
   const $ = s => document.querySelector(s);
@@ -16,8 +17,27 @@ export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
     ['#vc-emojis', 'tts.readEmojis', 'check'], ['#vc-who', 'tts.who', 'text'], ['#vc-max', 'tts.maxChars', 'num'], ['#vc-queue', 'tts.maxQueue', 'num'],
     ['#vc-twitch', 'tts.platforms.twitch', 'check'], ['#vc-kick', 'tts.platforms.kick', 'check'], ['#vc-ignore', 'tts.ignore', 'text'],
     ['#vc-voice', 'tts.voice', 'text'], ['#vc-rate', 'tts.rate', 'num'], ['#vc-volume', 'tts.volume', 'num'],
-    ['#bb-pos', 'bubble.position', 'text'], ['#bb-scale', 'bubble.scale', 'num'], ['#bb-user', 'bubble.showUser', 'check']
+    ['#bb-pos', 'bubble.position', 'text'], ['#bb-scale', 'bubble.scale', 'num'], ['#bb-user', 'bubble.showUser', 'check'],
+    ['#bb-bg', 'bubble.bg', 'text'], ['#bb-fg', 'bubble.fg', 'text'], ['#bb-border', 'bubble.border', 'text'], ['#bb-opacity', 'bubble.opacity', 'num'],
+    ['#bb-bw', 'bubble.borderWidth', 'num'], ['#bb-radius', 'bubble.radius', 'num'], ['#bb-maxw', 'bubble.maxWidth', 'num'], ['#bb-font', 'bubble.font', 'text'],
+    ['#bb-shadow', 'bubble.shadow', 'check'], ['#bb-tail', 'bubble.tail', 'check']
   ];
+  // Vista previa del globo con el mismo estilo que en el stream.
+  function bubblePreview() {
+    if (!chat) return;
+    const d = $('#bb-demo');
+    d.className = 'pt-bubble pos-top bb-static';
+    bubbleStyle(d, chat.bubble);
+    d.style.setProperty('--bs', String(chat.bubble.scale));
+    d.querySelector('.pt-bubble-user').hidden = !chat.bubble.showUser;
+    $('#bb-styles').querySelectorAll('[data-style]').forEach(b => b.classList.toggle('on', b.dataset.style === chat.bubble.style));
+  }
+  $('#bb-styles').addEventListener('click', e => {
+    const b = e.target.closest('[data-style]');
+    if (!b || !chat) return;
+    Object.assign(chat.bubble, BUBBLE_PRESETS[b.dataset.style], { style: b.dataset.style });
+    fill(); save();
+  });
   const get = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
   const set = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
   for (const [sel, path, kind] of binds) {
@@ -29,6 +49,7 @@ export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
       set(chat, path, v);
       if (path === 'tts.readNames') $('#vc-template-row').hidden = !v;
       if (path === 'tts.enabled') renderNote();
+      if (path.startsWith('bubble.')) bubblePreview();
       save();
     });
   }
@@ -39,6 +60,7 @@ export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
       if (kind === 'check') el.checked = !!get(chat, path); else el.value = get(chat, path) ?? '';
     }
     $('#vc-template-row').hidden = !chat.tts.readNames;
+    bubblePreview();
   }
 
   // ---------------- voces ----------------
@@ -134,7 +156,7 @@ export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
   // ---------------- mascota viva ----------------
   let mcId = '';
   const mcBinds = [['#mc-roam', 'roam', 'check'], ['#mc-size', 'size', 'num'], ['#mc-speed', 'speed', 'num'], ['#mc-faces', 'faces', 'text'],
-    ['#mc-wingcolor', 'wingColor', 'text'], ['#mc-fly', 'fly', 'check'], ['#mc-wings', 'wings', 'check'], ['#mc-sleep', 'sleep', 'check'], ['#mc-react', 'react', 'check']];
+    ['#mc-wingcolor', 'wingColor', 'text'], ['#mc-fly', 'fly', 'check'], ['#mc-wings', 'wings', 'check'], ['#mc-sleep', 'sleep', 'check'], ['#mc-react', 'react', 'check'], ['#mc-hidegames', 'hideInGames', 'check']];
   const mcAvatar = () => avatars.find(a => a.id === mcId && a.source?.type === 'tts');
   const saveMascot = debounce(() => {
     const a = mcAvatar();
@@ -228,7 +250,33 @@ export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
     renderLive();
     renderNote();
   }
+  // ---------------- categoría del directo ----------------
+  let stream = null, streamCfg = null;
+  const saveStream = debounce(() => api('PUT', '/api/stream', streamCfg).catch(e => toast(e.message, true)), 500);
+  $('#st-force').onchange = e => { if (streamCfg) { streamCfg.forceGame = e.target.value; saveStream(); } };
+  $('#st-nongame').oninput = e => { if (streamCfg) { streamCfg.nonGameCategories = e.target.value; saveStream(); } };
+  function renderStream() {
+    if (streamCfg) {
+      if (document.activeElement !== $('#st-force')) $('#st-force').value = streamCfg.forceGame;
+      if (document.activeElement !== $('#st-nongame')) $('#st-nongame').value = streamCfg.nonGameCategories;
+    }
+    const s = stream, pill = $('#st-pill');
+    if (!s || (!s.twitch && !s.kick)) {
+      pill.textContent = 'Sin datos'; pill.className = 'pill';
+      $('#st-status').textContent = 'Inicia sesión en Conexiones → Twitch o conecta tu canal de Kick para saber la categoría.';
+    } else {
+      pill.textContent = s.isGame ? '🎮 Jugando: mascota escondida' : '💬 Charlando: mascota visible';
+      pill.className = s.isGame ? 'pill' : 'pill ok';
+      const p = (name, x) => x ? `${name}: ${x.live ? 'en directo' : 'sin directo'}${x.category ? ` · «${x.category}»` : ''}` : '';
+      $('#st-status').textContent = [p('Twitch', s.twitch), p('Kick', s.kick)].filter(Boolean).join('  ·  ') + (s.forced !== 'auto' ? '  (elegido a mano)' : '');
+    }
+  }
+
   function onMessage(msg) {
+    if (msg.type === 'snapshot' && msg.streamStatus) { stream = msg.streamStatus; }
+    if ((msg.type === 'snapshot' || msg.type === 'config') && msg.config?.stream) streamCfg = saveStream.pending() ? streamCfg : structuredClone(msg.config.stream);
+    if (msg.type === 'streamStatus') stream = msg.status;
+    if (['snapshot', 'config', 'streamStatus'].includes(msg.type)) renderStream();
     switch (msg.type) {
       case 'snapshot':
         if (msg.mode === 'cloud' || !msg.config.chat) return;

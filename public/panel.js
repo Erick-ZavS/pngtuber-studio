@@ -10,6 +10,7 @@ import { createWheelUi } from '/panel-wheel.js';
 import { createVoiceUi } from '/panel-voice.js';
 import { createChatBoxUi } from '/panel-chatbox.js';
 import { createGamesUi } from '/panel-games.js';
+import { createGoalsUi } from '/panel-goals.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -82,6 +83,7 @@ const throwsUi = createThrowsUi({ api, toast, run, esc, copy, uploadFile, deboun
 const wheelUi = createWheelUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const voiceUi = createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const gamesUi = createGamesUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const goalsUi = createGoalsUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const chatBoxUi = createChatBoxUi({ api, toast, run, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
 // Barra lateral: cada botón abre una página; arriba se muestran su sección, su título y para qué sirve.
@@ -95,7 +97,11 @@ const PAGE_INFO = {
   chat: 'Textos, stickers y emotes encima del stream, para ti y tus moderadores.',
   music: 'Las canciones que pide el chat con !sr.',
   wheel: 'Ruletas para el stream y el contador de tiempo.',
-  'voice': 'El chat leído en voz alta, la mascota y el comentario fijado.',
+  'voice': 'El chat leído en voz alta con las voces de Windows.',
+  mascot: 'Tu mascota: pasea, vuela, hace gestos, muestra el comentario fijado y se esconde mientras juegas.',
+  goals: 'Barras que se llenan con bits, KICKs, subs o a mano, y celebran al llegar a la meta.',
+  streak: 'Un contador animado cuando el chat repite el mismo emote.',
+  icons: 'Iconos listos para las recompensas de puntos del canal.',
   chatbox: 'Los mensajes del chat en el stream, con varios diseños animados.',
   games: 'Peleas entre espectadores con sus fotos de perfil, ranking y comandos.',
   discord: 'El bot que detecta quién habla en tu canal de voz.',
@@ -104,7 +110,7 @@ const PAGE_INFO = {
   kick: 'Tu canal de Kick para alertas y chat.',
   help: 'Atajos de teclado, URLs útiles y trucos.'
 };
-const FEATURE_NAMES = { pngtuber: 'PNGTuber', alerts: 'Alertas', chat: 'Chat', connections: 'Conexiones', help: 'Ayuda' };
+const FEATURE_NAMES = { pngtuber: 'PNGTuber', alerts: 'Alertas', chat: 'Chat', interact: 'Interacción', connections: 'Conexiones', help: 'Ayuda' };
 document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${btn.dataset.tab}`));
@@ -134,6 +140,7 @@ const ws = connect(msg => {
   voiceUi.onMessage(msg);
   chatBoxUi.onMessage(msg);
   gamesUi.onMessage(msg);
+  goalsUi.onMessage(msg);
   switch (msg.type) {
     case 'snapshot':
       mode = msg.mode || 'local';
@@ -1207,7 +1214,7 @@ function renderScenes() {
   sceneView.members = members;
   sceneView.states = states;
   sceneView.exprs = exprs;
-  sceneView.setData(sceneDraft, config.avatars);
+  sceneView.setData(sceneDraft, sceneAvatars());
   if (selItem && !selectedItem()) selItem = null;
   sceneView.selected = selItem;
   sceneView.markSelected();
@@ -1225,17 +1232,20 @@ function renderSceneMeta() {
   $('#scene-url').value = overlayUrl(`scene=${sceneDraft.id}`);
 }
 
+function sceneAvatars() { return config.avatars.filter(a => a.source?.type !== 'tts'); }
 function renderAddSelect() {
   const used = new Set(sceneDraft?.items.map(i => i.avatarId));
-  $('#scene-add-avatar').innerHTML = config.avatars.length
-    ? config.avatars.map(a => `<option value="${a.id}">${esc(a.name)}${a.source.type === 'discord' ? ' · Discord' : ''}${used.has(a.id) ? ' (ya está)' : ''}</option>`).join('')
+  // La mascota tiene su propia fuente (página Mascota): no se puede poner en una escena.
+  const list = sceneAvatars();
+  $('#scene-add-avatar').innerHTML = list.length
+    ? list.map(a => `<option value="${a.id}">${esc(a.name)}${a.source.type === 'discord' ? ' · Discord' : ''}${used.has(a.id) ? ' (ya está)' : ''}</option>`).join('')
     : '<option value="">Primero crea un avatar</option>';
-  const firstFree = config.avatars.find(a => !used.has(a.id));
+  const firstFree = list.find(a => !used.has(a.id));
   if (firstFree) $('#scene-add-avatar').value = firstFree.id;
 }
 
 function sceneChanged() {
-  sceneView.setData(sceneDraft, config.avatars);
+  sceneView.setData(sceneDraft, sceneAvatars());
   sceneView.selected = selItem;
   sceneView.markSelected();
   renderAddSelect();

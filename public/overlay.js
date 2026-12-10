@@ -39,7 +39,8 @@ function renderScene() {
   }
   sceneView.members = members;
   sceneView.states = states;
-  sceneView.setData(scene, config.avatars);
+  // La mascota tiene su propia fuente: no se duplica en las escenas.
+  sceneView.setData(scene, config.avatars.filter(a => a.source?.type !== 'tts'));
 }
 
 let config = null;
@@ -82,6 +83,11 @@ function mascotOpts(a) {
   return o;
 }
 const forMascots = fn => { for (const v of views.values()) if (v.mascot) fn(v.mascot); };
+// Categoría de juego en el directo: las mascotas con «Desaparecer mientras juegas» se van volando (?ingame=0 lo ignora).
+let streamState = null;
+function applyAway() {
+  for (const v of views.values()) if (v.mascot) v.mascot.setAway(q.get('ingame') !== '0' && !!streamState?.isGame && v.avatar?.mascot?.hideInGames !== false);
+}
 
 function hint(text) {
   stage.innerHTML = `<div class="hint">${text}</div>`;
@@ -214,14 +220,17 @@ connect(msg => {
       Object.assign(exprs, msg.expressions);
       singing = isPlaying(msg.music);
       pinned = msg.pinned || null;
+      streamState = msg.streamStatus || null;
       render();
       applyBubbles();
+      applyAway();
       break;
+    case 'streamStatus': streamState = msg.status; applyAway(); break;
     case 'pinned': pinned = msg.pinned; applyBubbles(); break;
     case 'music':
       if (singing !== isPlaying(msg.state)) { singing = isPlaying(msg.state); applySinging(); }
       break;
-    case 'config': config = msg.config; render(); applyBubbles(); break;
+    case 'config': config = msg.config; render(); applyBubbles(); applyAway(); break;
     case 'throw': throwFx?.play(msg.throw); break;
     // Mascota: gestos pedidos (panel o comando del chat) y reacciones a lo que pasa en el stream.
     case 'mascot': forMascots(m => m.gesture(msg.gesture)); break;
