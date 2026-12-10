@@ -184,6 +184,7 @@ export class FightGame {
   // Por qué no hay peleas automáticas ahora mismo ('' = sí puede haber).
   autoBlock(c = this.deps.cfg()) {
     if (!c.enabled || !c.autoEveryMin) return 'off';
+    if (this.deps.paused?.()) return 'paused';    // p. ej. jugando una partida de Dota 2
     const l = this.deps.live?.();
     if (c.onlyLive && l?.known) {
       if (!l.live) return 'offline';

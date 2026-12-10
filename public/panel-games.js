@@ -28,6 +28,7 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     const pill = $('#gm-auto-state'), note = $('#gm-auto-note');
     const range = f.autoMaxMin > f.autoEveryMin ? `entre ${f.autoEveryMin} y ${f.autoMaxMin} min` : `cada ${f.autoEveryMin} min`;
     if (!f.enabled || !f.autoEveryMin) { pill.textContent = 'Apagadas'; pill.className = 'pill'; note.textContent = ''; return; }
+    if (d2playing) { pill.textContent = 'En pausa: jugando Dota 2'; pill.className = 'pill warn'; note.textContent = 'Vuelven solas al terminar la partida.'; return; }
     const known = stream && (stream.twitch || stream.kick);
     if (f.onlyLive && known && !stream.live) { pill.textContent = 'Esperando el directo'; pill.className = 'pill'; note.textContent = `Empezarán ${f.liveDelayMin ? `${f.liveDelayMin} min después de` : 'al'} empezar el directo, y luego ${range}.`; return; }
     if (f.onlyLive && known && stream.live && Date.now() - stream.startedAt < f.liveDelayMin * 60000) {
@@ -85,8 +86,8 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
   // vista previa: la misma fuente de OBS con fondo
   new MutationObserver(() => {
     const on = $('#page-games').classList.contains('active');
-    if (on && !$('#gm-preview').getAttribute('src')) { $('#gm-preview').src = '/games.html?demo=1&sound=0'; loadRanking(); loadDota(true); }
-    else if (!on) $('#gm-preview').removeAttribute('src');
+    if (on && !$('#gm-preview').getAttribute('src')) { $('#gm-preview').src = '/games.html?demo=1&sound=0'; $('#d2-preview').src = '/dota.html?demo=1'; loadRanking(); loadDota(true); }
+    else if (!on) { $('#gm-preview').removeAttribute('src'); $('#d2-preview').removeAttribute('src'); }
   }).observe($('#page-games'), { attributes: true, attributeFilter: ['class'] });
 
   const url = () => `${location.origin}/games.html`;
@@ -100,7 +101,7 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
   });
 
   // ---------------- Dota 2 ----------------
-  let avatars = [], d2status = null, d2setup = null;
+  let avatars = [], throwItems = [], wheels = [], d2status = null, d2setup = null, d2pred = null, d2predProblem = '', d2playing = false;
   const d2 = () => games?.dota2;
   const exprOpts = (a, cur) => `<option value="">— No cambiar —</option>` + (a?.expressions || []).map(e => `<option value="${esc(e.id)}"${e.id === cur ? ' selected' : ''}>${esc(e.name)}</option>`).join('');
   function fillDota() {
@@ -112,6 +113,17 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     $('#d2-avatar').innerHTML = `<option value="">— Elige un avatar —</option>` + avatars.map(a => `<option value="${esc(a.id)}"${a.id === c.avatarId ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
     const a = avatars.find(x => x.id === c.avatarId);
     for (const sel of document.querySelectorAll('#d2-exprs select')) { sel.innerHTML = exprOpts(a, c[sel.dataset.k]); sel.disabled = !a; }
+    // fase 2 y 3
+    const setVal = (sel, v, prop = 'value') => { const el = $(sel); if (document.activeElement !== el) el[prop] = v; };
+    setVal('#d2-alerts', c.alerts, 'checked'); setVal('#d2-chat', c.chat, 'checked'); setVal('#d2-announce', c.announce, 'checked');
+    setVal('#d2-pause', c.pauseFights, 'checked'); setVal('#d2-pred', c.predictions, 'checked');
+    setVal('#d2-cmd-kda', c.kdaCommand); setVal('#d2-cmd-hero', c.heroCommand); setVal('#d2-cmd-score', c.scoreCommand);
+    setVal('#d2-pred-title', c.predictionTitle); setVal('#d2-pred-win', c.predictionWindowSec);
+    setVal('#d2-hud-pos', c.hud.position); setVal('#d2-hud-scale', c.hud.scale);
+    setVal('#d2-hud-gpm', c.hud.gpm, 'checked'); setVal('#d2-hud-lh', c.hud.lastHits, 'checked'); setVal('#d2-hud-clock', c.hud.clock, 'checked');
+    $('#d2-throw').innerHTML = `<option value="">— Nada —</option>` + throwItems.map(t => `<option value="${esc(t.id)}"${t.id === c.deathThrow ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+    $('#d2-wheel').innerHTML = `<option value="">— Ninguna —</option>` + wheels.map(w => `<option value="${esc(w.id)}"${w.id === c.loseWheel ? ' selected' : ''}>${esc(w.name || w.title || 'Ruleta')}</option>`).join('');
+    fillPred();
     $('#d2-help').textContent = !a ? 'Elige el avatar y luego qué expresión poner en cada momento.'
       : !a.expressions?.length ? `«${a.name}» no tiene expresiones: créalas en Avatares → Expresiones (por ejemplo «Muerto», «Feliz», «Enfadado»).` : '';
   }
@@ -138,10 +150,19 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     $('#d2-install').disabled = !st.dota;
     $('#d2-opt-state').textContent = st.launchOption === true ? '✅ ya está puesta' : st.launchOption === false ? '⚠️ todavía no está puesta' : '';
   }
+  function fillPred() {
+    const pill = $('#d2-pred-pill'), p = d2pred || { state: 'idle' };
+    const txt = { idle: '', open: 'Abierta', won: 'Resuelta: ganó', lost: 'Resuelta: perdió', canceled: 'Cancelada', error: 'Error' }[p.state] || '';
+    pill.textContent = txt; pill.hidden = !txt;
+    pill.className = 'pill' + (p.state === 'open' ? ' live' : p.state === 'error' ? ' bad' : p.state === 'idle' ? '' : ' ok');
+    $('#d2-pred-note').textContent = p.state === 'error' ? p.error
+      : d2predProblem || 'Opciones: «Sí, gana» y «No, pierde». Si cierras Dota 2 o empiezas otra partida sin terminar, se cancela y se devuelven los puntos. Solo para afiliados y partners.';
+  }
   async function loadDota(refresh = false) {
     try {
       const r = await api('GET', `/api/dota2${refresh ? '?refresh=1' : ''}`);
       d2status = r.status; d2setup = r.setup; $('#d2-cfg-text').value = r.cfgText;
+      d2pred = r.prediction; d2predProblem = r.predictionProblem; fillPred();
       fillDotaStatus(); fillSetup();
     } catch { /* sin servidor */ }
   }
@@ -155,6 +176,34 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
   for (const sel of document.querySelectorAll('#d2-exprs select')) sel.addEventListener('change', () => setD2(sel.dataset.k, sel.value));
   $('#d2-react').addEventListener('input', e => { const n = Number(e.target.value); if (n >= 1) { d2().reactSec = n; save(); } });
   $('#d2-end').addEventListener('input', e => { const n = Number(e.target.value); if (n >= 1) { d2().endSec = n; save(); } });
+  const bindD2 = (sel, key, kind = 'text', obj = () => d2()) => {
+    const el = $(sel);
+    el.addEventListener(kind === 'check' || el.tagName === 'SELECT' ? 'change' : 'input', () => {
+      if (!d2()) return;
+      const v = kind === 'check' ? el.checked : kind === 'num' ? Number(el.value) : el.value;
+      if (kind === 'num' && !Number.isFinite(v)) return;
+      obj()[key] = v; save();
+    });
+  };
+  bindD2('#d2-alerts', 'alerts', 'check'); bindD2('#d2-chat', 'chat', 'check'); bindD2('#d2-announce', 'announce', 'check');
+  bindD2('#d2-pause', 'pauseFights', 'check'); bindD2('#d2-pred', 'predictions', 'check');
+  bindD2('#d2-cmd-kda', 'kdaCommand'); bindD2('#d2-cmd-hero', 'heroCommand'); bindD2('#d2-cmd-score', 'scoreCommand');
+  bindD2('#d2-pred-title', 'predictionTitle'); bindD2('#d2-pred-win', 'predictionWindowSec', 'num');
+  bindD2('#d2-throw', 'deathThrow'); bindD2('#d2-wheel', 'loseWheel');
+  const hudObj = () => d2().hud;
+  bindD2('#d2-hud-pos', 'position', 'text', hudObj); bindD2('#d2-hud-scale', 'scale', 'num', hudObj);
+  bindD2('#d2-hud-gpm', 'gpm', 'check', hudObj); bindD2('#d2-hud-lh', 'lastHits', 'check', hudObj); bindD2('#d2-hud-clock', 'clock', 'check', hudObj);
+  $('#d2-pred-open').onclick = run(async () => { await save.flush?.(); d2pred = await api('POST', '/api/dota2/prediction/open'); fillPred(); toast('Predicción abierta en Twitch.'); });
+  $('#d2-pred-cancel').onclick = run(async () => { d2pred = await api('POST', '/api/dota2/prediction/cancel'); fillPred(); });
+  const d2url = () => `${location.origin}/dota.html`;
+  $('#d2-url').value = d2url();
+  $('#d2-copy').onclick = () => copy(d2url());
+  $('#d2-open').onclick = () => window.open(d2url(), '_blank');
+  $('#d2-obs').onclick = run(async () => {
+    if (!obsConnected()) { toast('Primero conecta OBS en Conexiones → OBS (o copia la URL a mano).', true); return; }
+    const r = await api('POST', '/api/obs/add-source', { kind: 'dota' });
+    toast(`${r.created ? 'Añadida' : 'Actualizada'} “${r.name}” en “${r.sceneName}”`);
+  });
   $('#d2-install').onclick = run(async () => {
     d2setup = await api('POST', '/api/dota2/install'); fillSetup();
     toast('Instalado. Si Dota 2 estaba abierto, reinícialo.');
@@ -172,11 +221,16 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
   function onMessage(msg) {
     if ((msg.type === 'snapshot' || msg.type === 'config') && msg.config) {
       avatars = msg.config.avatars || [];
+      throwItems = msg.config.throws?.items || []; wheels = msg.config.wheels?.items || [];
       if (msg.config.games && !save.pending()) { games = structuredClone(msg.config.games); fill(); }
       fillDota();
     }
     if (msg.type === 'snapshot' && msg.dota2Status) { d2status = msg.dota2Status; fillDotaStatus(); }
     if (msg.type === 'dota2Status') { d2status = msg.status; fillDotaStatus(); }
+    if (msg.type === 'snapshot' && msg.dota2Prediction) { d2pred = msg.dota2Prediction; fillPred(); }
+    if (msg.type === 'dota2Prediction') { d2pred = msg.status; fillPred(); }
+    if (msg.type === 'snapshot') { d2playing = !!msg.dota2Playing; fillAuto(); }
+    if (msg.type === 'dota2Playing') { d2playing = msg.playing; fillAuto(); }
     if (msg.type === 'fightEnd' && $('#page-games').classList.contains('active')) loadRanking();
     if (msg.type === 'snapshot' && msg.streamStatus) { stream = msg.streamStatus; fillAuto(); }
     if (msg.type === 'streamStatus') { stream = msg.status; fillAuto(); }

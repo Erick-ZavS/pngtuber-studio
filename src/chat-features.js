@@ -55,6 +55,7 @@ export class ChatFeatures {
     const command = first.toLowerCase();
     if (command.startsWith('!') && this.deps.music?.onCommand(command, rest.join(' '), m)) return;
     if (command.startsWith('!') && this.deps.games?.onCommand(command, rest, m)) return;
+    if (command.startsWith('!') && this.deps.dota?.onCommand(command, m)) return;
     if (c.mascot.enabled && command === c.mascot.command) { this.mascotCommand(rest[0], m, c.mascot); return; }
     if (c.streak.enabled) this.trackStreak(m, c.streak);
   }

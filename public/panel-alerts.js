@@ -26,7 +26,7 @@ const EFFECT_LABELS = {
 const TEXT_LABELS = { rise: 'Líneas que suben', letters: 'Letra a letra', wave: 'Letra a letra + ola', none: 'Sin animación' };
 const ICON_LABELS = {
   auto: 'Automático', heart: 'Corazón', star: 'Estrella', gift: 'Regalo', coin: 'Moneda (gira)', gem: 'Diamante',
-  rocket: 'Cohete', crown: 'Corona', sparkle: 'Destello', trophy: 'Trofeo'
+  rocket: 'Cohete', crown: 'Corona', sparkle: 'Destello', trophy: 'Trofeo', sword: 'Espada', skull: 'Calavera'
 };
 const VARS = ['user', 'amount', 'currency', 'message', 'reward', 'tier', 'platform'];
 const MEDIA_ACCEPT = 'image/png,image/gif,image/webp,image/jpeg,image/apng,image/avif,video/webm,video/mp4';
@@ -80,6 +80,8 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
     if (!draft) return;
     editorStage.innerHTML = '';
     for (const def of ALERT_TYPES) {
+      // Las alertas de juegos solo se ven en el lienzo cuando se están editando (no tapan las demás).
+      if (def.game && def.key !== sel) continue;
       const t = draft.types[def.key];
       const i = def.key === sel ? vIndex(def.key) : 0;
       const v = t.variants[i];

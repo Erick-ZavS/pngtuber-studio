@@ -2,7 +2,8 @@
 // Dota 2 (abierto con la opción de lanzamiento «-gamestateintegration») envía un POST con JSON a
 // http://127.0.0.1:<puerto>/gsi/dota2 cada vez que algo cambia en la partida. Aquí:
 //   - Dota2Gsi: valida el token, compara con el envío anterior y emite eventos con significado
-//     (death, respawn, kill, matchStart, matchEnd) y un resumen del estado (status).
+//     (death, respawn, kill, firstBlood, roshan, matchStart, matchEnd, matchAbort) y un resumen
+//     del estado (status).
 //   - Dota2Reactions: cambia la expresión del avatar con esos eventos y la devuelve al acabar.
 //   - installDota2Cfg / dota2Setup: busca Dota 2 en las bibliotecas de Steam y escribe el .cfg.
 import fs from 'node:fs';
@@ -26,9 +27,14 @@ export class Dota2Gsi extends EventEmitter {
     this.kills = [];             // instantes de los últimos asesinatos (multi-kill)
     this.matchId = '';
     this.ended = false;
-    this.status = { receiving: false, lastAt: 0, inMatch: false, spectating: false, gameState: '', hero: '', heroId: '', alive: true, respawn: 0, kills: 0, deaths: 0, assists: 0, streak: 0, team: '', clock: 0 };
+    this.seenEvents = new Set();
+    this.status = { receiving: false, lastAt: 0, inMatch: false, spectating: false, gameState: '', hero: '', heroId: '', level: 0, alive: true, respawn: 0,
+      kills: 0, deaths: 0, assists: 0, streak: 0, lastHits: 0, denies: 0, gpm: 0, xpm: 0, gold: 0, team: '', clock: 0, radiant: 0, dire: 0, matchId: '' };
     this.timer = setInterval(() => {
-      if (this.status.receiving && Date.now() - this.lastAt > STALE_MS) this.setStatus({ receiving: false, inMatch: false });
+      if (this.status.receiving && Date.now() - this.lastAt > STALE_MS) {
+        this.abort('Dota 2 dejó de enviar datos');
+        this.setStatus({ receiving: false, inMatch: false });
+      }
     }, 5000);
     this.timer.unref?.();
   }
@@ -38,6 +44,12 @@ export class Dota2Gsi extends EventEmitter {
     if (JSON.stringify(next) === JSON.stringify(this.status)) return;
     this.status = next;
     this.emit('status', next);
+  }
+
+  // Partida que se queda a medias (Dota cerrado, otra partida, abandono): para cancelar predicciones.
+  abort(reason) {
+    if (this.matchId && this.started && !this.ended) this.emit('matchAbort', { matchId: this.matchId, reason });
+    this.started = false;
   }
 
   // Devuelve false si el token no coincide (el envío no es de nuestro .cfg).
@@ -58,9 +70,11 @@ export class Dota2Gsi extends EventEmitter {
     // Partida nueva (otro matchid): olvidamos lo anterior.
     const matchId = String(map.matchid || '');
     if (matchId && matchId !== '0' && matchId !== this.matchId) {
-      this.matchId = matchId; this.prev = null; this.kills = []; this.ended = false;
-      if (own) this.emit('matchStart', { matchId });
+      this.abort('Empezó otra partida');
+      this.matchId = matchId; this.prev = null; this.kills = []; this.ended = false; this.seenEvents.clear();
+      if (own) { this.started = true; this.emit('matchStart', { matchId, hero: heroLabel(hero.name) }); }
     }
+    const score = (Number(map.radiant_score) || 0) + (Number(map.dire_score) || 0);
 
     if (own && this.prev) {
       const p = this.prev;
@@ -77,6 +91,17 @@ export class Dota2Gsi extends EventEmitter {
         let n = 1;
         for (let i = this.kills.length - 1; i > 0 && this.kills[i] - this.kills[i - 1] <= MULTIKILL_MS; i--) n++;
         this.emit('kill', { count: k - p.kills, multi: n, streak: Number(player.kill_streak) || 0 });
+        // First Blood: el primer asesinato de la partida (de nadie antes) es tuyo.
+        if (p.kills === 0 && p.score === 0 && score >= 1) this.emit('firstBlood', {});
+      }
+    }
+    // Eventos sueltos que manda Dota (Roshan, Aegis…). Llegan repetidos varios envíos: los recordamos.
+    if (own && Array.isArray(body.events)) {
+      for (const e of body.events) {
+        const key = `${e?.event_type}:${e?.game_time}:${e?.team || ''}`;
+        if (!e?.event_type || this.seenEvents.has(key)) continue;
+        this.seenEvents.add(key);
+        if (e.event_type === 'roshan_killed') this.emit('roshan', { ours: e.team === player.team_name, team: e.team || '' });
       }
     }
 
@@ -84,17 +109,20 @@ export class Dota2Gsi extends EventEmitter {
     const win = String(map.win_team || 'none');
     if (own && !this.ended && win !== 'none' && player.team_name) {
       this.ended = true;
-      this.emit('matchEnd', { win: win === player.team_name });
+      this.emit('matchEnd', { win: win === player.team_name, kills: Number(player.kills) || 0, deaths: Number(player.deaths) || 0, assists: Number(player.assists) || 0, clock: Number(map.clock_time) || 0, hero: heroLabel(hero.name) });
     }
 
-    if (own) this.prev = { alive: hero.alive, kills: Number(player.kills) || 0 };
+    if (own) this.prev = { alive: hero.alive, kills: Number(player.kills) || 0, score };
     this.setStatus({
       receiving: true, lastAt: now, inMatch, spectating, gameState,
       heroId: own ? String(hero.name || '') : '', hero: own ? heroLabel(hero.name) : '',
       alive: own ? hero.alive !== false : true, respawn: own ? Number(hero.respawn_seconds) || 0 : 0,
       kills: own ? Number(player.kills) || 0 : 0, deaths: own ? Number(player.deaths) || 0 : 0, assists: own ? Number(player.assists) || 0 : 0,
       streak: own ? Number(player.kill_streak) || 0 : 0, team: own ? String(player.team_name || '') : '',
-      clock: Number(map.clock_time) || 0
+      level: own ? Number(hero.level) || 0 : 0,
+      lastHits: own ? Number(player.last_hits) || 0 : 0, denies: own ? Number(player.denies) || 0 : 0,
+      gpm: own ? Number(player.gpm) || 0 : 0, xpm: own ? Number(player.xpm) || 0 : 0, gold: own ? Number(player.gold) || 0 : 0,
+      clock: Number(map.clock_time) || 0, radiant: Number(map.radiant_score) || 0, dire: Number(map.dire_score) || 0, matchId: this.matchId
     });
     return true;
   }

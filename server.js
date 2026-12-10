@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 import { Store } from './src/store.js';
 import { FightGame } from './src/games.js';
 import { Dota2Gsi, Dota2Reactions, dota2Setup, installDota2Cfg, dota2CfgText } from './src/gsi/dota2.js';
+import { Dota2Features } from './src/gsi/dota2-features.js';
 import { Goals } from './src/goals.js';
 import { lyricsFor } from './src/lyrics.js';
 import { StreamStatus } from './src/stream-status.js';
@@ -295,6 +296,10 @@ app.post('/api/obs/add-source', wrap(async req => {
     name = 'Onda - Juegos';
     url = `${BASE_URL}/games.html`;
     w = 1920; h = 1080; audio = true;
+  } else if (kind === 'dota') {
+    name = 'Onda - Dota 2';
+    url = `${BASE_URL}/dota.html`;
+    w = 1920; h = 1080;
   } else if (kind === 'goals') {
     name = 'Onda - Metas';
     url = `${BASE_URL}/goals.html`;
@@ -368,12 +373,12 @@ function pushAlert(ev, { force = false } = {}) {
   if (alert.test && !alert.emotes.length) alert.emotes = [25, 354, 86, 41, 245].map(twitchEmoteUrl);
   // Texto a voz: se prepara ya para que esté listo cuando la alerta salga en pantalla.
   const tt = a.tts;
-  const text = ttsText(tt.template, alert, tt.maxChars);
+  const text = ev.game ? '' : ttsText(tt.template, alert, tt.maxChars); // las de juegos no se leen
   if (text) {
     alert.ttsText = text;
     if (tts.available) tts.speak(text, tt).catch(e => console.warn('[tts]', e.message));
   }
-  if (!alert.test) {
+  if (!alert.test && !ev.game) {
     alertHistory.unshift(alert);
     alertHistory.length = Math.min(alertHistory.length, 50);
     broadcast({ type: 'alertHistory', history: alertHistory });
@@ -891,8 +896,17 @@ for (const ev of ['death', 'respawn', 'kill', 'matchStart', 'matchEnd']) {
     broadcast({ type: 'dota2Event', event: ev, data });
   });
 }
+const dotaFx = new Dota2Features({
+  cfg: () => cfg().games.dota2, gsi: dota, pushAlert, reply, goals, twitch, broadcast,
+  fireThrow: id => fireThrow(findThrow(id), { user: 'Dota 2', platform: '' }),
+  wheelSpin: id => wheelAction('spin', id)
+});
+chatFeatures.deps.dota = dotaFx;
+games.deps.paused = () => dotaFx.playing(); // sin peleas automáticas mientras juegas
+let dotaPlaying = false;
 dota.on('status', s => {
   broadcast({ type: 'dota2Status', status: s });
+  if (dotaFx.playing() !== dotaPlaying) { dotaPlaying = !dotaPlaying; broadcast({ type: 'dota2Playing', playing: dotaPlaying }); }
   if (!s.receiving) dotaReact.on('stop'); // Dota cerrado: no dejar al avatar «muerto»
 });
 // Dota no manda Origin ni siempre Content-Type: aceptamos cualquier cuerpo JSON y respondemos al momento.
@@ -903,17 +917,34 @@ app.post('/gsi/dota2', express.json({ type: () => true, limit: '1mb' }), (req, r
 let dotaSetupCache = null;
 app.get('/api/dota2', wrap(async req => {
   if (!dotaSetupCache || req.query.refresh) dotaSetupCache = await dota2Setup(dotaOpts());
-  return { status: dota.status, setup: dotaSetupCache, cfgText: dota2CfgText(dotaOpts()) };
+  return { status: dota.status, setup: dotaSetupCache, cfgText: dota2CfgText(dotaOpts()), prediction: dotaFx.predictionStatus, predictionProblem: dotaFx.canPredict() };
 }));
 app.post('/api/dota2/install', wrap(async () => (dotaSetupCache = await installDota2Cfg(dotaOpts()))));
 // Simular eventos desde el panel, sin abrir Dota.
 app.post('/api/dota2/simulate', wrap(req => {
   const ev = String(req.body?.event || '');
-  const map = { death: ['death', {}], respawn: ['respawn', {}], kill: ['kill', { multi: 1 }], multikill: ['kill', { multi: 3 }], win: ['matchEnd', { win: true }], lose: ['matchEnd', { win: false }], reset: ['stop', {}] };
+  const end = win => ({ win, kills: 12, deaths: 3, assists: 9, clock: 2300, hero: dota.status.hero || 'Anti Mage' });
+  const map = { death: ['death', {}], respawn: ['respawn', {}], kill: ['kill', { multi: 1, count: 1 }], multikill: ['kill', { multi: 3, count: 1 }], win: ['matchEnd', end(true)], lose: ['matchEnd', end(false)], reset: ['stop', {}] };
   if (!map[ev]) throw new Error('Evento desconocido.');
-  if (!cfg().games.dota2.avatarId) throw new Error('Elige primero el avatar que reacciona.');
-  if (!cfg().games.dota2.enabled) throw new Error('Activa primero las reacciones de Dota 2.');
+  if (!cfg().games.dota2.enabled) throw new Error('Activa primero Dota 2.');
   dotaReact.on(...map[ev]);
+  // Lo demás (alertas, metas, lanzamiento, ruleta, aviso en el chat) pasa igual que en una partida;
+  // la predicción no: con una prueba no se toca nada en Twitch.
+  dotaFx.testing = true;
+  const pred = dotaFx.prediction; dotaFx.prediction = null;
+  try {
+    if (ev === 'death') dotaFx.onDeath();
+    else if (ev === 'kill' || ev === 'multikill') dotaFx.onKill(map[ev][1]);
+    else if (ev === 'win' || ev === 'lose') dotaFx.onMatchEnd(map[ev][1]);
+  } finally { dotaFx.testing = false; dotaFx.prediction = pred; }
+}));
+// Predicción a mano (por si la partida empezó antes de activar la opción) y cancelarla.
+app.post('/api/dota2/prediction/:action', wrap(async req => {
+  const a = req.params.action;
+  if (a === 'open') await dotaFx.openPrediction();
+  else if (a === 'cancel') await dotaFx.cancelPrediction('Cancelada desde el panel');
+  else throw new Error('Acción inválida.');
+  return dotaFx.predictionStatus;
 }));
 
 // Gestos de la mascota desde el panel.
@@ -1172,6 +1203,8 @@ function snapshot() {
     timer: timerLive,
     now: Date.now(),
     dota2Status: dota.status,
+    dota2Playing: dotaPlaying,
+    dota2Prediction: dotaFx.predictionStatus,
     modRelayStatus: modRelay.status,
     modsOnline: [...new Set([...modConns.values()].map(c => c.name))],
     ttsAvailable: tts.available,

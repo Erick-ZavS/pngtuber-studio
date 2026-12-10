@@ -561,7 +561,7 @@
             <div class="row gap wrap"><h3 class="grow">Ajustes de la meta</h3><label class="check"><input type="checkbox" id="gl-visible"> Visible</label><button class="btn sm ghost danger" id="gl-del">Borrar</button></div>
             <label>Nombre<input type="text" id="gl-name" maxlength="60"></label>
             <div class="form-grid mt">
-              <label>Qué suma<select id="gl-source"><option value="donations">Bits + KICKs</option><option value="bits">Solo bits (Twitch)</option><option value="kicks">Solo KICKs (Kick)</option><option value="subs">Subs y regalos</option><option value="follows">Seguidores</option><option value="manual">A mano (personalizada)</option></select></label>
+              <label>Qué suma<select id="gl-source"><option value="donations">Bits + KICKs</option><option value="bits">Solo bits (Twitch)</option><option value="kicks">Solo KICKs (Kick)</option><option value="subs">Subs y regalos</option><option value="follows">Seguidores</option><option value="dota_kills">Asesinatos en Dota 2</option><option value="manual">A mano (personalizada)</option></select></label>
               <label>Meta<input type="number" id="gl-target" min="1" step="any"></label>
               <label title="Lo que sale después del número: bits, subs, €, flexiones…">Unidad<input type="text" id="gl-unit" maxlength="20"></label>
               <label title="Lo que sale antes del número, por ejemplo $">Prefijo<input type="text" id="gl-prefix" maxlength="6"></label>
@@ -1083,6 +1083,49 @@
               <button class="btn sm" data-d2="lose">😵 Derrota</button>
               <button class="btn sm ghost" data-d2="reset">Restablecer</button>
             </div>
+          </div>
+          <div class="card" id="d2-card2">
+            <h3>🎮 Dota 2 en el directo</h3>
+            <p class="small muted">Todo esto funciona con las reacciones de Dota 2 activadas. Los botones de prueba de arriba también lo disparan (sin sumar a metas ni escribir en el chat).</p>
+            <label class="check mt"><input type="checkbox" id="d2-alerts"> Alertas en pantalla: multi-kill, First Blood, Roshan y fin de partida</label>
+            <p class="small muted">Se diseñan en <b>Alertas → Editor de alertas</b> (las que empiezan por «Dota 2 · …») y salen en la fuente de Alertas de OBS.</p>
+            <h4 class="mt">Chat</h4>
+            <label class="check"><input type="checkbox" id="d2-chat"> Comandos en el chat</label>
+            <div class="form-grid mt">
+              <label>K/D/A<input type="text" id="d2-cmd-kda" class="mono" maxlength="30"></label>
+              <label>Héroe<input type="text" id="d2-cmd-hero" class="mono" maxlength="30"></label>
+              <label>Marcador<input type="text" id="d2-cmd-score" class="mono" maxlength="30"></label>
+            </div>
+            <label class="check mt"><input type="checkbox" id="d2-announce"> Anunciar en el chat de Twitch al ganar o perder</label>
+            <h4 class="mt">Más reacciones</h4>
+            <div class="form-grid">
+              <label>Al morir, lanzar al avatar<select id="d2-throw"></select></label>
+              <label>Al perder, girar la ruleta<select id="d2-wheel"></select></label>
+            </div>
+            <label class="check mt"><input type="checkbox" id="d2-pause"> Sin peleas automáticas de espectadores mientras juego</label>
+            <p class="small muted">Para una meta de asesinatos: en <b>Metas</b> elige «Qué suma → Asesinatos en Dota 2».</p>
+            <h4 class="mt">Predicción de Twitch <span class="pill" id="d2-pred-pill"></span></h4>
+            <label class="check"><input type="checkbox" id="d2-pred"> Abrir una predicción al empezar cada partida y resolverla al acabar</label>
+            <div class="form-grid mt">
+              <label>Pregunta<input type="text" id="d2-pred-title" maxlength="45"></label>
+              <label>Tiempo para votar (s)<input type="number" id="d2-pred-win" min="30" max="1800"></label>
+            </div>
+            <p class="small muted" id="d2-pred-note"></p>
+            <div class="row gap mt"><button class="btn sm" id="d2-pred-open">Abrir ahora</button><button class="btn sm ghost danger" id="d2-pred-cancel">Cancelar la abierta</button></div>
+            <h4 class="mt">Pantalla (HUD)</h4>
+            <p class="small muted">Tu héroe, K/D/A, GPM, últimos golpes y reloj; cuando mueres, cuánto falta para reaparecer. Solo se ve durante tus partidas.</p>
+            <div class="form-grid">
+              <label>Posición<select id="d2-hud-pos"><option value="tl">Arriba a la izquierda</option><option value="tc">Arriba al centro</option><option value="tr">Arriba a la derecha</option><option value="ml">Centro izquierda</option><option value="mr">Centro derecha</option><option value="bl">Abajo a la izquierda</option><option value="bc">Abajo al centro</option><option value="br">Abajo a la derecha</option></select></label>
+              <label>Tamaño<input type="range" id="d2-hud-scale" min="0.5" max="2" step="0.05"></label>
+            </div>
+            <div class="row gap wrap mt">
+              <label class="check"><input type="checkbox" id="d2-hud-gpm"> GPM</label>
+              <label class="check"><input type="checkbox" id="d2-hud-lh"> Últimos golpes</label>
+              <label class="check"><input type="checkbox" id="d2-hud-clock"> Reloj</label>
+            </div>
+            <div class="gm-preview"><iframe id="d2-preview" title="Vista previa del HUD de Dota 2"></iframe></div>
+            <div class="row gap mt"><input type="text" readonly id="d2-url" class="mono grow"><button class="btn" id="d2-copy">Copiar</button></div>
+            <div class="row gap mt"><button class="btn primary" id="d2-obs">Enviar a OBS</button><button class="btn ghost" id="d2-open">Abrir</button></div>
           </div>
           <div class="card">
             <div class="row gap wrap"><h3 class="grow">🥊 Peleas de espectadores</h3><label class="check"><input type="checkbox" id="gm-enabled"> Activadas</label></div>

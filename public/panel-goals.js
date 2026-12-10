@@ -2,7 +2,7 @@
 import { normalizeGoal, newGoal, GOAL_STYLES } from '/shared/defaults.js';
 
 const STYLE_NAMES = { candy: 'Caramelo', glass: 'Cristal', neon: 'Neón', minimal: 'Mínimo', retro: 'Retro', pill: 'Píldora' };
-const SOURCE_NAMES = { donations: 'Bits + KICKs', bits: 'Solo bits (Twitch)', kicks: 'Solo KICKs (Kick)', subs: 'Subs y regalos', follows: 'Seguidores', manual: 'A mano (personalizada)' };
+const SOURCE_NAMES = { donations: 'Bits + KICKs', bits: 'Solo bits (Twitch)', kicks: 'Solo KICKs (Kick)', subs: 'Subs y regalos', follows: 'Seguidores', dota_kills: 'Asesinatos en Dota 2', manual: 'A mano (personalizada)' };
 
 export function createGoalsUi({ api, toast, run, esc, copy, debounce, obsConnected }) {
   const $ = s => document.querySelector(s);
@@ -92,6 +92,7 @@ export function createGoalsUi({ api, toast, run, esc, copy, debounce, obsConnect
     $('#gl-styles').querySelectorAll('[data-style]').forEach(b => b.classList.toggle('on', b.dataset.style === g.style));
     $('#gl-source-note').textContent = g.source === 'manual'
       ? 'No suma nada sola: súmale con los botones de abajo o desde el Stream Deck.'
+      : g.source === 'dota_kills' ? 'Suma 1 por cada asesinato tuyo en Dota 2 (con Dota 2 activado en Juegos). También puedes sumar a mano.'
       : g.source === 'donations' ? 'Suma los bits de Twitch y los KICKs de Kick (1 bit = 1 KICK). También puedes sumar a mano.'
       : 'Suma sola con cada alerta real (las pruebas no cuentan). También puedes sumar a mano.';
     fillProgress();

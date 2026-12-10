@@ -548,7 +548,12 @@ export const ALERT_TYPES = [
   { key: 'gift', label: 'Subs regaladas', platforms: ['twitch', 'kick'], amount: 'subs' },
   { key: 'cheer', label: 'Bits / KICKs', platforms: ['twitch', 'kick'], amount: 'bits o KICKs' },
   { key: 'raid', label: 'Raid / Host', platforms: ['twitch', 'kick'], amount: 'espectadores' },
-  { key: 'redeem', label: 'Puntos de canal', platforms: ['twitch', 'kick'], amount: 'puntos' }
+  { key: 'redeem', label: 'Puntos de canal', platforms: ['twitch', 'kick'], amount: 'puntos' },
+  // Dota 2 (Juegos → Dota 2). {user} = tu héroe.
+  { key: 'dota_kill', label: 'Dota 2 · Multi-kill', platforms: ['dota2'], amount: 'asesinatos seguidos', game: true },
+  { key: 'dota_firstblood', label: 'Dota 2 · First Blood', platforms: ['dota2'], amount: '', game: true },
+  { key: 'dota_roshan', label: 'Dota 2 · Roshan', platforms: ['dota2'], amount: '', game: true },
+  { key: 'dota_match', label: 'Dota 2 · Fin de partida', platforms: ['dota2'], amount: '1 = victoria', game: true }
 ];
 
 export const ALERT_ANIMS = ['from-right', 'from-left', 'rise', 'drop', 'soft', 'blur', 'pop', 'zoom', 'slam', 'flip', 'bounce', 'none'];
@@ -558,7 +563,7 @@ export const ALERT_SOUNDS = ['legendary', 'supernova', 'epic', 'tada', 'cash', '
 export const ALERT_THEMES = ['glass', 'banner', 'neon', 'minimal', 'classic'];
 export const ALERT_EFFECTS = ['none', 'sparkles', 'confetti', 'coins', 'hearts', 'fireworks', 'explosion', 'mega', 'supernova', 'legendary'];
 export const ALERT_TEXT_ANIMS = ['rise', 'letters', 'wave', 'none'];
-export const ALERT_ICONS = ['auto', 'heart', 'star', 'gift', 'coin', 'gem', 'rocket', 'crown', 'sparkle', 'trophy'];
+export const ALERT_ICONS = ['auto', 'heart', 'star', 'gift', 'coin', 'gem', 'rocket', 'crown', 'sparkle', 'trophy', 'sword', 'skull'];
 // Fuentes de Google Fonts (se cargan por internet; si no hay, se usa una del sistema) y del sistema.
 export const ALERT_FONTS = ['Poppins', 'Montserrat', 'Outfit', 'Bebas Neue', 'Playfair Display', 'Baloo 2', 'Segoe UI', 'Arial Black', 'Impact', 'Trebuchet MS', 'Georgia', 'Courier New'];
 export const MAX_VARIANTS = 6;
@@ -621,6 +626,30 @@ const ALERT_PRESETS = {
       style: { titleSize: 54, messageSize: 28, accent: '#ff7b6b', accent2: '#ffd27a', align: 'center', font: 'Montserrat' } }),
     V([410, 250, 1100, 500], { emoteRain: true, name: 'Gran raid', from: 50, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 10000, title: '¡Raid de {user}!', message: '¡Llegan {amount} espectadores!', icon: 'rocket', effect: 'explosion', intensity: 1.2, sound: 'epic', textAnim: 'letters',
       style: { titleSize: 70, messageSize: 32, accent: '#ff7b6b', accent2: '#ffd27a', align: 'center', font: 'Montserrat' } })
+  ],
+  dota_kill: [
+    V([610, 70, 700, 220], { layout: 'top', animIn: 'slam', animOut: 'blur', duration: 4500, title: '¡Double Kill!', message: '{user}', icon: 'sword', effect: 'sparkles', intensity: 0.8, sound: 'boom', textAnim: 'letters',
+      style: { theme: 'minimal', titleSize: 64, messageSize: 26, accent: '#ff5a3c', accent2: '#ffd27a', align: 'center', font: 'Bebas Neue' } }),
+    V([560, 60, 800, 250], { name: 'Triple Kill', from: 3, layout: 'top', animIn: 'slam', animOut: 'blur', duration: 5000, title: '¡Triple Kill!', message: '{user}', icon: 'sword', effect: 'fireworks', intensity: 1, sound: 'boom', textAnim: 'letters',
+      style: { theme: 'minimal', titleSize: 76, messageSize: 28, accent: '#ff3c5a', accent2: '#ffb347', align: 'center', font: 'Bebas Neue' } }),
+    V([510, 50, 900, 280], { name: 'Ultra Kill', from: 4, layout: 'top', animIn: 'slam', animOut: 'blur', duration: 6000, title: '¡ULTRA KILL!', message: '{user}', icon: 'sword', effect: 'explosion', intensity: 1.2, sound: 'epic', textAnim: 'wave',
+      style: { theme: 'minimal', titleSize: 88, messageSize: 30, accent: '#d23cff', accent2: '#ff5a3c', align: 'center', font: 'Bebas Neue' } }),
+    V([410, 40, 1100, 330], { name: 'Rampage', from: 5, layout: 'top', animIn: 'slam', animOut: 'blur', duration: 7500, title: '¡¡RAMPAGE!!', message: '{user} está imparable', icon: 'skull', effect: 'supernova', intensity: 1.5, sound: 'legendary', textAnim: 'wave',
+      style: { theme: 'minimal', titleSize: 110, messageSize: 34, accent: '#ff2a2a', accent2: '#ffd23f', align: 'center', font: 'Bebas Neue' } })
+  ],
+  dota_firstblood: [
+    V([1340, 420, 540, 140], { animIn: 'from-right', animOut: 'from-right', duration: 5000, title: '¡First Blood!', message: '{user} se estrena', icon: 'sword', effect: 'sparkles', intensity: 0.6, sound: 'boom',
+      style: { theme: 'banner', titleSize: 40, messageSize: 22, accent: '#ff3c3c', accent2: '#ff9f5a', font: 'Bebas Neue' } })
+  ],
+  dota_roshan: [
+    V([40, 420, 560, 140], { animIn: 'from-left', animOut: 'from-left', duration: 5500, title: '¡Roshan cae!', message: '{message}', icon: 'skull', effect: 'coins', intensity: 0.6, sound: 'levelup',
+      style: { theme: 'banner', titleSize: 38, messageSize: 22, accent: '#ffb347', accent2: '#ffe066', font: 'Bebas Neue' } })
+  ],
+  dota_match: [
+    V([510, 300, 900, 360], { layout: 'top', animIn: 'drop', animOut: 'blur', duration: 7000, title: 'Derrota', message: '{user} · {message}', icon: 'skull', effect: 'none', sound: 'whoosh',
+      style: { theme: 'minimal', titleSize: 90, messageSize: 30, accent: '#8a93a8', accent2: '#5a6378', align: 'center', font: 'Bebas Neue' } }),
+    V([410, 250, 1100, 460], { name: 'Victoria', from: 1, layout: 'top', animIn: 'zoom', animOut: 'blur', duration: 9000, title: '¡VICTORIA!', message: '{user} · {message}', icon: 'trophy', effect: 'confetti', intensity: 1.3, sound: 'fanfare', textAnim: 'letters',
+      style: { theme: 'minimal', titleSize: 110, messageSize: 32, accent: '#ffd23f', accent2: '#5ee08f', align: 'center', font: 'Bebas Neue' } })
   ],
   redeem: [
     V([40, 900, 600, 130], { tts: true, animIn: 'from-left', animOut: 'from-left', duration: 5000, title: '{user} canjeó {reward}', message: '{message}', icon: 'sparkle', effect: 'none', sound: 'bell',
@@ -748,13 +777,15 @@ export function pickVariant(t, amount) {
   return v;
 }
 
-const SAMPLE_AMOUNTS = { follow: 0, sub: 6, gift: 5, cheer: 500, raid: 42, redeem: 1000 };
+const SAMPLE_AMOUNTS = { follow: 0, sub: 6, gift: 5, cheer: 500, raid: 42, redeem: 1000, dota_kill: 2, dota_firstblood: 0, dota_roshan: 0, dota_match: 1 };
+const SAMPLE_MESSAGES = { dota_kill: '', dota_firstblood: '', dota_roshan: 'Tu equipo se lleva el Aegis', dota_match: '12/3/9 en 38:20' };
 
 // Una cantidad de ejemplo que cae dentro de la variante «index».
 export function sampleAmount(type, t, index = 0) {
   const base = SAMPLE_AMOUNTS[type] ?? 1;
   const v = t?.variants?.[index];
-  if (!v || type === 'follow') return base;
+  if (!v || type === 'follow' || type === 'dota_firstblood' || type === 'dota_roshan') return base;
+  if (type === 'dota_match') return index > 0 ? v.from : 0;
   if (index > 0) return v.from;
   const next = t.variants[1]?.from;
   return next ? Math.max(1, Math.min(base, next - 1)) : base;
@@ -764,9 +795,9 @@ export function sampleAmount(type, t, index = 0) {
 export function sampleAlert(type, platform, amount) {
   const t = ALERT_TYPES.find(x => x.key === type) || ALERT_TYPES[0];
   return {
-    type: t.key, platform: platform || t.platforms[0], user: 'Espectador_Prueba',
+    type: t.key, platform: platform || t.platforms[0], user: t.game ? 'Anti Mage' : 'Espectador_Prueba',
     amount: Number.isFinite(Number(amount)) && amount !== undefined && amount !== '' ? Number(amount) : SAMPLE_AMOUNTS[t.key], tier: '1',
-    message: t.key === 'raid' ? '' : '¡Hola! Esto es una alerta de prueba',
+    message: t.key in SAMPLE_MESSAGES ? SAMPLE_MESSAGES[t.key] : t.key === 'raid' ? '' : '¡Hola! Esto es una alerta de prueba',
     reward: 'Hidratarse', test: true
   };
 }
@@ -800,7 +831,18 @@ export const DEFAULT_GAMES = {
     avatarId: '',
     death: '', kill: '', multikill: '', win: '', lose: '',
     reactSec: 4,               // cuánto dura la reacción a un asesinato
-    endSec: 15                 // y la de ganar o perder
+    endSec: 15,                // y la de ganar o perder
+    alerts: true,              // alertas «Dota 2 · …» (se diseñan en el Editor de alertas)
+    chat: true,                // comandos en el chat
+    kdaCommand: '!kda', heroCommand: '!heroe', scoreCommand: '!marcador',
+    announce: false,           // anunciar en el chat de Twitch al ganar o perder
+    deathThrow: '',            // lanzamiento al avatar al morir ('' = ninguno)
+    loseWheel: '',             // ruleta que se gira al perder ('' = ninguna)
+    pauseFights: true,         // sin peleas automáticas durante la partida
+    hud: { position: 'tl', scale: 1, gpm: true, lastHits: true, clock: true },
+    predictions: false,        // predicción de Twitch automática por partida
+    predictionTitle: '¿Gano esta partida?',
+    predictionWindowSec: 180
   }
 };
 export function normalizeGames(g = {}) {
@@ -836,14 +878,30 @@ function normalizeDota2(d) {
     avatarId: id(d.avatarId),
     death: id(d.death), kill: id(d.kill), multikill: id(d.multikill), win: id(d.win), lose: id(d.lose),
     reactSec: Math.round(num(d.reactSec, 4, 1, 30)),
-    endSec: Math.round(num(d.endSec, 15, 1, 120))
+    endSec: Math.round(num(d.endSec, 15, 1, 120)),
+    alerts: d.alerts !== false,
+    chat: d.chat !== false,
+    kdaCommand: cleanCommand(d.kdaCommand, '!kda'),
+    heroCommand: cleanCommand(d.heroCommand, '!heroe'),
+    scoreCommand: cleanCommand(d.scoreCommand, '!marcador'),
+    announce: !!d.announce,
+    deathThrow: id(d.deathThrow), loseWheel: id(d.loseWheel),
+    pauseFights: d.pauseFights !== false,
+    hud: {
+      position: GOAL_POSITIONS.includes(d.hud?.position) ? d.hud.position : 'tl',
+      scale: num(d.hud?.scale, 1, 0.5, 2),
+      gpm: d.hud?.gpm !== false, lastHits: d.hud?.lastHits !== false, clock: d.hud?.clock !== false
+    },
+    predictions: !!d.predictions,
+    predictionTitle: String(d.predictionTitle ?? '').trim().slice(0, 45) || '¿Gano esta partida?',
+    predictionWindowSec: Math.round(num(d.predictionWindowSec, 180, 30, 1800))
   };
 }
 export const sameReward = (a, b) => !!fold(a) && fold(a) === fold(b);
 
 // ---------------- Metas (barra de donaciones) ----------------
 // source: qué suma solo · donations = bits de Twitch + KICKs de Kick · manual = solo a mano.
-export const GOAL_SOURCES = ['donations', 'bits', 'kicks', 'subs', 'follows', 'manual'];
+export const GOAL_SOURCES = ['donations', 'bits', 'kicks', 'subs', 'follows', 'dota_kills', 'manual'];
 export const GOAL_STYLES = ['candy', 'glass', 'neon', 'minimal', 'retro', 'pill'];
 export const GOAL_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
 export function newGoal(o = {}) {
@@ -852,7 +910,7 @@ export function newGoal(o = {}) {
 export function normalizeGoal(g = {}) {
   const o = isObj(g) ? g : {};
   const source = GOAL_SOURCES.includes(o.source) ? o.source : 'donations';
-  const unitDef = { donations: 'bits', bits: 'bits', kicks: 'KICKs', subs: 'subs', follows: 'seguidores', manual: '' }[source];
+  const unitDef = { donations: 'bits', bits: 'bits', kicks: 'KICKs', subs: 'subs', follows: 'seguidores', dota_kills: 'asesinatos', manual: '' }[source];
   return {
     id: /^[a-z0-9_-]{2,30}$/i.test(o.id || '') ? o.id : `g${Math.random().toString(36).slice(2, 9)}`,
     name: String(o.name ?? 'Meta del stream').slice(0, 60),
