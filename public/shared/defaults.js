@@ -53,6 +53,7 @@ export const DEFAULT_CONFIG = {
   throws: null, // normalizeThrows()
   wheels: null, // normalizeWheels()
   games: null,  // normalizeGames()
+  replay: null, // normalizeReplay()
   goals: null,  // normalizeGoals()
   stream: null  // normalizeStream()
 };
@@ -963,3 +964,44 @@ export const isGameCategory = (category, list) => {
   if (!c) return false;
   return !String(list || '').split(/[,\n]/).map(fold).filter(Boolean).includes(c);
 };
+
+// ---------------- Repeticiones ----------------
+// Usa el búfer de repetición de OBS: guarda los últimos segundos, los reproduce a pantalla completa
+// y encoge el juego en directo a una esquina con una transición suave (ver src/replay.js).
+export const REPLAY_CORNERS = ['tl', 'tr', 'bl', 'br'];
+export const DEFAULT_REPLAY = {
+  sceneName: '',           // escena donde está el juego ('' = la que está en directo)
+  gameSource: '',          // la fuente del juego (captura de juego, de pantalla…)
+  corner: 'br',            // dónde queda el directo en pequeño
+  size: 0.3,               // ancho del directo en pequeño (fracción del lienzo)
+  margin: 40,
+  transitionMs: 800,
+  speed: 100,              // velocidad de la repetición en % (50 = cámara lenta)
+  maxSec: 12,              // cortar la repetición a los X segundos (0 = entera)
+  muteReplay: true,        // sin el audio de la repetición (el del juego sigue sonando)
+  label: 'REPETICIÓN',
+  saveDelaySec: 2,         // esperar tras la jugada antes de guardar (para que entre entera)
+  dota: { multikill: true, minMulti: 3, firstBlood: false, roshan: false }
+};
+export function normalizeReplay(r = {}) {
+  const o = fillDefaults(structuredClone(isObj(r) ? r : {}), structuredClone(DEFAULT_REPLAY));
+  return {
+    sceneName: String(o.sceneName || '').slice(0, 200),
+    gameSource: String(o.gameSource || '').slice(0, 200),
+    corner: REPLAY_CORNERS.includes(o.corner) ? o.corner : 'br',
+    size: num(o.size, 0.3, 0.15, 0.5),
+    margin: Math.round(num(o.margin, 40, 0, 200)),
+    transitionMs: Math.round(num(o.transitionMs, 800, 200, 3000)),
+    speed: Math.round(num(o.speed, 100, 25, 100)),
+    maxSec: Math.round(num(o.maxSec, 12, 0, 120)),
+    muteReplay: o.muteReplay !== false,
+    label: String(o.label ?? '').trim().slice(0, 30) || 'REPETICIÓN',
+    saveDelaySec: num(o.saveDelaySec, 2, 0, 10),
+    dota: {
+      multikill: o.dota.multikill !== false,
+      minMulti: Math.round(num(o.dota.minMulti, 3, 2, 5)),
+      firstBlood: !!o.dota.firstBlood,
+      roshan: !!o.dota.roshan
+    }
+  };
+}

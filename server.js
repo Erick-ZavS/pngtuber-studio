@@ -9,6 +9,7 @@ import { Store } from './src/store.js';
 import { FightGame } from './src/games.js';
 import { Dota2Gsi, Dota2Reactions, dota2Setup, installDota2Cfg, dota2CfgText } from './src/gsi/dota2.js';
 import { Dota2Features } from './src/gsi/dota2-features.js';
+import { ReplayDirector } from './src/replay.js';
 import { Goals } from './src/goals.js';
 import { lyricsFor } from './src/lyrics.js';
 import { StreamStatus } from './src/stream-status.js';
@@ -31,7 +32,7 @@ import { resolveDataDir } from './src/data-dir.js';
 import { spawn } from 'node:child_process';
 import { classify, groupByFolder, unzip, IMG } from './src/avatar-pack.js';
 import os from 'node:os';
-import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeWheel, MAX_WHEELS, parseDuration, MAX_TIMER_SEC, throwForReward, sampleAlert, ALERT_TYPES, MASCOT_GESTURES, normalizeGames, sameReward } from './public/shared/defaults.js';
+import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeWheel, MAX_WHEELS, parseDuration, MAX_TIMER_SEC, throwForReward, sampleAlert, ALERT_TYPES, MASCOT_GESTURES, normalizeGames, sameReward, normalizeReplay } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -296,6 +297,10 @@ app.post('/api/obs/add-source', wrap(async req => {
     name = 'Onda - Juegos';
     url = `${BASE_URL}/games.html`;
     w = 1920; h = 1080; audio = true;
+  } else if (kind === 'replay') {
+    name = 'Onda - Repeticiones';
+    url = `${BASE_URL}/replay.html`;
+    w = 1920; h = 1080;
   } else if (kind === 'dota') {
     name = 'Onda - Dota 2';
     url = `${BASE_URL}/dota.html`;
@@ -947,6 +952,45 @@ app.post('/api/dota2/prediction/:action', wrap(async req => {
   return dotaFx.predictionStatus;
 }));
 
+// ---- Repeticiones (búfer de repetición de OBS) ----
+const replay = new ReplayDirector({ obs, cfg: () => cfg().replay, broadcast });
+const playReplay = opts => replay.play(opts).catch(e => { console.warn('[repetición]', e.message); throw e; });
+app.get('/api/replay', wrap(async req => {
+  const base = { status: replay.status, obs: obs.status.state === 'connected' };
+  if (!base.obs) return base;
+  try { return { ...base, ...(await replay.info(req.query.scene ?? undefined)) }; } catch (e) { return { ...base, error: e.message }; }
+}));
+app.put('/api/replay', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().replay = normalizeReplay({ ...cfg().replay, ...req.body });
+  configChanged();
+  return cfg().replay;
+}));
+app.post('/api/replay/buffer', wrap(async () => { await replay.startBuffer(); }));
+app.post('/api/replay/play', wrap(async req => { await playReplay({ reason: String(req.body?.reason || '').slice(0, 60) }); }));
+app.post('/api/replay/stop', wrap(() => replay.stop()));
+// GET /api/trigger/replay (Stream Deck, macros…). ?reason=texto debajo de «REPETICIÓN».
+app.get('/api/trigger/replay', wrap(async req => { await playReplay({ reason: String(req.query.reason || '').slice(0, 60), delaySec: 0 }); }));
+// Jugadas de Dota 2 que piden repetición sola.
+// Se espera saveDelaySec antes de guardar; si en ese rato llega otra jugada (de Triple a Ultra Kill),
+// se vuelve a esperar y gana el texto de la última, así la repetición incluye la racha entera.
+let dotaReplayTimer = null;
+const dotaReplay = reason => {
+  if (obs.status.state !== 'connected' || replay.busy || !cfg().replay.gameSource) return;
+  clearTimeout(dotaReplayTimer);
+  dotaReplayTimer = setTimeout(() => {
+    dotaReplayTimer = null;
+    replay.play({ reason }).catch(e => console.warn('[repetición]', e.message));
+  }, cfg().replay.saveDelaySec * 1000);
+};
+const MULTI_NAMES = { 2: 'Double Kill', 3: 'Triple Kill', 4: 'Ultra Kill', 5: 'Rampage' };
+dota.on('kill', d => {
+  const r = cfg().replay.dota;
+  if (cfg().games.dota2.enabled && r.multikill && (d.multi || 1) >= r.minMulti) dotaReplay(`${MULTI_NAMES[Math.min(d.multi, 5)]} · ${dota.status.hero}`);
+});
+dota.on('firstBlood', () => { if (cfg().games.dota2.enabled && cfg().replay.dota.firstBlood) dotaReplay(`First Blood · ${dota.status.hero}`); });
+dota.on('roshan', d => { if (cfg().games.dota2.enabled && cfg().replay.dota.roshan && d.ours) dotaReplay('Roshan'); });
+
 // Gestos de la mascota desde el panel.
 app.post('/api/mascot/gesture', wrap(req => {
   const g = MASCOT_GESTURES.find(x => x.id === req.body?.gesture);
@@ -1205,6 +1249,7 @@ function snapshot() {
     dota2Status: dota.status,
     dota2Playing: dotaPlaying,
     dota2Prediction: dotaFx.predictionStatus,
+    replayStatus: replay.status,
     modRelayStatus: modRelay.status,
     modsOnline: [...new Set([...modConns.values()].map(c => c.name))],
     ttsAvailable: tts.available,

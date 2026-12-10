@@ -11,6 +11,7 @@ import { createVoiceUi } from '/panel-voice.js';
 import { createChatBoxUi } from '/panel-chatbox.js';
 import { createGamesUi } from '/panel-games.js';
 import { createGoalsUi } from '/panel-goals.js';
+import { createReplayUi } from '/panel-replay.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -83,6 +84,7 @@ const throwsUi = createThrowsUi({ api, toast, run, esc, copy, uploadFile, deboun
 const wheelUi = createWheelUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const voiceUi = createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const gamesUi = createGamesUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const replayUi = createReplayUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const goalsUi = createGoalsUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const chatBoxUi = createChatBoxUi({ api, toast, run, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
@@ -103,6 +105,7 @@ const PAGE_INFO = {
   streak: 'Un contador animado cuando el chat repite el mismo emote.',
   icons: 'Iconos listos para las recompensas de puntos del canal.',
   chatbox: 'Los mensajes del chat en el stream, con varios diseños animados.',
+  replay: 'Repite la última jugada en grande con tu directo en pequeño, con transiciones suaves.',
   games: 'Tu avatar reacciona a Dota 2, y peleas entre espectadores con ranking y comandos.',
   discord: 'El bot que detecta quién habla en tu canal de voz.',
   obs: 'Conecta OBS para crear y recargar las fuentes por ti.',
@@ -141,6 +144,7 @@ const ws = connect(msg => {
   chatBoxUi.onMessage(msg);
   gamesUi.onMessage(msg);
   goalsUi.onMessage(msg);
+  replayUi.onMessage(msg);
   switch (msg.type) {
     case 'snapshot':
       mode = msg.mode || 'local';

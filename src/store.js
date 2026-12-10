@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeGames, normalizeGoals, normalizeStream } from '../public/shared/defaults.js';
+import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeGames, normalizeGoals, normalizeStream, normalizeReplay } from '../public/shared/defaults.js';
 
 // Guarda la configuración en data/config.json (escritura atómica y con retardo).
 export class Store {
@@ -26,6 +26,7 @@ export class Store {
     this.config.games = normalizeGames(this.config.games);
     this.config.goals = normalizeGoals(this.config.goals);
     this.config.stream = normalizeStream(this.config.stream);
+    this.config.replay = normalizeReplay(this.config.replay);
   }
 
   save() {
