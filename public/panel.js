@@ -11,6 +11,8 @@ import { createVoiceUi } from '/panel-voice.js';
 import { createChatBoxUi } from '/panel-chatbox.js';
 import { createGamesUi } from '/panel-games.js';
 import { createGoalsUi } from '/panel-goals.js';
+import { createReplayUi } from '/panel-replay.js';
+import { createCommandsUi } from '/panel-commands.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -47,7 +49,7 @@ function debounce(fn, ms) {
   let t;
   const d = (...a) => { clearTimeout(t); t = setTimeout(() => { t = null; fn(...a); }, ms); };
   d.pending = () => t != null;
-  d.flush = (...a) => { if (t) { clearTimeout(t); t = null; fn(...a); } };
+  d.flush = (...a) => { if (t) { clearTimeout(t); t = null; return fn(...a); } };
   return d;
 }
 
@@ -82,7 +84,9 @@ const chatUi = createChatUi({ api, toast, run, esc, copy, uploadFile, debounce, 
 const throwsUi = createThrowsUi({ api, toast, run, esc, copy, uploadFile, debounce });
 const wheelUi = createWheelUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const voiceUi = createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
-const gamesUi = createGamesUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const gamesUi = createGamesUi({ api, toast, run, esc, copy, debounce, uploadFile, editAvatar, obsConnected: () => obsStatus.state === 'connected' });
+const replayUi = createReplayUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const commandsUi = createCommandsUi({ api, toast, run, esc, debounce });
 const goalsUi = createGoalsUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const chatBoxUi = createChatBoxUi({ api, toast, run, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
@@ -103,14 +107,16 @@ const PAGE_INFO = {
   streak: 'Un contador animado cuando el chat repite el mismo emote.',
   icons: 'Iconos listos para las recompensas de puntos del canal.',
   chatbox: 'Los mensajes del chat en el stream, con varios diseños animados.',
-  games: 'Peleas entre espectadores con sus fotos de perfil, ranking y comandos.',
+  games: 'Peleas cómicas entre espectadores, con armas, ranking y comandos.',
+  dota2: 'Tu avatar, alertas, chat, HUD y repeticiones que reaccionan a tu partida de Dota 2.',
+  commands: 'Comandos propios para el chat («!redes», «!dado»…) con la respuesta que quieras.',
   discord: 'El bot que detecta quién habla en tu canal de voz.',
   obs: 'Conecta OBS para crear y recargar las fuentes por ti.',
   twitch: 'Tu canal de Twitch para alertas, chat y puntos.',
   kick: 'Tu canal de Kick para alertas y chat.',
   help: 'Atajos de teclado, URLs útiles y trucos.'
 };
-const FEATURE_NAMES = { pngtuber: 'PNGTuber', alerts: 'Alertas', chat: 'Chat', interact: 'Interacción', connections: 'Conexiones', help: 'Ayuda' };
+const FEATURE_NAMES = { pngtuber: 'PNGTuber', alerts: 'Alertas', chat: 'Chat', interact: 'Interacción', aaa: 'Juegos AAA', connections: 'Conexiones', help: 'Ayuda' };
 document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${btn.dataset.tab}`));
@@ -121,7 +127,59 @@ document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', (
   localStorage.setItem('lastPage', btn.dataset.tab);
   if (btn.dataset.tab === 'obs') renderObsUrls();
   if (btn.dataset.tab === 'alerts') requestAnimationFrame(() => alertsUi.fit());
+  syncSubtabs();
 }));
+
+// Subpestañas dentro de una página (p. ej. Dota 2): una sola parte visible para no bajar tanto.
+// La subpágina visible lleva la clase «active» solo si su página también está abierta.
+function syncSubtabs() {
+  for (const page of document.querySelectorAll('.page')) {
+    const bar = page.querySelector('.subtabs');
+    if (!bar) continue;
+    const key = `sub:${page.id}`;
+    const subs = [...bar.querySelectorAll('[data-sub]')].map(b => b.dataset.sub);
+    const cur = subs.includes(localStorage.getItem(key)) ? localStorage.getItem(key) : subs[0];
+    bar.querySelectorAll('[data-sub]').forEach(b => b.classList.toggle('on', b.dataset.sub === cur));
+    page.querySelectorAll('.subpage').forEach(sp => {
+      sp.hidden = sp.dataset.sub !== cur;
+      sp.classList.toggle('active', sp.dataset.sub === cur && page.classList.contains('active'));
+    });
+  }
+}
+for (const bar of document.querySelectorAll('.subtabs')) {
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('[data-sub]');
+    if (!b) return;
+    localStorage.setItem(`sub:${bar.closest('.page').id}`, b.dataset.sub);
+    syncSubtabs();
+  });
+}
+syncSubtabs();
+
+// Selectores de posición: los <select class="pos-pick"> se ven como la cuadrícula de «Chat en pantalla».
+// El <select> sigue ahí (oculto) y es el que guarda el valor, así que el resto del código no cambia.
+const POS_TITLES = { tl: 'Arriba a la izquierda', tc: 'Arriba al centro', tr: 'Arriba a la derecha', ml: 'Centro a la izquierda', mc: 'Centro', mr: 'Centro a la derecha', bl: 'Abajo a la izquierda', bc: 'Abajo al centro', br: 'Abajo a la derecha' };
+function posPicker(sel) {
+  const grid = document.createElement('div');
+  grid.className = 'anchor-grid place-grid';
+  const opts = new Set([...sel.options].map(o => o.value));
+  grid.innerHTML = Object.keys(POS_TITLES).map(k => `<button type="button" data-pos="${k}" title="${POS_TITLES[k]}"${opts.has(k) ? '' : ' disabled'}></button>`).join('');
+  sel.hidden = true;
+  sel.after(grid);
+  const sync = () => grid.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.pos === sel.value));
+  // Si el código cambia sel.value, la cuadrícula se entera.
+  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(sel, 'value', { get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); sync(); }, configurable: true });
+  grid.addEventListener('click', e => {
+    const b = e.target.closest('button[data-pos]');
+    if (!b || b.disabled) return;
+    sel.value = b.dataset.pos;
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  sync();
+}
+document.querySelectorAll('select.pos-pick').forEach(posPicker);
 $('#page-desc').textContent = PAGE_INFO.avatars;
 document.querySelectorAll('.nav .tab').forEach(b => { b.title = b.textContent.trim(); });
 // Vuelve a la última página abierta (si existe en este modo: en la nube no hay páginas «local-only»).
@@ -141,6 +199,8 @@ const ws = connect(msg => {
   chatBoxUi.onMessage(msg);
   gamesUi.onMessage(msg);
   goalsUi.onMessage(msg);
+  replayUi.onMessage(msg);
+  commandsUi.onMessage(msg);
   switch (msg.type) {
     case 'snapshot':
       mode = msg.mode || 'local';
@@ -444,6 +504,16 @@ const saveAvatar = debounce(() => {
   }).then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se pudo guardar'); })
     .catch(e => toast(e.message, true));
 }, 300);
+
+// Cambiar un avatar desde otra página (p. ej. reacciones de Dota 2) sin pisar lo que se esté editando.
+async function editAvatar(id, fn) {
+  saveAvatar.flush(); await lastSave;
+  const a = config.avatars.find(x => x.id === id);
+  if (!a) throw new Error('Ese avatar ya no existe.');
+  const copy = clone(a);
+  fn(copy);
+  await api('PUT', `/api/avatars/${id}`, copy);
+}
 
 function changed({ list = false } = {}) {
   preview.setAvatar(draft);

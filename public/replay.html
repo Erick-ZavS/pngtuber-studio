@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Onda Studio · Repeticiones</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Bebas+Neue&display=swap" rel="stylesheet">
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+    html.demo-bg { background: #0b0d14; }
+    :root { --ease: cubic-bezier(.65, 0, .35, 1); --ms: 800ms; --accent: #ff4d5e; }
+    .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font-family: Poppins, 'Segoe UI', sans-serif; color: #fff; overflow: hidden; }
+
+    /* --- demo: simula lo que hace OBS (juego encima, repetición debajo) --- */
+    .demo-layer { position: absolute; display: none; overflow: hidden; }
+    html.demo .demo-layer { display: block; }
+    #demo-replay { inset: 0; background: radial-gradient(circle at 30% 40%, #3b6fd8, #142247 60%, #0b1022); }
+    #demo-replay::after { content: 'REPETICIÓN · cámara lenta'; position: absolute; left: 50%; top: 50%; translate: -50% -50%; font: 800 64px Poppins; opacity: .18; letter-spacing: .05em; white-space: nowrap; }
+    #demo-replay .orb { position: absolute; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, #ffd27a, #ff7a45 60%, transparent 70%); left: 10%; top: 55%; animation: orb 6s ease-in-out infinite alternate; filter: blur(2px); }
+    @keyframes orb { to { left: 75%; top: 25%; } }
+    #demo-game { container-type: size; left: 0; top: 0; width: 1920px; height: 1080px; background: linear-gradient(135deg, #1f6b3a, #0f2c1d 55%, #3a2410); transition: left var(--ms) var(--ease), top var(--ms) var(--ease), width var(--ms) var(--ease), height var(--ms) var(--ease); }
+    #demo-game::after { content: 'JUEGO EN DIRECTO'; position: absolute; left: 50%; top: 50%; translate: -50% -50%; font: 800 5cqw Poppins; opacity: .2; white-space: nowrap; }
+    #demo-game .orb { position: absolute; width: 12%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #8cf5b4, #2a9d63 60%, transparent 70%); left: 20%; top: 30%; animation: orb 4s ease-in-out infinite alternate; }
+
+    /* --- viñeta y barras de cine --- */
+    .vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity calc(var(--ms) * 1.2) ease;
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
+    .bars::before, .bars::after { content: ''; position: absolute; left: 0; right: 0; height: 70px; background: #000; transition: transform var(--ms) var(--ease); }
+    .bars::before { top: 0; transform: translateY(-100%); }
+    .bars::after { bottom: 0; transform: translateY(100%); }
+    .on .vignette { opacity: 1; }
+    .on .bars::before, .on .bars::after { transform: none; }
+    /* el overlay va encima del juego: la barra del lado del directo en pequeño no se pone (lo taparía) */
+    .pip-t .bars::before, .pip-b .bars::after { display: none; }
+
+    /* --- destello al entrar --- */
+    .sweep { position: absolute; inset: -20% -40%; pointer-events: none; opacity: 0;
+      background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.22) 48%, rgba(255,255,255,.5) 50%, rgba(255,255,255,.22) 52%, transparent 60%); }
+    .sweep.go { animation: sweep 1.1s var(--ease) forwards; }
+    @keyframes sweep { 0% { opacity: 1; transform: translateX(-60%); } 100% { opacity: 1; transform: translateX(60%); } }
+
+    /* --- marco del directo en pequeño --- */
+    .frame { position: absolute; box-sizing: border-box; border-radius: 16px; pointer-events: none; opacity: 0;
+      box-shadow: 0 0 0 3px rgba(255,255,255,.92), 0 0 0 9px rgba(255,255,255,.08), 0 18px 50px rgba(0,0,0,.55), 0 0 40px rgba(255,77,94,.25);
+      transition: left var(--ms) var(--ease), top var(--ms) var(--ease), width var(--ms) var(--ease), height var(--ms) var(--ease), opacity calc(var(--ms) * .6) ease, border-radius var(--ms) var(--ease); }
+    .frame.full { border-radius: 0; }
+    .on .frame { opacity: 1; }
+    .frame .live { position: absolute; left: 14px; top: -16px; display: flex; align-items: center; gap: 8px; padding: 5px 14px 5px 12px; border-radius: 99px;
+      background: #fff; color: #12101c; font-weight: 800; font-size: 15px; letter-spacing: .08em; box-shadow: 0 6px 18px rgba(0,0,0,.35);
+      opacity: 0; transform: translateY(6px) scale(.9); transition: opacity .35s ease, transform .5s cubic-bezier(.2,1.5,.4,1); }
+    .frame .live i { width: 9px; height: 9px; border-radius: 50%; background: #23c26b; box-shadow: 0 0 0 0 rgba(35,194,107,.6); animation: ping 1.4s infinite; }
+    .frame.b .live { top: auto; bottom: -16px; }
+    .settled .frame .live { opacity: 1; transform: none; transition-delay: .05s; }
+
+    /* --- etiqueta REPETICIÓN --- */
+    .badge { position: absolute; top: 100px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+    .badge.l { left: 70px; } .badge.r { right: 70px; align-items: flex-end; }
+    .badge .tag { display: flex; align-items: center; gap: 14px; padding: 10px 26px 8px 20px; background: rgba(12,10,22,.78); backdrop-filter: blur(6px);
+      border-left: 5px solid var(--accent); font-family: 'Bebas Neue', Poppins, sans-serif; font-size: 52px; letter-spacing: .12em; line-height: 1;
+      clip-path: inset(0 100% 0 0); transition: clip-path .7s var(--ease); }
+    .badge.r .tag { border-left: 0; border-right: 5px solid var(--accent); }
+    .badge .tag i { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); animation: ping 1.4s infinite; box-shadow: 0 0 0 0 rgba(255,77,94,.6); }
+    .badge .reason { padding: 6px 18px; background: rgba(255,255,255,.92); color: #14111f; font-weight: 700; font-size: 22px; align-self: flex-start;
+      clip-path: inset(0 100% 0 0); transition: clip-path .6s var(--ease) .18s; }
+    .badge.r .reason { align-self: flex-end; }
+    .badge .reason:empty { display: none; }
+    .on .badge .tag, .on .badge .reason { clip-path: inset(0 0 0 0); }
+    @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(255,77,94,.55); } 70% { box-shadow: 0 0 0 12px rgba(255,77,94,0); } 100% { box-shadow: 0 0 0 0 rgba(255,77,94,0); } }
+
+    /* --- progreso --- */
+    .progress { position: absolute; left: 0; right: 0; bottom: 70px; height: 4px; background: rgba(255,255,255,.12); opacity: 0; transition: opacity .4s; }
+    .progress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #ffb36b); box-shadow: 0 0 12px var(--accent); }
+    .on .progress { opacity: 1; }
+    .pip-b .progress { bottom: auto; top: 70px; }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="demo-layer" id="demo-replay"><div class="orb"></div></div>
+    <div class="demo-layer" id="demo-game"><div class="orb"></div></div>
+    <div class="vignette"></div>
+    <div class="bars"></div>
+    <div class="sweep" id="sweep"></div>
+    <div class="frame full" id="frame"><span class="live"><i></i>EN DIRECTO</span></div>
+    <div class="badge l" id="badge"><div class="tag"><i></i><span id="label">REPETICIÓN</span></div><div class="reason" id="reason"></div></div>
+    <div class="progress" id="progress"><div id="bar"></div></div>
+  </div>
+  <script type="module" src="/replay.js"></script>
+</body>
+</html>

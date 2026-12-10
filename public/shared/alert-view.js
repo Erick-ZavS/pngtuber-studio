@@ -8,7 +8,8 @@ export { playSound, playMusic };
 
 export const PLATFORM = {
   twitch: { label: 'Twitch', color: '#9146ff' },
-  kick: { label: 'Kick', color: '#53fc18' }
+  kick: { label: 'Kick', color: '#53fc18' },
+  dota2: { label: 'Dota 2', color: '#c23c2a' }
 };
 
 // ---------------- iconos incluidos (SVG con degradados; se animan con CSS) ----------------
@@ -22,9 +23,11 @@ const ICONS = {
   rocket: (g, a, b) => `<path fill="${b}" d="M24 46c-4 6-4 12-4 14 4-1 9-3 12-8zm16 0c4 6 4 12 4 14-4-1-9-3-12-8z"/><path fill="url(#${g})" d="M32 3c12 9 15 24 11 43H21C17 27 20 12 32 3z"/><circle cx="32" cy="24" r="6" fill="#fff" opacity=".85"/><circle cx="32" cy="24" r="3.5" fill="${b}"/><path fill="#ffb347" d="M26 47h12l-6 14z"/>`,
   crown: (g, a, b) => `<path fill="url(#${g})" d="M6 20l14 12 12-22 12 22 14-12-6 32H12z"/><rect x="12" y="50" width="40" height="7" rx="2" fill="url(#${g})"/><circle cx="32" cy="38" r="4.5" fill="${b}"/><circle cx="19" cy="41" r="3" fill="#fff" opacity=".7"/><circle cx="45" cy="41" r="3" fill="#fff" opacity=".7"/>`,
   sparkle: (g, a, b) => `<path fill="url(#${g})" d="M28 4c2 14 6 20 20 22-14 2-18 8-20 22-2-14-6-20-20-22 14-2 18-8 20-22z"/><path fill="${b}" d="M50 36c1 7 3 10 10 11-7 1-9 4-10 11-1-7-3-10-10-11 7-1 9-4 10-11z"/>`,
+  sword: (g, a, b) => `<path fill="url(#${g})" d="M50 4h10v10L28 46l-10-10z"/><path fill="#fff" opacity=".4" d="M52 6h6L30 40l-3-3z"/><path fill="${b}" d="M12 34l18 18-5 5-6-6-9 9-5-5 9-9-6-6z"/>`,
+  skull: (g, a, b) => `<path fill="url(#${g})" d="M32 4C17 4 7 14 7 28c0 8 4 14 9 18v10h32V46c5-4 9-10 9-18C57 14 47 4 32 4z"/><circle cx="22" cy="30" r="7" fill="#1b1530"/><circle cx="42" cy="30" r="7" fill="#1b1530"/><path fill="#1b1530" d="M29 42h6l-3-6z"/><path fill="${b}" opacity=".8" d="M22 50h4v6h-4zm8 0h4v6h-4zm8 0h4v6h-4z"/>`,
   trophy: (g, a, b) => `<path fill="none" stroke="url(#${g})" stroke-width="5" d="M16 14H6c0 12 6 18 14 18M48 14h10c0 12-6 18-14 18"/><path fill="url(#${g})" d="M14 6h36v14c0 12-8 20-18 20S14 32 14 20z"/><rect x="28" y="38" width="8" height="10" fill="url(#${g})"/><rect x="18" y="48" width="28" height="9" rx="2" fill="${b}"/>`
 };
-const TYPE_ICON = { follow: 'heart', sub: 'star', gift: 'gift', cheer: 'coin', raid: 'rocket', redeem: 'sparkle' };
+const TYPE_ICON = { follow: 'heart', sub: 'star', gift: 'gift', cheer: 'coin', raid: 'rocket', redeem: 'sparkle', dota_kill: 'sword', dota_firstblood: 'sword', dota_roshan: 'skull', dota_match: 'trophy' };
 let gradSeq = 0;
 
 export function iconName(v, alert) {

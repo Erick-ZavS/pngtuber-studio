@@ -89,7 +89,7 @@ export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
     if (!chat?.tts.enabled) { n.className = 'status-line'; n.textContent = 'Apagada: activa «Leer el chat en voz alta» para que lea los mensajes nuevos.'; }
     else if (!players) { n.className = 'status-line bad'; n.textContent = 'Activada, pero no hay ninguna fuente /tts.html abierta: añádela a OBS (abajo).'; }
     else if (players > 1) { n.className = 'status-line bad'; n.textContent = `Hay ${players} fuentes /tts.html abiertas: cada mensaje sonará ${players} veces. Deja solo una.`; }
-    else { n.className = 'status-line ok'; n.textContent = 'Leyendo el chat. Necesita el chat conectado (Pantalla de moderadores → Chat en vivo, o Kick).'; }
+    else { n.className = 'status-line ok'; n.textContent = 'Leyendo el chat. Necesita el chat conectado (Conexiones → Twitch → «Chat de Twitch», o Kick).'; }
   }
   $('#vc-test').onclick = run(async () => {
     await api('POST', '/api/chat-tts/test', { text: $('#vc-test-text').value });
