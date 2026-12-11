@@ -1,5 +1,5 @@
 // Panel · Botonera: botones grandes que cambian de escena, censuran, muestran fuentes o silencian audios en OBS.
-import { BUTTON_TEMPLATES } from '/shared/defaults.js';
+import { BUTTON_TEMPLATES } from '/features/buttons/config.js';
 
 const ACTIONS = {
   scene: 'Cambiar a una escena',

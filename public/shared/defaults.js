@@ -56,7 +56,6 @@ export const DEFAULT_CONFIG = {
   replay: null, // normalizeReplay()
   goals: null,  // normalizeGoals()
   stream: null, // normalizeStream()
-  buttons: null, // normalizeButtons()
   videos: null,  // normalizeVideos()
   shoutout: null // normalizeShoutout()
 };
@@ -538,7 +537,7 @@ export function normalizeAvatar(a) {
 // Una escena junta varios avatares (el tuyo y los de Discord) en un mismo lienzo para OBS.
 export const SCENE_SIZES = [[1920, 1080], [1280, 720], [1080, 1920], [1080, 1080]];
 
-const num = (v, def, min, max) => {
+export const num = (v, def, min, max) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 };
@@ -738,7 +737,7 @@ export const DEFAULT_ALERTS = {
 };
 
 const pick = (v, list, def) => (list.includes(v) ? v : def);
-const color = (v, def) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : def);
+export const color = (v, def) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : def);
 
 export function normalizeAlertVariant(v, d, isBase) {
   const o = fillDefaults(structuredClone(isObj(v) ? v : {}), d);
@@ -1133,42 +1132,6 @@ export function normalizeStream(s = {}) {
   };
 }
 
-// ---------------- Botonera (OBS) ----------------
-// Botones grandes que hacen algo en OBS: cambiar de escena, mostrar u ocultar una fuente,
-// activar un filtro (censura) o silenciar un audio. Opcionalmente se deshacen solos pasados X segundos.
-export const BUTTON_ACTIONS = ['scene', 'source', 'filter', 'mute'];
-export const BUTTON_TEMPLATES = [
-  { name: 'Ya vuelvo', emoji: '☕', color: '#7c6cff', action: 'scene', target: '', returnSec: 0 },
-  { name: 'Censura', emoji: '🙈', color: '#ff5d6c', action: 'filter', target: '', filter: '', mode: 'on', returnSec: 5 },
-  { name: 'Empezando', emoji: '🎬', color: '#2fbf71', action: 'scene', target: '', returnSec: 0 },
-  { name: 'Juego', emoji: '🎮', color: '#3aa0ff', action: 'scene', target: '', returnSec: 0 },
-  { name: 'Silenciar mic', emoji: '🔇', color: '#ffb020', action: 'mute', target: '', mode: 'toggle', returnSec: 0 },
-  { name: 'Final', emoji: '👋', color: '#ff7ac6', action: 'scene', target: '', returnSec: 0 }
-];
-export function normalizeButton(b = {}) {
-  const o = isObj(b) ? b : {};
-  const action = BUTTON_ACTIONS.includes(o.action) ? o.action : 'scene';
-  return {
-    id: /^[\w-]{1,20}$/.test(String(o.id || '')) ? String(o.id) : uid(),
-    name: String(o.name || '').trim().slice(0, 30) || 'Botón',
-    emoji: String(o.emoji ?? '⭐').slice(0, 8),
-    color: color(o.color, '#7c6cff'),
-    action,
-    scene: String(o.scene ?? '').slice(0, 200),   // escena (de la fuente, para «source»)
-    target: String(o.target ?? '').slice(0, 200), // escena a la que cambiar, fuente o audio
-    filter: String(o.filter ?? '').slice(0, 200), // filtro de la fuente (acción «filter»)
-    mode: ['toggle', 'on', 'off'].includes(o.mode) ? o.mode : 'toggle', // mostrar / ocultar / alternar
-    returnSec: Math.round(num(o.returnSec, 0, 0, 3600)) // 0 = se queda así
-  };
-}
-export function normalizeButtons(b = {}) {
-  const o = isObj(b) ? b : {};
-  return {
-    items: (Array.isArray(o.items) ? o.items : []).slice(0, 40).map(normalizeButton),
-    size: ['s', 'm', 'l'].includes(o.size) ? o.size : 'm',
-    confirmScenes: !!o.confirmScenes // pedir confirmación antes de cambiar de escena
-  };
-}
 export const isGameCategory = (category, list) => {
   const c = fold(category);
   if (!c) return false;

@@ -15,8 +15,8 @@ import { Goals } from './src/goals.js';
 import { lyricsFor } from './src/lyrics.js';
 import { StreamStatus } from './src/stream-status.js';
 import { StreamInfo } from './src/stream-info.js';
-import { ButtonDeck } from './src/buttons.js';
-import { normalizeStream, normalizeStreamPreset, normalizeButtons, normalizeVideos, normalizeShoutout } from './public/shared/defaults.js';
+import { loadFeatures, configSections, mountFeatureFiles, registerFeatures } from './src/features.js';
+import { normalizeStream, normalizeStreamPreset, normalizeVideos, normalizeShoutout } from './public/shared/defaults.js';
 import { Videos, Shoutout } from './src/videos.js';
 import { DiscordBridge } from './src/discord.js';
 import { ObsBridge } from './src/obs.js';
@@ -38,6 +38,7 @@ import { classify, groupByFolder, unzip, IMG } from './src/avatar-pack.js';
 import os from 'node:os';
 import { newAvatar, normalizeAvatar, uid, isObj, newScene, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeWheel, MAX_WHEELS, parseDuration, MAX_TIMER_SEC, throwForReward, sampleAlert, ALERT_TYPES, MASCOT_GESTURES, normalizeGames, sameReward, normalizeReplay, normalizeCommands } from './public/shared/defaults.js';
 import { SAMPLES } from './public/shared/samples.js';
+import * as configHelpers from './public/shared/defaults.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 // Los datos viven fuera de la carpeta de la app (ver src/data-dir.js): actualizar o descomprimir
@@ -52,7 +53,9 @@ const PORT = Number(process.env.PORT) || 7474;
 const HOST = '127.0.0.1'; // solo accesible desde este PC
 const BASE_URL = `http://localhost:${PORT}`;
 
-const store = new Store(DATA);
+// Features en su propia carpeta (features/<nombre>/), que se cargan solas: ver features/README.md.
+const features = await loadFeatures(path.join(ROOT, 'features'), configHelpers);
+const store = new Store(DATA, configSections(features));
 const cfg = () => store.config;
 
 // Primer inicio: añadir los personajes de ejemplo para poder probar al momento.
@@ -87,6 +90,7 @@ const app = express();
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(ROOT, 'public'), { extensions: ['html'] }));
 app.use('/uploads', express.static(UPLOADS, { maxAge: '1h' }));
+mountFeatureFiles(app, features);
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -360,21 +364,6 @@ app.post('/api/obs/add-source', wrap(async req => {
   return { ok: true, name, ...r };
 }));
 app.post('/api/obs/refresh', wrap(async () => ({ count: await obs.refreshSources(BASE_URL) })));
-
-// ---- Botonera (escenas, fuentes, filtros y audios de OBS) ----
-const deck = new ButtonDeck({ obs, cfg: () => cfg().buttons, broadcast });
-app.get('/api/buttons/obs', wrap(() => deck.layout()));
-app.get('/api/buttons/state', wrap(() => deck.state()));
-app.put('/api/buttons', wrap(req => {
-  if (!isObj(req.body)) throw new Error('Datos inválidos.');
-  cfg().buttons = normalizeButtons(req.body);
-  configChanged();
-  deck.refreshSoon();
-  return cfg().buttons;
-}));
-app.post('/api/buttons/:id/press', wrap(req => deck.press(req.params.id)));
-// Stream Deck, macros…: GET /api/trigger/button/<id>
-app.get('/api/trigger/button/:id', wrap(req => deck.press(req.params.id)));
 
 // ---- Alertas (Twitch / Kick) ----
 const alertHistory = []; // últimas alertas, la más reciente primero
@@ -1498,6 +1487,14 @@ app.get('/api/version', wrap(async req => {
   };
 }));
 
+// ---- Features (features/<nombre>/server.js) ----
+// Se registran al final, cuando ya existe todo lo que pueden necesitar.
+const featureHooks = registerFeatures(features, {
+  app, wrap, upload, cfg, configChanged, broadcast,
+  obs, twitch, kick, twitchChat, chatFeatures, discord, store,
+  helpers: configHelpers, dataDir: DATA, baseUrl: BASE_URL
+});
+
 // ---- WebSocket ----
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
@@ -1522,7 +1519,6 @@ function snapshot() {
     alertHistory,
     alertsPaused,
     alertsState: alertsState(),
-    buttonsState: deck.state(),
     chatStatus: twitchChat.status,
     streamStatus: streamStatus.summary(),
     chatLog: chatFeatures.log.slice(-30),
@@ -1542,7 +1538,8 @@ function snapshot() {
     modRelayStatus: modRelay.status,
     modsOnline: [...new Set([...modConns.values()].map(c => c.name))],
     ttsAvailable: tts.available,
-    version: VERSION
+    version: VERSION,
+    ...featureHooks.snapshot()
   };
 }
 
@@ -1626,6 +1623,7 @@ server.listen(PORT, HOST, async () => {
   if (cfg().twitch.autoConnect && cfg().twitch.auth) twitch.connect(cfg().twitch.auth).catch(e => console.warn('[twitch]', e.message));
   connectTwitchChat();
   connectModRelay();
+  featureHooks.start();
   if (cfg().kick.autoConnect && cfg().kick.channel) kick.connect(cfg().kick.channel).catch(e => console.warn('[kick]', e.message)).finally(connectKickRelay);
 });
 
@@ -1642,6 +1640,7 @@ server.on('error', err => {
 });
 
 const shutdown = async () => {
+  featureHooks.stop();
   store.flush();
   await discord.logout().catch(() => {});
   twitch.disconnect();
