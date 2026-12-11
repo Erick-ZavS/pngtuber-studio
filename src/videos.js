@@ -22,6 +22,10 @@ const twitchSecs = d => { // «1h2m3s» → segundos
   const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(String(d || ''));
   return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
 };
+// Etiquetas de contenido de Twitch, en palabras (para explicar por qué un shoutout sale sin clip).
+const LABEL_NAMES = { MatureGame: 'juego para adultos', ProfanityVulgarity: 'lenguaje fuerte', SexualThemes: 'temas sexuales', DrugsIntoxication: 'drogas o alcohol',
+  Gambling: 'apuestas', ViolentGraphic: 'violencia explícita', DebatedSocialIssuesAndPolitics: 'política o temas polémicos' };
+const labelText = ids => [...new Set((ids || []).map(id => LABEL_NAMES[id] || id))].join(', ');
 const kickSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
 const MAX_HISTORY = 50;
 // Los canales de Twitch con etiquetas de contenido (juego para adultos, lenguaje, apuestas…) muestran en el
@@ -293,15 +297,22 @@ export class Shoutout {
     }
     const text = c.message.replace(/\{name\}/g, info.name).replace(/\{game\}/g, info.game || 'algo genial').replace(/\{url\}/g, info.url).replace(/\{user\}/g, by || '').replace(/\{login\}/g, info.login);
     if (text.trim()) this.deps.reply(platform, text);
-    if (!this.deps.videosCfg().enabled) return { ok: true, ...info, clip: false };
+    if (!this.deps.videosCfg().enabled) {
+      const reason = 'Videos en pantalla está apagado (Interacción → Videos y shoutouts): solo se anuncia en el chat.';
+      this.deps.notice(`Shoutout a ${info.name} sin clip: ${reason}`);
+      return { ok: true, name: info.name, clip: false, reason };
+    }
     const card = { name: info.name, avatar: info.avatar, game: info.game, url: info.url.replace(/^https:\/\//, ''), platform: info.platform, raid };
     const clip = c.playClip ? this.pickClip(info) : null;
-    if (c.playClip && !clip && !(info.mature && c.mature !== 'clip')) this.deps.notice(`${info.name} no tiene clips ni videos públicos en ${info.platform === 'kick' ? 'Kick' : 'Twitch'}: sale solo la tarjeta.`);
-    if (c.playClip && info.mature && c.mature !== 'clip') this.deps.notice(`${info.name} tiene el canal marcado para adultos: sale solo la tarjeta (el clip de Twitch pediría confirmar con un clic).`);
+    let reason = '';
+    if (!c.playClip) reason = 'Tienes desactivado poner un clip en los shoutouts.';
+    else if (!clip && info.mature && c.mature !== 'clip') reason = `Twitch marca el canal de ${info.name} con «${labelText(info.labels)}», así que su clip pediría confirmar con un clic y en OBS se quedaría parado. Si quieres el clip igual, cambia «Canales de Twitch para adultos» a «Poner el clip igual».`;
+    else if (!clip) reason = `${info.name} no tiene clips ni videos públicos en ${info.platform === 'kick' ? 'Kick' : 'Twitch'}.`;
+    if (reason) this.deps.notice(`Shoutout a ${info.name} sin clip: ${reason}`);
     const base = { id: uid(), so: card, by, start: 0, channel: info.name, platform: info.platform, startedAt: 0, maxSec: c.clipMaxSec };
     if (clip) this.deps.videos.push({ ...base, ...clip }, true);
     else this.deps.videos.push({ ...base, kind: 'card', title: `¡Sigan a ${info.name}!`, duration: 8 }, true);
-    return { ok: true, name: info.name, clip: !!clip };
+    return { ok: true, name: info.name, clip: !!clip, reason };
   }
 
   pickClip(info) {
@@ -320,7 +331,8 @@ export class Shoutout {
     const u = (await tw.helix('GET', `/users?login=${login}`)).data?.[0];
     if (!u) return null;
     const ch = (await tw.helix('GET', `/channels?broadcaster_id=${u.id}`).catch(() => ({}))).data?.[0] || {};
-    const mature = (ch.content_classification_labels || []).length > 0;
+    const labels = ch.content_classification_labels || [];
+    const mature = labels.length > 0;
     let clips = [];
     // Canal para adultos: el reproductor de Twitch pediría confirmar; se pone solo la tarjeta (salvo que elijas lo contrario).
     if (c.playClip && !(mature && c.mature !== 'clip')) {
@@ -333,7 +345,7 @@ export class Shoutout {
       // Sin ningún clip: un trozo de su último video (resumen o directo guardado), si lo hay.
       if (!clips.length) clips = await this.twitchVodClips(u.id, c);
     }
-    return { platform: 'twitch', key: `t:${u.login}`, login: u.login, name: u.display_name || u.login, avatar: u.profile_image_url || '', game: ch.game_name || '', url: `https://twitch.tv/${u.login}`, clips, mature };
+    return { platform: 'twitch', key: `t:${u.login}`, login: u.login, name: u.display_name || u.login, avatar: u.profile_image_url || '', game: ch.game_name || '', url: `https://twitch.tv/${u.login}`, clips, mature, labels };
   }
 
   // Trozos de los últimos videos del canal (primero resúmenes, luego directos guardados) para cuando no tiene clips.
