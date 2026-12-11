@@ -8,8 +8,56 @@ const VARS = [
 ];
 const WHO = { all: 'Todos', subs: 'Subs, VIP y mods', mods: 'Solo mods' };
 
+const WHO_SHORT = { all: 'Todos', subs: 'Subs, VIP y mods', mods: 'Solo mods', broadcaster: 'Solo tú' };
+
 export function createCommandsUi({ api, toast, run, esc, debounce }) {
   const $ = s => document.querySelector(s);
+  // ---------- todos los comandos (de cada función) y «!comandos» ----------
+  let catalog = [], help = { enabled: true, command: '!comandos', cooldownSec: 30, extra: '' };
+  const saveHelp = debounce(() => api('PUT', '/api/chat', { help }).catch(e => toast(e.message, true)), 500);
+  const loadCatalog = () => api('GET', '/api/commands/catalog').then(c => { catalog = c; renderCatalog(); }).catch(() => {});
+  function renderCatalog() {
+    const groups = new Map();
+    for (const c of catalog) { if (!groups.has(c.group)) groups.set(c.group, []); groups.get(c.group).push(c); }
+    $('#cat-list').innerHTML = [...groups].map(([g, list]) => `<div class="cat-group"><h4>${esc(g)}</h4>${list.map(c => `<div class="cat-row${c.on ? '' : ' off'}">
+        <code>${esc(c.cmd)}</code><span class="d" title="${esc(c.desc)}">${esc(c.desc)}</span><span class="pill">${esc(WHO_SHORT[c.who] || '')}</span>
+        <a data-page="${esc(c.page)}">Configurar</a></div>`).join('')}</div>`).join('') || '<p class="small muted">Cargando…</p>';
+    helpPreview();
+  }
+  $('#cat-list').addEventListener('click', e => {
+    const a = e.target.closest('[data-page]');
+    if (!a) return;
+    if (a.dataset.page === 'commands') { localStorage.setItem('sub:page-commands', 'own'); document.querySelector('#page-commands .subtabs [data-sub="own"]')?.click(); return; }
+    document.querySelector(`.tab[data-tab="${CSS.escape(a.dataset.page)}"]`)?.click();
+  });
+  $('#cat-refresh').onclick = loadCatalog;
+  function helpPreview() {
+    const names = [...new Set(catalog.filter(c => c.on && c.who === 'all' && c.cmd !== help.command).map(c => c.cmd.split(' ')[0]))];
+    $('#hp-preview').innerHTML = `<b>Espectador:</b> ${esc(help.command)}<br><b>Bot:</b> ${names.length ? esc(`📜 Comandos: ${names.join(' · ')}${help.extra ? ` — ${help.extra}` : ''}`) : '<i class="muted">(no hay comandos para todo el chat)</i>'}`;
+  }
+  const hBinds = [['#hp-enabled', 'enabled', 'check'], ['#hp-command', 'command', 'text'], ['#hp-cooldown', 'cooldownSec', 'num'], ['#hp-extra', 'extra', 'text']];
+  for (const [s, key, kind] of hBinds) {
+    const el = $(s);
+    el.addEventListener(kind === 'check' ? 'change' : 'input', () => {
+      let val = kind === 'check' ? el.checked : kind === 'num' ? Number(el.value) : el.value;
+      if (kind === 'num' && (!Number.isFinite(val) || el.value === '')) return;
+      if (key === 'command') { if (!/^!?[\wáéíóúñ]{1,20}$/i.test(val.trim())) return; val = `!${val.trim().replace(/^!/, '').toLowerCase()}`; }
+      help[key] = val;
+      helpPreview();
+      saveHelp();
+    });
+  }
+  function fillHelp() {
+    for (const [s, key, kind] of hBinds) {
+      const el = $(s);
+      if (document.activeElement === el) continue;
+      if (kind === 'check') el.checked = !!help[key]; else el.value = help[key];
+    }
+    helpPreview();
+  }
+  new MutationObserver(() => { if ($('#page-commands').classList.contains('active')) loadCatalog(); })
+    .observe($('#page-commands'), { attributes: true, attributeFilter: ['class'] });
+
   let list = [], selId = localStorage.getItem('cmdSel') || '', editing = false;
   const save = debounce(() => api('PUT', '/api/commands', { commands: list }).catch(e => toast(e.message, true)), 500);
   const newId = () => `c${Math.random().toString(36).slice(2, 9)}`;
@@ -108,6 +156,11 @@ export function createCommandsUi({ api, toast, run, esc, debounce }) {
   renderExamples();
 
   function onMessage(msg) {
+    if ((msg.type === 'snapshot' || msg.type === 'config') && msg.config?.chat?.help && !saveHelp.pending()) {
+      help = { ...msg.config.chat.help };
+      fillHelp();
+      if ($('#page-commands').classList.contains('active')) loadCatalog();
+    }
     if ((msg.type === 'snapshot' || msg.type === 'config') && msg.config?.chat && !save.pending()) {
       list = structuredClone(msg.config.chat.commands || []);
       if (!sel()) selId = list[0]?.id || '';

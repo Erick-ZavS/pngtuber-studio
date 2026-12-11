@@ -16,7 +16,8 @@ import { lyricsFor } from './src/lyrics.js';
 import { StreamStatus } from './src/stream-status.js';
 import { StreamInfo } from './src/stream-info.js';
 import { ButtonDeck } from './src/buttons.js';
-import { normalizeStream, normalizeStreamPreset, normalizeButtons } from './public/shared/defaults.js';
+import { normalizeStream, normalizeStreamPreset, normalizeButtons, normalizeVideos, normalizeShoutout } from './public/shared/defaults.js';
+import { Videos, Shoutout } from './src/videos.js';
 import { DiscordBridge } from './src/discord.js';
 import { ObsBridge } from './src/obs.js';
 import { TwitchBridge } from './src/twitch.js';
@@ -313,6 +314,10 @@ app.post('/api/obs/add-source', wrap(async req => {
     name = 'Onda - Left 4 Dead 2';
     url = `${BASE_URL}/l4d2.html`;
     w = 300; h = 120; audio = true;
+  } else if (kind === 'videos') {
+    name = 'Onda - Videos';
+    url = `${BASE_URL}/video.html`;
+    w = 1920; h = 1080; audio = true;
   } else if (kind === 'goals') {
     name = 'Onda - Metas';
     url = `${BASE_URL}/goals.html`;
@@ -386,6 +391,8 @@ const alertsState = () => ({ paused: alertsPaused, omitUntil: alertsOmitUntil > 
 function pushAlert(ev, { force = false } = {}) {
   // Las donaciones, subs y seguidores reales suman a las metas (aunque la alerta esté apagada).
   if (!force) goals.onAlert(ev);
+  // Raid: shoutout automático con un clip del canal que llega (si está activado).
+  if (ev.type === 'raid' && !force) shoutout.onRaid(ev);
   // Un canje de puntos cuyo nombre coincide con un lanzamiento: se lanza al avatar.
   if (ev.type === 'redeem' && !force && fireThrowForRedeem(ev) && cfg().throws.hideAlert) return null;
   // «Forzar pelea»: la presentación de la pelea ya hace de aviso.
@@ -823,6 +830,121 @@ function reply(platform, text) {
   // Kick: responder en el chat necesita la API oficial con inicio de sesión; de momento solo se lee.
 }
 const music = new MusicBot({ cfg: () => cfg().music, reply });
+
+// ---- Videos en pantalla y shoutouts (!so) ----
+const videos = new Videos({ cfg: () => cfg().videos, twitch });
+const videosNotice = text => broadcast({ type: 'videosNotice', text });
+videos.on('state', st => { broadcast({ type: 'videos', state: st }); videosToMods(); });
+videos.on('notice', videosNotice);
+const shoutout = new Shoutout({ cfg: () => cfg().shoutout, videosCfg: () => cfg().videos, twitch, videos, reply, notice: videosNotice });
+app.put('/api/videos', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().videos = normalizeVideos({ ...cfg().videos, ...req.body });
+  configChanged();
+  videosToMods();
+  return cfg().videos;
+}));
+app.post('/api/videos/:action', wrap(req => videoAction(req.params.action, req.body || {}, 'Streamer')));
+function videoAction(action, b, by) {
+  switch (action) {
+    case 'add': return videos.add(b.url, by);
+    case 'skip': return videos.skip();
+    case 'clear': return videos.clear();
+    case 'remove': return videos.remove(String(b.id || ''));
+    case 'ended': return videos.ended(String(b.id || ''));
+    case 'error': return videos.failed(String(b.id || ''), String(b.text || ''));
+    case 'duration': return videos.duration(String(b.id || ''), Number(b.seconds));
+  }
+  throw new Error('Acción inválida.');
+}
+app.get('/api/videos', wrap(() => videos.state()));
+// Stream Deck: GET /api/trigger/video/skip · /api/trigger/video/clear
+app.get('/api/trigger/video/:action', wrap(req => {
+  if (!['skip', 'clear'].includes(req.params.action)) throw new Error('Acción inválida.');
+  return videoAction(req.params.action, {}, 'Stream Deck');
+}));
+app.put('/api/shoutout', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().shoutout = normalizeShoutout({ ...cfg().shoutout, ...req.body });
+  configChanged();
+  return cfg().shoutout;
+}));
+// Shoutout a mano desde el panel (o Stream Deck: GET /api/trigger/shoutout/<canal>)
+app.post('/api/shoutout', wrap(req => shoutout.run({ name: req.body?.name, platform: req.body?.platform === 'kick' ? 'kick' : 'twitch', by: 'Panel' })));
+app.get('/api/trigger/shoutout/:name', wrap(req => shoutout.run({ name: req.params.name, platform: req.query.platform === 'kick' ? 'kick' : 'twitch', by: 'Stream Deck' })));
+// Moderadores: poner videos desde su pantalla (si lo permites).
+const isVideoMsg = m => m?.a === 'video';
+function videoModAct(msg, remote, who) {
+  const v = cfg().videos;
+  if (remote && !v.mods) throw new Error('El streamer no permite a los moderadores poner videos.');
+  const action = String(msg.action || '');
+  if (!['add', 'skip', 'remove', 'clear'].includes(action)) throw new Error('Acción inválida.');
+  return videoAction(action, { url: msg.url, id: msg.id }, who);
+}
+function videosPayload() {
+  const v = cfg().videos;
+  return { type: 'videos', allowed: v.mods && v.enabled, enabled: v.enabled, state: videos.state() };
+}
+function videosToMods() {
+  if (!modConns.size) return;
+  const p = videosPayload();
+  for (const conn of modConns.keys()) modRelay.send(conn, p);
+}
+
+// ---- Lista de comandos (página Comandos y «!comandos») ----
+// who: all = todo el chat · subs = subs, VIP y mods · mods = tú y tus moderadores
+function commandCatalog() {
+  const c = cfg(), out = [];
+  const add = (group, page, cmd, desc, who, on) => out.push({ group, page, cmd, desc, who, on: !!on });
+  const mu = c.music, chatOn = c.chat.enabled;
+  add('Comandos', 'commands', c.chat.help.command, 'Lista de comandos que puede usar el chat', 'all', chatOn && c.chat.help.enabled);
+  for (const x of c.chat.commands) add('Comandos propios', 'commands', x.command, x.response.slice(0, 90), x.who, chatOn && x.enabled);
+  add('Música', 'music', `${mu.request} canción`, 'Pide una canción de YouTube', mu.who, chatOn && mu.enabled);
+  add('Música', 'music', mu.skip, 'Salta la canción (o vota para saltarla)', 'all', chatOn && mu.enabled);
+  add('Música', 'music', mu.queue, 'Muestra la cola de canciones', 'all', chatOn && mu.enabled);
+  add('Música', 'music', mu.song, 'Dice qué canción suena', 'all', chatOn && mu.enabled);
+  add('Música', 'music', mu.remove, 'Quita tu última canción pedida', 'all', chatOn && mu.enabled);
+  add('Música', 'music', mu.pause, 'Pausa o reanuda la música', mu.pauseWho, chatOn && mu.enabled);
+  add('Música', 'music', mu.resume, 'Reanuda la música', mu.pauseWho, chatOn && mu.enabled);
+  add('Mascota', 'mascot', `${c.chat.mascot.command} gesto`, 'La mascota hace un gesto (baila, salta, ríe…)', 'all', chatOn && c.chat.mascot.enabled);
+  const f = c.games.fight;
+  add('Juegos', 'games', `${f.command} @nombre`, 'Reta a alguien (o a alguien al azar) a una pelea', 'all', chatOn && f.enabled && f.chatChallenge);
+  add('Juegos', 'games', f.statsCommand, 'Tus victorias en las peleas', 'all', chatOn && f.enabled);
+  const so = c.shoutout;
+  add('Videos', 'videos', `${so.command} canal`, 'Shoutout con un clip al azar del canal', 'mods', chatOn && so.enabled);
+  const d = c.games.dota2, dOn = chatOn && d.enabled && d.chat;
+  add('Dota 2', 'dota2', d.kdaCommand, 'Asesinatos, muertes y asistencias de la partida', 'all', dOn);
+  add('Dota 2', 'dota2', d.heroCommand, 'Con qué héroe juega', 'all', dOn);
+  add('Dota 2', 'dota2', d.scoreCommand, 'Marcador de la partida', 'all', dOn);
+  add('Dota 2', 'dota2', d.statsCommand, 'Resumen de la semana', 'all', dOn && d.stats);
+  add('Dota 2', 'dota2', d.heroWheel.command, 'Ruleta de héroes', d.heroWheel.who, dOn);
+  const st = c.stream;
+  add('Directo', 'streaminfo', `${st.titleCommand} texto`, 'Cambia el título del directo', 'mods', chatOn && st.chatCommands);
+  add('Directo', 'streaminfo', `${st.gameCommand} categoría`, 'Cambia la categoría del directo', 'mods', chatOn && st.chatCommands);
+  add('Alertas', 'alerts', '!alertas pausa|sigue|saltar', 'Controla la cola de alertas', 'mods', chatOn && c.alerts.controlCommand);
+  return out;
+}
+app.get('/api/commands/catalog', wrap(() => commandCatalog()));
+// «!comandos»: los comandos que puede usar todo el mundo, en uno o dos mensajes (Twitch corta a 500 caracteres).
+let helpAt = 0;
+function helpCommand(command, args, m) {
+  const h = cfg().chat.help;
+  if (!h.enabled || command !== h.command) return false;
+  const boss = m.roles?.broadcaster || m.roles?.mod;
+  if (!boss && Date.now() - helpAt < h.cooldownSec * 1000) return true;
+  helpAt = Date.now();
+  const names = [...new Set(commandCatalog().filter(x => x.on && x.who === 'all' && x.cmd !== h.command).map(x => x.cmd.split(' ')[0]))];
+  if (!names.length) { reply(m.platform, '📜 Ahora mismo no hay comandos para el chat.'); return true; }
+  const msgs = [];
+  let line = '📜 Comandos: ';
+  for (const n of names) {
+    if ((line + n).length > 440) { msgs.push(line.replace(/ · $/, '')); line = '📜 Más: '; }
+    line += `${n} · `;
+  }
+  msgs.push(line.replace(/ · $/, '') + (h.extra ? ` — ${h.extra}` : ''));
+  msgs.slice(0, 3).forEach((t, i) => setTimeout(() => reply(m.platform, t), i * 1200));
+  return true;
+}
 // Letra de una canción de la cola (o la que suena): GET /api/music/lyrics?id=<id de la cola>
 app.get('/api/music/lyrics', wrap(async req => {
   const s = music.state(), id = String(req.query.id || '');
@@ -907,7 +1029,7 @@ const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatT
   }
 });
 // Comandos de otros módulos (cada uno devuelve true si el comando era suyo).
-chatFeatures.deps.handlers = [(c, a, m) => streamInfo.onCommand(c, a, m), alertsChatCommand];
+chatFeatures.deps.handlers = [(c, a, m) => streamInfo.onCommand(c, a, m), alertsChatCommand, (c, a, m) => shoutout.onCommand(c, a, m), helpCommand];
 music.on('state', st => broadcast({ type: 'music', state: st }));
 music.on('notice', text => broadcast({ type: 'musicNotice', text }));
 twitchChat.on('status', s => broadcast({ type: 'chatStatus', status: s }));
@@ -1208,7 +1330,7 @@ board.on('change', items => {
   for (const [conn, st] of modConns) sendBoardRemote(conn, st);
 });
 modRelay.on('status', s => broadcast({ type: 'modRelayStatus', status: s }));
-modRelay.on('message', (conn, msg) => {
+modRelay.on('message', async (conn, msg) => {
   if (msg.a === 'leave') { if (modConns.delete(conn)) modsOnline(); return; }
   if (msg.a === 'join') return;
   const user = cfg().chat.mods.users.find(u => sameToken(u.token, msg.t));
@@ -1229,10 +1351,12 @@ modRelay.on('message', (conn, msg) => {
     modRelay.send(conn, info);
     sendBoardRemote(conn, st);
     modRelay.send(conn, wheelsPayload());
+    modRelay.send(conn, videosPayload());
     return;
   }
   try {
     if (isWheelMsg(msg)) wheelModAct(msg, true, user.name);
+    else if (isVideoMsg(msg)) await videoModAct(msg, true, user.name);
     else board.act(msg, user.name);
     modRelay.send(conn, { type: 'ok', ref: msg.ref });
   } catch (e) {
@@ -1284,7 +1408,7 @@ app.delete('/api/mods/:id', wrap(req => {
   dropRevoked();
 }));
 app.get('/api/board/info', wrap(() => boardInfo('Streamer')));
-app.post('/api/board', wrap(req => (isWheelMsg(req.body) ? wheelModAct(req.body, false) : board.act(req.body, 'Streamer'))));
+app.post('/api/board', wrap(req => (isWheelMsg(req.body) ? wheelModAct(req.body, false) : isVideoMsg(req.body) ? videoModAct(req.body, false, 'Streamer') : board.act(req.body, 'Streamer'))));
 
 // ---- Música ----
 app.put('/api/music', wrap(req => {
@@ -1403,6 +1527,7 @@ function snapshot() {
     streamStatus: streamStatus.summary(),
     chatLog: chatFeatures.log.slice(-30),
     music: music.state(),
+    videos: videos.state(),
     board: board.items,
     pinned,
     ttsPlayers: chatTts.players,

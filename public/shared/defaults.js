@@ -56,7 +56,9 @@ export const DEFAULT_CONFIG = {
   replay: null, // normalizeReplay()
   goals: null,  // normalizeGoals()
   stream: null, // normalizeStream()
-  buttons: null // normalizeButtons()
+  buttons: null, // normalizeButtons()
+  videos: null,  // normalizeVideos()
+  shoutout: null // normalizeShoutout()
 };
 
 // ---------------- Chat y pantalla de moderadores ----------------
@@ -84,6 +86,8 @@ export const DEFAULT_CHAT = {
   box: null, // normalizeChatBox()
   // Comando para que el chat pida gestos a la mascota: «!mascota baila».
   mascot: { enabled: true, command: '!mascota', cooldownSec: 4 },
+  // «!comandos»: responde con la lista de comandos que puede usar todo el mundo.
+  help: { enabled: true, command: '!comandos', cooldownSec: 30, extra: '' },
   // Comandos propios: «!redes» → «Sígueme en…». Ver normalizeCommands().
   commands: null
 };
@@ -241,6 +245,12 @@ export function normalizeChat(c = {}) {
       enabled: o.mascot.enabled !== false,
       command: cleanCommand(o.mascot.command, '!mascota'),
       cooldownSec: Math.round(num(o.mascot.cooldownSec, 4, 0, 120))
+    },
+    help: {
+      enabled: o.help.enabled !== false,
+      command: cleanCommand(o.help.command, '!comandos'),
+      cooldownSec: Math.round(num(o.help.cooldownSec, 30, 0, 600)),
+      extra: String(o.help.extra ?? '').slice(0, 150) // texto al final («Más info en !discord»)
     },
     commands: normalizeCommands(c?.commands)
   };
@@ -1204,4 +1214,106 @@ export function normalizeReplay(r = {}) {
       roshan: !!o.dota.roshan
     }
   };
+}
+
+// ---------------- Videos en pantalla y shoutouts (!so) ----------------
+// Videos: pegas un enlace (YouTube, Twitch, Kick, TikTok o un .mp4) y sale en /video.html.
+// Shoutout: «!so canal» (o al recibir una raid) pone un clip al azar de ese canal con su tarjeta.
+export const VIDEO_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
+export const VIDEO_FRAMES = ['rounded', 'glass', 'neon', 'tv', 'none'];
+export const SHOUTOUT_WHO = ['mods', 'broadcaster'];
+export const DEFAULT_VIDEOS = {
+  enabled: true,
+  position: 'mc', width: 1100, offsetX: 0, offsetY: 0,
+  frame: 'rounded', showInfo: true,
+  volume: 0.8,
+  maxSec: 180,  // corta los videos largos (0 = enteros)
+  mods: true    // tus moderadores pueden poner videos desde su pantalla
+};
+export const DEFAULT_SHOUTOUT = {
+  enabled: true,
+  command: '!so',
+  who: 'mods',          // mods = tú y tus moderadores · broadcaster = solo tú
+  onRaid: true,         // al recibir una raid se hace solo
+  raidMin: 1,           // con al menos N espectadores
+  raidDelaySec: 8,      // espera a que termine la alerta de la raid
+  playClip: true,       // pone un clip al azar del canal (si no, solo la tarjeta)
+  clipMaxSec: 60,
+  recentDays: 0,        // 0 = clips de siempre · N = solo de los últimos N días
+  cooldownSec: 10,
+  message: '📣 ¡Pasen a seguir a {name}! La última vez estaba jugando {game} → {url}'
+};
+export function normalizeVideos(v = {}) {
+  const o = fillDefaults(structuredClone(isObj(v) ? v : {}), structuredClone(DEFAULT_VIDEOS));
+  return {
+    enabled: o.enabled !== false,
+    position: VIDEO_POSITIONS.includes(o.position) ? o.position : 'mc',
+    width: Math.round(num(o.width, 1100, 320, 1920)),
+    offsetX: Math.round(num(o.offsetX, 0, -900, 900)),
+    offsetY: Math.round(num(o.offsetY, 0, -500, 500)),
+    frame: VIDEO_FRAMES.includes(o.frame) ? o.frame : 'rounded',
+    showInfo: o.showInfo !== false,
+    volume: num(o.volume, 0.8, 0, 1),
+    maxSec: Math.round(num(o.maxSec, 180, 0, 3600)),
+    mods: o.mods !== false
+  };
+}
+export function normalizeShoutout(s = {}) {
+  const o = fillDefaults(structuredClone(isObj(s) ? s : {}), structuredClone(DEFAULT_SHOUTOUT));
+  return {
+    enabled: o.enabled !== false,
+    command: cleanCommand(o.command, '!so'),
+    who: SHOUTOUT_WHO.includes(o.who) ? o.who : 'mods',
+    onRaid: o.onRaid !== false,
+    raidMin: Math.round(num(o.raidMin, 1, 0, 100000)),
+    raidDelaySec: Math.round(num(o.raidDelaySec, 8, 0, 120)),
+    playClip: o.playClip !== false,
+    clipMaxSec: Math.round(num(o.clipMaxSec, 60, 5, 300)),
+    recentDays: Math.round(num(o.recentDays, 0, 0, 3650)),
+    cooldownSec: Math.round(num(o.cooldownSec, 10, 0, 600)),
+    message: String(o.message ?? '').slice(0, 300)
+  };
+}
+// Enlace de video → { kind, ... } (sin pedir nada a internet). null si no se reconoce.
+export function parseVideoUrl(raw) {
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(String(raw).trim()) ? String(raw).trim() : `https://${String(raw).trim()}`); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|mobile)\./, '');
+  const seg = u.pathname.split('/').filter(Boolean);
+  const secs = t => { // 90 · 1m30s · 1h2m3s
+    if (!t) return 0;
+    if (/^\d+$/.test(t)) return Number(t);
+    const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(t);
+    return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+  };
+  const ytId = s => (/^[\w-]{11}$/.test(s || '') ? s : '');
+  if (host === 'youtu.be') { const id = ytId(seg[0]); return id ? { kind: 'youtube', id, start: secs(u.searchParams.get('t')) } : null; }
+  if (host === 'youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
+    const id = ytId(u.searchParams.get('v')) || (['shorts', 'live', 'embed', 'v'].includes(seg[0]) ? ytId(seg[1]) : '');
+    return id ? { kind: 'youtube', id, start: secs(u.searchParams.get('t') || u.searchParams.get('start')), vertical: seg[0] === 'shorts' } : null;
+  }
+  if (host === 'clips.twitch.tv') return /^[\w-]{3,120}$/.test(seg[0] || '') && seg[0] !== 'embed' ? { kind: 'twitch-clip', id: seg[0] } : (u.searchParams.get('clip') ? { kind: 'twitch-clip', id: u.searchParams.get('clip') } : null);
+  if (host === 'twitch.tv') {
+    if (seg[0] === 'videos' && /^\d+$/.test(seg[1] || '')) return { kind: 'twitch-vod', id: seg[1], start: secs(u.searchParams.get('t')) };
+    if (seg[1] === 'clip' && /^[\w-]{3,120}$/.test(seg[2] || '')) return { kind: 'twitch-clip', id: seg[2], channel: seg[0].toLowerCase() };
+    if (seg.length === 1 && /^\w{2,25}$/.test(seg[0])) return { kind: 'twitch-live', id: seg[0].toLowerCase(), channel: seg[0].toLowerCase() };
+    return null;
+  }
+  if (host === 'kick.com') {
+    const clip = u.searchParams.get('clip') || (seg[1] === 'clips' ? seg[2] : '');
+    if (clip && /^clip_[\w]+$/i.test(clip)) return { kind: 'kick-clip', id: clip, channel: (seg[0] || '').toLowerCase() };
+    if (seg[1] === 'videos' && /^[\w-]{8,}$/.test(seg[2] || '')) return { kind: 'kick-vod', id: seg[2], channel: seg[0].toLowerCase() };
+    if (seg[0] === 'video' && /^[\w-]{8,}$/.test(seg[1] || '')) return { kind: 'kick-vod', id: seg[1] };
+    return null;
+  }
+  if (host === 'tiktok.com') {
+    const i = seg.indexOf('video');
+    if (i >= 0 && /^\d{5,25}$/.test(seg[i + 1] || '')) return { kind: 'tiktok', id: seg[i + 1], channel: (seg[0] || '').replace(/^@/, '') };
+    if (seg[0] === 't' && seg[1]) return { kind: 'tiktok-short', url: u.href };
+    if (seg[0] === 'player' && /^\d{5,25}$/.test(seg[2] || '')) return { kind: 'tiktok', id: seg[2] };
+    return null;
+  }
+  if (host === 'vm.tiktok.com' || host === 'vt.tiktok.com') return seg[0] ? { kind: 'tiktok-short', url: u.href } : null;
+  if (/\.(mp4|webm|m3u8|mov)$/i.test(u.pathname)) return { kind: 'file', url: u.href, hls: /\.m3u8$/i.test(u.pathname) };
+  return null;
 }

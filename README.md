@@ -149,7 +149,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - Cada moderador tiene su propio enlace. Si le quitas o le cambias el enlace, pierde el acceso al momento.
 - Para que entren desde fuera de tu PC hace falta el [receptor en internet](relay/README.md) (el mismo de Kick; si ya lo tenías, vuelve a publicarlo con `npx wrangler deploy` para añadir esta función). El receptor solo reenvía; tu app comprueba cada enlace.
 - **Racha de emotes**: si varias personas mandan el mismo emote seguido en el chat aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti. Cuenta cada emote y emoji de un mensaje (por ejemplo «😂😂😂» suma 3), con un máximo por mensaje que eliges. Eliges en qué lado de la pantalla sale y su tamaño (pestaña Chat → Racha de emotes).
-- La página de los moderadores está ordenada en tres secciones: **Añadir** (textos, stickers, emotes e imágenes), **Ruletas** y **Contador**. Su vista previa muestra también la ruleta (girando igual que en el stream) y el contador donde salen en pantalla.
+- La página de los moderadores está ordenada en cuatro secciones: **Añadir** (textos, stickers, emotes e imágenes), **Ruletas**, **Contador** y **Videos**. Su vista previa muestra también la ruleta (girando igual que en el stream) y el contador donde salen en pantalla.
 - **Ruletas para moderadores**: si lo permites (Interacción → Moderadores), tus moderadores pueden mostrar, girar y ocultar las ruletas, manejar el contador de tiempo y **crear sus propias ruletas** (se guardan con su nombre, «creada por…»). Hay que volver a publicar el receptor en internet (`npx wrangler deploy` en la carpeta `relay`) para que les aparezca.
 
 **Música** (fuente de navegador `/music.html`, con «Controlar audio mediante OBS»)
@@ -160,6 +160,24 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - Tarjeta elegante «sonando ahora» con miniatura, título y progreso: eliges en el panel su posición (esquinas, lados, arriba o abajo al centro) y su tamaño. `?widget=0` deja solo el audio y `/music.html?audio=0` muestra solo la tarjeta (para ponerla en otra escena).
 - Si la música está en pausa más de 1 minuto, la tarjeta se desvanece; vuelve al reanudar.
 - El bot responde en el chat de Twitch. Si ya habías iniciado sesión antes de esta versión, vuelve a iniciar sesión en Conexiones → Twitch para darle el permiso de chat. En Kick solo se lee el chat.
+
+**Videos en pantalla** (pestaña Interacción → Videos y shoutouts, fuente de navegador `/video.html` con «Controlar audio mediante OBS», 1920×1080)
+- Pega un enlace y sale en el stream: **YouTube** (también Shorts), **Twitch** (clips, videos y directos), **Kick** (clips y videos), **TikTok** (también enlaces cortos `vm.tiktok.com`) o un archivo `.mp4`/`.webm`/`.m3u8`. Si ya hay uno, se pone en la cola.
+- Posición, ancho, 5 marcos (Redondeado, Cristal, Neón, Tele o sin marco), volumen, título y canal debajo, y un máximo de segundos por video para cortar los largos.
+- **Tus moderadores también pueden poner videos** desde su pantalla (sección 🎬 Videos), ver la cola, quitar y saltar. Se puede desactivar. Hay que volver a publicar el receptor (`npx wrangler deploy` en la carpeta `relay`) para que les aparezca.
+- El volumen se aplica a YouTube, Kick y archivos; los reproductores de Twitch y TikTok no dejan cambiarlo (usa el volumen de la fuente en OBS).
+
+**Shoutout** (`!so canal`, en la misma pestaña)
+- Como el `!so` de otras extensiones: pone un **clip al azar** del canal con una tarjeta «¡Sigan a…!» (foto, nombre y lo último que jugó) y lo anuncia en el chat. No repite los últimos clips del mismo canal.
+- Por defecto solo lo pueden usar **tú y tus moderadores** (o solo tú). Con espera entre usos, máximo de segundos por clip y la opción de usar solo clips recientes.
+- **Al recibir una raid** se hace solo (se puede desactivar), con un mínimo de espectadores y una espera para que salga después de la alerta.
+- Los clips de Twitch necesitan tu sesión en Conexiones → Twitch. Si el canal no está en Twitch (o el comando viene de Kick) se busca en Kick.
+- También desde el panel o el Stream Deck: `/api/trigger/shoutout/<canal>`.
+
+**Comandos** (pestaña Chat → Comandos)
+- **Todos los comandos**: la lista de los comandos de cada función (música, mascota, peleas, shoutout, Dota 2, título, alertas y los tuyos), quién puede usarlos y si están encendidos.
+- **`!comandos`** responde en el chat con todos los comandos que puede usar cualquiera (los de mods no salen). Nombre, espera y un texto final se pueden cambiar.
+- **Comandos propios** (`!redes`, `!dado`…) con su respuesta, variables, contador y quién puede usarlos.
 
 **Ruleta** (pestaña Interacción → Ruleta, fuente de navegador `/wheel.html`, 1920×1080)
 - Guarda varias ruletas (por ejemplo «¿Qué jugamos?» o «Reto del stream»), cada una con hasta 24 opciones, su color y su **peso**: una opción con más peso ocupa un trozo más grande y sale más.
@@ -214,6 +232,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 | Contador de tiempo | `/api/trigger/timer/<add, set, pause, resume, toggle o stop>?t=5m` (`t` acepta `90` = 90 s, `1:30:00`, `10m`, `-1m`) |
 | Voz del chat | `/tts.html` (solo audio) · mascota: `/overlay.html?avatar=<id>` (sin globo: `&bubble=0`; pasear o no: `&roam=1` / `&roam=0`) |
 | Chat en pantalla | `/chat.html` (opcional `?style=` glass, bubbles, neon, minimal, retro o sticker, `?pos=bl`, `?max=8`, `?hide=30`) |
+| Videos y shoutouts | `/video.html` · control: `/api/trigger/video/skip`, `/api/trigger/video/clear`, `/api/trigger/shoutout/<canal>` |
 | Metas | `/goals.html` (opcional `?id=<meta>`, `?sound=0`) · control: `/api/trigger/goal/<meta>/add?n=5` |
 | Peleas | `/games.html` (opcional `?pos=` bl, bc o br, `?scale=1.2`, `?sound=0`) |
 | Alertas | `/alerts.html` (opcional `?types=follow,sub`, `?mute=1`) |

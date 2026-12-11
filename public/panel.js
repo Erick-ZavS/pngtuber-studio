@@ -11,6 +11,7 @@ import { createVoiceUi } from '/panel-voice.js';
 import { createChatBoxUi } from '/panel-chatbox.js';
 import { createGamesUi } from '/panel-games.js';
 import { createGoalsUi } from '/panel-goals.js';
+import { createVideosUi } from '/panel-videos.js';
 import { createReplayUi } from '/panel-replay.js';
 import { createCommandsUi } from '/panel-commands.js';
 import { createStreamInfoUi } from '/panel-streaminfo.js';
@@ -93,6 +94,7 @@ const commandsUi = createCommandsUi({ api, toast, run, esc, debounce });
 const streamInfoUi = createStreamInfoUi({ api, toast, run, esc, debounce });
 const deckUi = createDeckUi({ api, toast, run, esc, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const l4d2Ui = createL4d2Ui({ api, toast, run, esc, copy, debounce, uploadFile, editAvatar, obsConnected: () => obsStatus.state === 'connected' });
+const videosUi = createVideosUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const goalsUi = createGoalsUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const chatBoxUi = createChatBoxUi({ api, toast, run, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
@@ -118,7 +120,8 @@ const PAGE_INFO = {
   l4d2: 'Sonidos, música y caras del avatar cuando mueres, aparece el Tank o despiertas a la Witch en Left 4 Dead 2.',
   streaminfo: 'Cambia el título, la categoría y las etiquetas de tu directo en Twitch, o guárdalos en perfiles.',
   deck: 'Botones para cambiar de escena, censurar, mostrar imágenes o silenciar audios en OBS.',
-  commands: 'Comandos propios para el chat («!redes», «!dado»…) con la respuesta que quieras.',
+  commands: 'Todos los comandos del chat, «!comandos» y tus comandos propios («!redes», «!dado»…).',
+  videos: 'Pon videos de YouTube, Twitch, Kick o TikTok en el stream pegando el enlace, y shoutouts con clips (!so).',
   discord: 'El bot que detecta quién habla en tu canal de voz.',
   obs: 'Conecta OBS para crear y recargar las fuentes por ti.',
   twitch: 'Tu canal de Twitch para alertas, chat y puntos.',
@@ -208,6 +211,7 @@ const ws = connect(msg => {
   chatBoxUi.onMessage(msg);
   gamesUi.onMessage(msg);
   goalsUi.onMessage(msg);
+  videosUi.onMessage(msg);
   replayUi.onMessage(msg);
   commandsUi.onMessage(msg);
   streamInfoUi.onMessage(msg);
