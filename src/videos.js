@@ -284,11 +284,19 @@ export class Shoutout {
       if (info) break;
     }
     if (!info) throw new Error(why || `No encontré el canal «${login}» en Twitch ni en Kick.`);
+    // Sin clips en esa plataforma (p. ej. una cuenta vieja de Twitch con el mismo nombre que un streamer de Kick):
+    // si en la otra hay un canal con ese nombre y con clips, se usa ese.
+    if (c.playClip && !info.clips?.length) {
+      const other = info.platform === 'twitch' ? 'kick' : 'twitch';
+      const alt = await (other === 'twitch' ? this.twitchInfo(login, c) : this.kickInfo(login)).catch(() => null);
+      if (alt?.clips?.length) info = alt;
+    }
     const text = c.message.replace(/\{name\}/g, info.name).replace(/\{game\}/g, info.game || 'algo genial').replace(/\{url\}/g, info.url).replace(/\{user\}/g, by || '').replace(/\{login\}/g, info.login);
     if (text.trim()) this.deps.reply(platform, text);
     if (!this.deps.videosCfg().enabled) return { ok: true, ...info, clip: false };
     const card = { name: info.name, avatar: info.avatar, game: info.game, url: info.url.replace(/^https:\/\//, ''), platform: info.platform, raid };
     const clip = c.playClip ? this.pickClip(info) : null;
+    if (c.playClip && !clip && !(info.mature && c.mature !== 'clip')) this.deps.notice(`${info.name} no tiene clips ni videos públicos en ${info.platform === 'kick' ? 'Kick' : 'Twitch'}: sale solo la tarjeta.`);
     if (c.playClip && info.mature && c.mature !== 'clip') this.deps.notice(`${info.name} tiene el canal marcado para adultos: sale solo la tarjeta (el clip de Twitch pediría confirmar con un clic).`);
     const base = { id: uid(), so: card, by, start: 0, channel: info.name, platform: info.platform, startedAt: 0, maxSec: c.clipMaxSec };
     if (clip) this.deps.videos.push({ ...base, ...clip }, true);
@@ -317,10 +325,29 @@ export class Shoutout {
     // Canal para adultos: el reproductor de Twitch pediría confirmar; se pone solo la tarjeta (salvo que elijas lo contrario).
     if (c.playClip && !(mature && c.mature !== 'clip')) {
       const since = c.recentDays ? `&started_at=${new Date(Date.now() - c.recentDays * 86400000).toISOString()}` : '';
-      clips = ((await tw.helix('GET', `/clips?broadcaster_id=${u.id}&first=50${since}`).catch(() => ({}))).data || [])
+      const getClips = async q => ((await tw.helix('GET', `/clips?broadcaster_id=${u.id}&first=50${q}`).catch(() => ({}))).data || [])
         .map(x => ({ ref: x.id, item: { kind: 'twitch-clip', clip: x.id, title: x.title, thumb: x.thumbnail_url, duration: Math.ceil(x.duration || 0) } }));
+      clips = await getClips(since);
+      // Si no hay clips de los últimos días, se usan los de siempre antes que dejar solo la tarjeta.
+      if (!clips.length && since) clips = await getClips('');
+      // Sin ningún clip: un trozo de su último video (resumen o directo guardado), si lo hay.
+      if (!clips.length) clips = await this.twitchVodClips(u.id, c);
     }
     return { platform: 'twitch', key: `t:${u.login}`, login: u.login, name: u.display_name || u.login, avatar: u.profile_image_url || '', game: ch.game_name || '', url: `https://twitch.tv/${u.login}`, clips, mature };
+  }
+
+  // Trozos de los últimos videos del canal (primero resúmenes, luego directos guardados) para cuando no tiene clips.
+  async twitchVodClips(userId, c) {
+    const tw = this.deps.twitch, len = Math.min(c.clipMaxSec || 60, 45);
+    for (const type of ['highlight', 'archive', 'upload']) {
+      const vids = ((await tw.helix('GET', `/videos?user_id=${userId}&first=5&type=${type}`).catch(() => ({}))).data || [])
+        .map(v => ({ v, sec: twitchSecs(v.duration) })).filter(x => x.sec >= 20 && x.v.viewable !== 'private');
+      if (vids.length) return vids.map(({ v, sec }) => {
+        const start = sec > len * 2 ? Math.floor(Math.random() * (sec - len - 10)) + 5 : 0;
+        return { ref: `v${v.id}`, item: { kind: 'twitch-vod', vod: v.id, start, title: v.title || 'Video de Twitch', thumb: String(v.thumbnail_url || '').replace('%{width}', '640').replace('%{height}', '360'), duration: sec, maxSec: len } };
+      });
+    }
+    return [];
   }
 
   async kickInfo(login) {
