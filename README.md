@@ -130,6 +130,8 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 
 **Seguidores, KICKs y canjes de Kick**: Kick solo los envía a una dirección pública. Para eso está el **receptor gratuito en Cloudflare** de la carpeta [`relay/`](relay/README.md): lo instala una persona y sus amigos solo pegan la URL y la clave.
 
+**Tu cuenta de Kick** (Conexiones → Kick, con el receptor configurado): pulsa **Iniciar sesión con Kick** para cambiar el **título y la categoría** de Kick desde la pestaña *Título y categoría* (sola o junto con Twitch: «Aplicar en Twitch / Kick»), usar `!titulo` y `!juego` desde el chat de Kick y que el bot **responda en el chat de Kick** (`!comandos`, `!so`, música…). Al elegir la categoría de Twitch se busca sola la de Kick con el mismo nombre.
+
 **Metas** (pestaña Alertas → Metas, fuente de navegador `/goals.html` con «Controlar audio mediante OBS», 1920×1080)
 - Barras de meta que se llenan solas con los **bits** de Twitch y los **KICKs** de Kick (juntos o por separado), con **subs** o con **seguidores**. Las alertas de prueba no cuentan.
 - **Metas personalizadas**: no suman ninguna donación; las llenas tú a mano (+1, +10, una cantidad, restar o fijar), por ejemplo «100 flexiones» o «$50 para el micro».
@@ -159,11 +161,13 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - Canciones bloqueadas: algunos autores (sobre todo los videos oficiales de discográficas) no permiten reproducirlos fuera de YouTube, y eso no se puede saltar con el reproductor oficial. Al buscar, Onda Studio descarta esos videos y elige otra versión de la canción; si aun así YouTube la bloquea al reproducir, prueba sola con otra versión (hasta 3) y, si ninguna sirve, pasa a la siguiente y avisa.
 - Tarjeta elegante «sonando ahora» con miniatura, título y progreso: eliges en el panel su posición (esquinas, lados, arriba o abajo al centro) y su tamaño. `?widget=0` deja solo el audio y `/music.html?audio=0` muestra solo la tarjeta (para ponerla en otra escena).
 - Si la música está en pausa más de 1 minuto, la tarjeta se desvanece; vuelve al reanudar.
-- El bot responde en el chat de Twitch. Si ya habías iniciado sesión antes de esta versión, vuelve a iniciar sesión en Conexiones → Twitch para darle el permiso de chat. En Kick solo se lee el chat.
+- El bot responde en el chat de Twitch. Si ya habías iniciado sesión antes de esta versión, vuelve a iniciar sesión en Conexiones → Twitch para darle el permiso de chat. En Kick responde si inicias sesión en **Conexiones → Kick → Tu cuenta de Kick** (necesita el receptor).
 
 **Videos en pantalla** (pestaña Interacción → Videos y shoutouts, fuente de navegador `/video.html` con «Controlar audio mediante OBS», 1920×1080)
 - Pega un enlace y sale en el stream: **YouTube** (también Shorts), **Twitch** (clips, videos y directos), **Kick** (clips y videos), **TikTok** (también enlaces cortos `vm.tiktok.com`) o un archivo `.mp4`/`.webm`/`.m3u8`. Si ya hay uno, se pone en la cola.
 - Posición, ancho, 5 marcos (Redondeado, Cristal, Neón, Tele o sin marco), volumen, título y canal debajo, y un máximo de segundos por video para cortar los largos.
+- Cada video **se reproduce una sola vez** y desaparece (también los Shorts de YouTube y los TikTok, que de otro modo vuelven a empezar).
+- **Historial** «Ya se reprodujeron»: cada video se borra solo pasados 5 minutos (se puede cambiar; 0 = no se borra). Desde ahí se puede abrir en su web o volver a ponerlo.
 - **Tus moderadores también pueden poner videos** desde su pantalla (sección 🎬 Videos), ver la cola, quitar y saltar. Se puede desactivar. Hay que volver a publicar el receptor (`npx wrangler deploy` en la carpeta `relay`) para que les aparezca.
 - El volumen se aplica a YouTube, Kick y archivos; los reproductores de Twitch y TikTok no dejan cambiarlo (usa el volumen de la fuente en OBS).
 
@@ -172,6 +176,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - Por defecto solo lo pueden usar **tú y tus moderadores** (o solo tú). Con espera entre usos, máximo de segundos por clip y la opción de usar solo clips recientes.
 - **Al recibir una raid** se hace solo (se puede desactivar), con un mínimo de espectadores y una espera para que salga después de la alerta.
 - Los clips de Twitch necesitan tu sesión en Conexiones → Twitch. Si el canal no está en Twitch (o el comando viene de Kick) se busca en Kick.
+- La tarjeta sale encima del video sin taparlo: el reproductor de Twitch no arranca solo si algo lo cubre.
 - También desde el panel o el Stream Deck: `/api/trigger/shoutout/<canal>`.
 
 **Comandos** (pestaña Chat → Comandos)

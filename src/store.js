@@ -59,6 +59,7 @@ export class Store {
     delete c.twitch.auth;
     c.kick.hasRelayKey = !!c.kick.relayKey;
     delete c.kick.relayKey;
+    delete c.kick.auth;
     if (c.games?.dota2) delete c.games.dota2.token;
     for (const sec of this.sections) if (typeof sec.toPublic === 'function') c[sec.key] = sec.toPublic(c[sec.key]);
     return c;

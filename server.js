@@ -28,6 +28,7 @@ import { ChatFeatures } from './src/chat-features.js';
 import { ChatTts } from './src/chat-tts.js';
 import { Board } from './src/board.js';
 import { ModRelay } from './src/mod-relay.js';
+import { KickAuth } from './src/kick-auth.js';
 import crypto from 'node:crypto';
 import { MusicBot } from './src/music.js';
 import { Tts, ttsText } from './src/tts.js';
@@ -235,7 +236,7 @@ app.put('/api/settings/:section', wrap(req => {
   const section = req.params.section;
   if (!['mic', 'discord', 'obs', 'twitch', 'kick'].includes(section) || !isObj(req.body)) throw new Error('Sección inválida.');
   const patch = { ...req.body };
-  delete patch.auth; delete patch.login; delete patch.canChat; // la sesión de Twitch solo la cambia el propio inicio de sesión
+  delete patch.auth; delete patch.login; delete patch.canChat; delete patch.canEdit; // las sesiones solo las cambia el propio inicio de sesión
   // Los secretos solo se cambian si llegan con valor.
   if (section === 'discord' && !patch.token) delete patch.token;
   if (section === 'obs' && patch.password === undefined) delete patch.password;
@@ -789,6 +790,32 @@ app.post('/api/kick/connect', wrap(async req => {
   }
 }));
 app.post('/api/kick/disconnect', wrap(() => { kick.disconnect(); kickRelay.disconnect(); }));
+
+const htmlEsc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+// Inicio de sesión con Kick (título, categoría y responder en el chat). Ver src/kick-auth.js.
+const kickAuth = new KickAuth({
+  relay: () => ({ url: cfg().kick.relayUrl, key: cfg().kick.relayKey }),
+  redirectUri: `${BASE_URL}/api/kick/callback`
+});
+kickAuth.restore(cfg().kick.auth);
+kickAuth.on('tokens', auth => {
+  cfg().kick.auth = auth || null;
+  configChanged();
+  broadcast({ type: 'kickAuthStatus', status: kickAuth.publicStatus() });
+});
+app.post('/api/kick/login', wrap(async () => ({ url: await kickAuth.start() })));
+app.post('/api/kick/logout', wrap(() => kickAuth.logout()));
+app.get('/api/kick/status', wrap(() => kickAuth.publicStatus()));
+app.get('/api/kick/callback', async (req, res) => {
+  const page = (ok, text) => res.status(ok ? 200 : 400).type('html').send(`<!doctype html><meta charset="utf-8"><title>Onda Studio · Kick</title>
+<body style="font-family:system-ui,sans-serif;background:#0f1115;color:#e8e8ea;display:grid;place-items:center;height:100vh;margin:0">
+<div style="text-align:center;max-width:460px"><div style="font-size:48px">${ok ? '✅' : '⚠️'}</div><h2>${ok ? 'Sesión de Kick iniciada' : 'No se pudo iniciar sesión'}</h2>
+<p style="color:#a0a3ab">${htmlEsc(text)}</p></div>${ok ? '<script>setTimeout(()=>window.close(),2500)</script>' : ''}</body>`);
+  try {
+    const a = await kickAuth.finish({ code: req.query.code, state: req.query.state, error: req.query.error });
+    page(true, `Conectado como ${a.name || a.slug}. Ya puedes cerrar esta pestaña y volver a Onda Studio.`);
+  } catch (e) { page(false, e.message); }
+});
 // Guardar la URL y la clave del receptor (relay/) y reconectar.
 app.post('/api/kick/relay', wrap(req => {
   const { relayUrl, relayKey } = req.body || {};
@@ -815,8 +842,12 @@ app.use('/tts', express.static(path.join(DATA, 'tts'), { maxAge: '1h' }));
 // ---- Chat de Twitch / Kick ----
 function reply(platform, text) {
   if (platform === 'twitch') return twitchChat.say(text);
+  // Kick: con la sesión de Kick iniciada (permiso chat:write) se responde por la API oficial.
+  if (platform === 'kick' && kickAuth.has('chat:write')) {
+    kickAuth.say(text).catch(e => console.warn('[kick chat]', e.message));
+    return true;
+  }
   return false;
-  // Kick: responder en el chat necesita la API oficial con inicio de sesión; de momento solo se lee.
 }
 const music = new MusicBot({ cfg: () => cfg().music, reply });
 
@@ -830,6 +861,7 @@ app.put('/api/videos', wrap(req => {
   if (!isObj(req.body)) throw new Error('Datos inválidos.');
   cfg().videos = normalizeVideos({ ...cfg().videos, ...req.body });
   configChanged();
+  videos.prune(); videos.changed();
   videosToMods();
   return cfg().videos;
 }));
@@ -843,6 +875,8 @@ function videoAction(action, b, by) {
     case 'ended': return videos.ended(String(b.id || ''));
     case 'error': return videos.failed(String(b.id || ''), String(b.text || ''));
     case 'duration': return videos.duration(String(b.id || ''), Number(b.seconds));
+    case 'replay': return videos.replay(String(b.id || ''));
+    case 'history-clear': return videos.clearHistory();
   }
   throw new Error('Acción inválida.');
 }
@@ -867,7 +901,7 @@ function videoModAct(msg, remote, who) {
   const v = cfg().videos;
   if (remote && !v.mods) throw new Error('El streamer no permite a los moderadores poner videos.');
   const action = String(msg.action || '');
-  if (!['add', 'skip', 'remove', 'clear'].includes(action)) throw new Error('Acción inválida.');
+  if (!['add', 'skip', 'remove', 'clear', 'replay'].includes(action)) throw new Error('Acción inválida.');
   return videoAction(action, { url: msg.url, id: msg.id }, who);
 }
 function videosPayload() {
@@ -985,16 +1019,16 @@ app.post('/api/stream/refresh', wrap(async () => { await streamStatus.poll(); re
 
 // ---- Título y categoría del directo (Twitch) ----
 const streamInfo = new StreamInfo({
-  twitch, cfg: () => cfg().stream, reply,
+  twitch, kickAuth, cfg: () => cfg().stream, reply,
   changed: now => { broadcast({ type: 'streamInfo', info: now }); streamStatus.poll().catch(() => {}); }
 });
-app.get('/api/stream/info', wrap(async () => ({ info: await streamInfo.get(), problem: streamInfo.problem() })));
+app.get('/api/stream/info', wrap(async () => ({ info: await streamInfo.get(), problem: streamInfo.problem(), targets: streamInfo.targets() })));
 app.put('/api/stream/info', wrap(req => streamInfo.apply(isObj(req.body) ? req.body : {})));
-app.get('/api/stream/categories', wrap(req => streamInfo.search(req.query.q)));
+app.get('/api/stream/categories', wrap(req => streamInfo.search(req.query.q, req.query.platform === 'kick' ? 'kick' : 'twitch')));
 app.put('/api/stream/presets', wrap(req => {
   const b = isObj(req.body) ? req.body : {};
   cfg().stream = normalizeStream({ ...cfg().stream, presets: Array.isArray(b.presets) ? b.presets : cfg().stream.presets,
-    ...['chatCommands', 'titleCommand', 'gameCommand'].reduce((o, k) => (k in b ? { ...o, [k]: b[k] } : o), {}) });
+    ...['chatCommands', 'titleCommand', 'gameCommand', 'targets'].reduce((o, k) => (k in b ? { ...o, [k]: b[k] } : o), {}) });
   configChanged();
   return cfg().stream;
 }));
@@ -1516,6 +1550,7 @@ function snapshot() {
     twitchStatus: twitch.publicStatus(),
     kickStatus: kick.status,
     kickRelayStatus: kickRelay.status,
+    kickAuthStatus: kickAuth.publicStatus(),
     alertHistory,
     alertsPaused,
     alertsState: alertsState(),

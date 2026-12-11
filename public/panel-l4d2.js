@@ -139,10 +139,10 @@ export function createL4d2Ui({ api, toast, run, esc, copy, debounce, obsConnecte
     $('#l4-exprs').innerHTML = (!a ? `<p class="small muted">${avatars.length ? 'Elige primero el avatar que reacciona.' : 'Crea primero un avatar en PNGTuber → Avatares.'}</p>` : '')
       + L4D2_EVENTS.map(m => {
         const cur = l4.events[m.key].expr, ex = a?.expressions?.find(e => e.id === cur);
-        const th = (slot, name) => `<button type="button" class="thumb${ex?.[slot] ? ' has' : ''}" data-k="${m.key}" data-slot="${slot}" title="${ex ? `Subir imagen ${name}` : 'Elige o crea primero una expresión'}"${ex?.[slot] ? ` style="background-image:url('${esc(ex[slot])}')"` : ''}${ex ? '' : ' disabled'}>＋<span>${name}</span></button>`;
+        const th = (slot, name) => `<button type="button" class="thumb${ex?.[slot] ? ' has' : ''}" data-k="${m.key}" data-slot="${slot}" title="${ex ? `Subir imagen ${name}` : 'Elige o crea primero una expresión'}"${ex ? '' : ' disabled'}><i${ex?.[slot] ? ` style="background-image:url('${esc(ex[slot])}')"` : ''}>＋</i><span>${name}</span></button>`;
         return `<div class="d2-react${a ? '' : ' disabled'}">
           <div class="lbl">${m.icon} ${esc(m.label)}<small>${m.sticky ? 'hasta que te levantan' : 'unos segundos'}</small></div>
-          <div class="row gap"><select data-k="${m.key}"${a ? '' : ' disabled'}>${exprOpts(a, cur)}</select><button type="button" class="btn sm" data-new="${m.key}"${a ? '' : ' disabled'}>+ Nueva</button></div>
+          <div class="pick"><select data-k="${m.key}"${a ? '' : ' disabled'}>${exprOpts(a, cur)}</select><button type="button" class="btn sm" data-new="${m.key}"${a ? '' : ' disabled'}>+ Nueva</button></div>
           <div class="imgs">${th('idle', 'callado')}${th('talking', 'hablando')}</div>
         </div>`;
       }).join('');

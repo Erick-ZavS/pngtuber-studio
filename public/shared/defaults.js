@@ -46,7 +46,7 @@ export const DEFAULT_CONFIG = {
   discord: { token: '', guildId: '', channelId: '', autoConnect: false, autoJoin: true, shout: true, shoutThreshold: 0.8, shoutHoldMs: 400 },
   obs: { host: '127.0.0.1', port: 4455, password: '', autoConnect: false, width: 800, height: 800 },
   twitch: { clientId: '', auth: null, autoConnect: true },
-  kick: { channel: '', autoConnect: true, relayUrl: '', relayKey: '' },
+  kick: { channel: '', autoConnect: true, relayUrl: '', relayKey: '', auth: null },
   alerts: null, // se rellena con normalizeAlerts()
   chat: null,   // normalizeChat()
   music: null,  // normalizeMusic()
@@ -1116,6 +1116,9 @@ export function normalizeStreamPreset(p = {}) {
     categoryId: /^\d{0,20}$/.test(String(o.categoryId ?? '')) ? String(o.categoryId ?? '') : '',
     categoryName: String(o.categoryName ?? '').slice(0, 100),
     categoryArt: /^https:\/\/[\w./%{}x-]+$/i.test(String(o.categoryArt || '')) ? String(o.categoryArt) : '',
+    kickCategoryId: /^\d{0,20}$/.test(String(o.kickCategoryId ?? '')) ? String(o.kickCategoryId ?? '') : '',
+    kickCategoryName: String(o.kickCategoryName ?? '').slice(0, 100),
+    kickCategoryArt: /^https:\/\/[^\s"'<>]{1,400}$/i.test(String(o.kickCategoryArt || '')) ? String(o.kickCategoryArt) : '',
     tags: cleanTags(o.tags),
     language: STREAM_LANGUAGES.some(([k]) => k === o.language) ? o.language : ''
   };
@@ -1126,6 +1129,7 @@ export function normalizeStream(s = {}) {
     nonGameCategories: String(o.nonGameCategories ?? NON_GAME_CATEGORIES.join(', ')).slice(0, 3000),
     forceGame: ['auto', 'game', 'chat'].includes(o.forceGame) ? o.forceGame : 'auto', // a mano: «estoy jugando» o «estoy charlando»
     presets: (Array.isArray(o.presets) ? o.presets : []).slice(0, 30).map(normalizeStreamPreset),
+    targets: { twitch: o.targets?.twitch !== false, kick: o.targets?.kick !== false }, // «Aplicar en»
     chatCommands: o.chatCommands !== false,               // !titulo y !juego para tus mods
     titleCommand: cleanCommand(o.titleCommand, '!titulo'),
     gameCommand: cleanCommand(o.gameCommand, '!juego')
@@ -1191,6 +1195,7 @@ export const DEFAULT_VIDEOS = {
   frame: 'rounded', showInfo: true,
   volume: 0.8,
   maxSec: 180,  // corta los videos largos (0 = enteros)
+  historyMin: 5, // el historial de videos se borra solo pasados X minutos (0 = no se borra solo)
   mods: true    // tus moderadores pueden poner videos desde su pantalla
 };
 export const DEFAULT_SHOUTOUT = {
@@ -1218,6 +1223,7 @@ export function normalizeVideos(v = {}) {
     showInfo: o.showInfo !== false,
     volume: num(o.volume, 0.8, 0, 1),
     maxSec: Math.round(num(o.maxSec, 180, 0, 3600)),
+    historyMin: Math.round(num(o.historyMin, 5, 0, 1440)),
     mods: o.mods !== false
   };
 }

@@ -37,6 +37,7 @@ export default {
     try {
       if (url.pathname === '/kick/webhook' && request.method === 'POST') return await onWebhook(request, env);
       if (url.pathname === '/ws') return await onConnect(request, env, url);
+      if (url.pathname === '/kick/oauth' && request.method === 'POST') return await onOauth(request, env);
       if (url.pathname === '/mod' || url.pathname === '/mod.html') return modPage();
       const room = /^\/room\/([a-f0-9]{32})$/.exec(url.pathname);
       if (room) return await onRoom(request, env, url, room[1]);
@@ -167,6 +168,32 @@ async function onConnect(request, env, url) {
   const fwd = new Request(request);
   fwd.headers.set('X-Onda-Hello', JSON.stringify({ type: 'hello', channel: channel.slug, broadcasterId: channel.id, ...subs }));
   return stub.fetch(fwd);
+}
+
+// ---------------- inicio de sesión de streamers con Kick ----------------
+// La app local de cada streamer abre la página de Kick y recibe el código en
+// http://localhost:<puerto>/api/kick/callback. El intercambio del código (y la renovación del token)
+// necesita el Client Secret de la app de Kick, que solo vive aquí: la app manda el código con la
+// clave del receptor y recibe el token del propio streamer. El receptor no guarda nada.
+const LOCAL_REDIRECT = /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}\/api\/kick\/callback$/;
+async function onOauth(request, env) {
+  if (!env.RELAY_KEY || !env.KICK_CLIENT_ID || !env.KICK_CLIENT_SECRET) return json({ error: 'El receptor no está configurado.' }, 503);
+  let b;
+  try { b = await request.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
+  if (!(await sameKey(b?.key, env.RELAY_KEY))) return json({ error: 'Clave incorrecta.' }, 401);
+  if (b.grant === 'config') return json({ clientId: env.KICK_CLIENT_ID });
+  const form = { client_id: env.KICK_CLIENT_ID, client_secret: env.KICK_CLIENT_SECRET };
+  if (b.grant === 'code') {
+    const redirect = String(b.redirect_uri || '');
+    if (!LOCAL_REDIRECT.test(redirect)) return json({ error: 'Dirección de retorno inválida.' }, 400);
+    Object.assign(form, { grant_type: 'authorization_code', code: String(b.code || ''), code_verifier: String(b.code_verifier || ''), redirect_uri: redirect });
+  } else if (b.grant === 'refresh') {
+    Object.assign(form, { grant_type: 'refresh_token', refresh_token: String(b.refresh_token || '') });
+  } else return json({ error: 'grant inválido' }, 400);
+  const r = await fetch(`${KICK_ID}/oauth/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) return json({ error: j.error_description || j.message || j.error || `Kick respondió ${r.status}` }, r.status === 400 || r.status === 401 ? 400 : 502);
+  return json({ access_token: j.access_token, refresh_token: j.refresh_token || '', expires_in: j.expires_in, scope: j.scope || '' });
 }
 
 // ---------------- pantalla de moderadores ----------------

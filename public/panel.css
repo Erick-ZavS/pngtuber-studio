@@ -616,18 +616,26 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 ul.tight { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 
 /* ---------- reacciones de Dota 2 ---------- */
-.d2-reacts { display: grid; gap: 8px; }
-.d2-react { display: grid; grid-template-columns: 170px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line-2); }
-.d2-react .lbl { font-weight: 600; font-size: 13.5px; }
+/* Reacciones del avatar (Dota 2 y Left 4 Dead 2): nombre y expresión a la izquierda, las dos
+   imágenes a la derecha. Todo encoge sin salirse de su tarjeta (min-width: 0). */
+.d2-reacts { display: grid; gap: 10px; min-width: 0; }
+.d2-react { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lbl imgs" "pick imgs"; align-items: center; gap: 8px 14px;
+  padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); min-width: 0; }
+.d2-react .lbl { grid-area: lbl; font-weight: 600; font-size: 14px; min-width: 0; }
 .d2-react .lbl small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; }
-.d2-react select { width: 100%; }
-.d2-react .imgs { display: flex; gap: 6px; }
-.d2-react .thumb { width: 42px; height: 42px; border-radius: 9px; border: 1px dashed var(--line-2); background: var(--surface) center / contain no-repeat; cursor: pointer; display: grid; place-items: center; font-size: 15px; color: var(--muted); position: relative; }
-.d2-react .thumb:hover { border-color: var(--accent-line); color: var(--text); }
-.d2-react .thumb.has { border-style: solid; font-size: 0; }
-.d2-react .thumb span { position: absolute; bottom: -15px; left: 0; right: 0; text-align: center; font-size: 9.5px; color: var(--muted); white-space: nowrap; }
+.d2-react .pick { grid-area: pick; display: flex; gap: 6px; min-width: 0; }
+.d2-react .pick select { flex: 1; min-width: 0; width: auto; }
+.d2-react .pick .btn { flex: none; }
+.d2-react .imgs { grid-area: imgs; display: flex; gap: 8px; }
+.d2-react .thumb { display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--muted); font: inherit; }
+.d2-react .thumb i { width: 58px; height: 58px; border-radius: 12px; border: 1.5px dashed var(--line-2); background: var(--surface) center / contain no-repeat;
+  display: grid; place-items: center; font-style: normal; font-size: 18px; transition: border-color .15s, color .15s; }
+.d2-react .thumb:hover:not(:disabled) i { border-color: var(--accent-line); color: var(--text); }
+.d2-react .thumb.has i { border-style: solid; border-color: var(--line-2); font-size: 0; }
+.d2-react .thumb span { font-size: 10.5px; line-height: 1; white-space: nowrap; }
+.d2-react .thumb:disabled { cursor: not-allowed; opacity: .6; }
 .d2-react.disabled { opacity: .55; }
-@media (max-width: 760px) { .d2-react { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .d2-react { grid-template-columns: 1fr; grid-template-areas: "lbl" "pick" "imgs"; } }
 
 /* ---------- comandos propios ---------- */
 .cmd-list { display: grid; gap: 8px; }
@@ -667,6 +675,13 @@ ul.tight { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .si-cat-results button { display: grid; gap: 4px; justify-items: center; padding: 6px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; text-align: center; }
 .si-cat-results button:hover { border-color: var(--accent-line); background: var(--accent-soft); }
 .si-cat-results img { width: 52px; height: 72px; border-radius: 5px; object-fit: cover; }
+.si-cat[hidden], #page-streaminfo label[hidden] { display: none; }
+.si-cat.kick .si-cat-now img, .si-cat.kick .si-cat-results img { width: 72px; height: 54px; object-fit: cover; }
+.si-targets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px 0 4px; }
+label.si-target { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface-2); cursor: pointer; font-size: 13px; }
+.si-target .ic { width: 16px; height: 16px; fill: none; stroke: #a970ff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.si-target.kick .ic { stroke: #53fc18; }
+.si-target:has(input:checked) { border-color: var(--accent-line); background: var(--accent-soft); }
 .si-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--input); cursor: text; }
 .si-tags input { flex: 1; min-width: 140px; border: 0; background: transparent; padding: 4px; }
 .si-tags input:focus { outline: none; box-shadow: none; }
@@ -742,7 +757,7 @@ ul.tight { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .l4-ev.off { opacity: .55; }
 .l4-ev select { flex: 1; min-width: 140px; }
 .l4-music { padding-top: 6px; border-top: 1px dashed var(--line-2); align-items: center; }
-#l4-exprs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+#l4-exprs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
 #l4-tests { row-gap: 6px; }
 
 /* ---- Videos y shoutouts ---- */
@@ -754,6 +769,11 @@ ul.tight { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .vd-row .tx { flex: 1; min-width: 0; display: grid; }
 .vd-row .tx b, .vd-row .tx small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vd-row .tx small { color: var(--muted); }
+.vd-row.hist { opacity: .85; }
+.vd-row.hist:hover { opacity: 1; }
+.vd-hist-head { align-items: center; margin-top: 18px; }
+.vd-hist-head h4 { margin: 0; }
+#vd-hist-clear[hidden] { display: none; }
 .vd-preview { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #0d0b16; }
 .vd-preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 /* ---- Lista de todos los comandos ---- */
@@ -764,3 +784,4 @@ ul.tight { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .cat-row code { font-weight: 700; color: var(--text); }
 .cat-row .d { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat-row a { font-size: 12.5px; color: var(--accent); cursor: pointer; text-decoration: none; }
+#kk-logout[hidden], #page-videos .btn[hidden] { display: none; }
