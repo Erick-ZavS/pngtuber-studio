@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Onda Studio · Left 4 Dead 2</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font: 600 15px/1.4 system-ui, sans-serif; color: #fff; }
+    #unlock { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; background: rgba(10,8,20,.85); cursor: pointer; padding: 20px; }
+    #unlock.show { display: flex; }
+    #unlock b { display: block; font-size: 20px; margin-bottom: 6px; }
+    #now { position: fixed; left: 12px; bottom: 12px; right: 12px; display: none; padding: 8px 12px; border-radius: 10px; background: rgba(10,8,20,.75); }
+    body.debug #now { display: block; }
+  </style>
+</head>
+<body>
+  <div id="unlock"><div><b>🔊 Haz clic para activar el sonido</b>El navegador no deja reproducir sonido hasta que pulses en la página. En OBS no hace falta.</div></div>
+  <div id="now"></div>
+  <script type="module" src="/l4d2.js"></script>
+</body>
+</html>

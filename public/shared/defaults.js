@@ -55,7 +55,8 @@ export const DEFAULT_CONFIG = {
   games: null,  // normalizeGames()
   replay: null, // normalizeReplay()
   goals: null,  // normalizeGoals()
-  stream: null  // normalizeStream()
+  stream: null, // normalizeStream()
+  buttons: null // normalizeButtons()
 };
 
 // ---------------- Chat y pantalla de moderadores ----------------
@@ -442,7 +443,9 @@ export function normalizeWheel(w = {}) {
     .map((x, i) => ({
       label: String(x.label ?? '').trim().slice(0, 40),
       color: color(x.color, WHEEL_COLORS[i % WHEEL_COLORS.length]),
-      weight: Math.round(num(x.weight, 1, 1, 10))
+      weight: Math.round(num(x.weight, 1, 1, 10)),
+      // imagen opcional (p. ej. el retrato de un héroe de Dota 2)
+      ...(/^(https:\/\/[\w.-]+\/[\w./%-]+|\/(uploads|games)\/[\w./-]+)$/.test(String(x.image || '')) ? { image: String(x.image).slice(0, 300) } : {})
     }))
     .filter(x => x.label);
   if (kind === 'time') for (const x of opts) x.seconds = parseDuration(x.label) ?? 0;
@@ -804,6 +807,8 @@ export function normalizeAlerts(a = {}) {
     enabled: o.enabled !== false,
     volume: num(o.volume, 0.8, 0, 1),
     gapMs: num(o.gapMs, 700, 0, 10000),
+    omitInGame: !!o.omitInGame,      // omitir alertas mientras juegas a Dota 2 o Left 4 Dead 2
+    controlCommand: o.controlCommand !== false, // !alertas pausa|sigue|saltar|omitir|vaciar (tú y los mods)
     tts: {
       voice: String(t.voice || '').slice(0, 120),
       rate: num(t.rate, 0, -5, 5),
@@ -891,9 +896,59 @@ export const DEFAULT_GAMES = {
     hud: { position: 'tl', scale: 1, gpm: true, lastHits: true, clock: true },
     predictions: false,        // predicción de Twitch automática por partida
     predictionTitle: '¿Gano esta partida?',
-    predictionWindowSec: 180
+    predictionWindowSec: 180,
+    // Pantalla de victoria o derrota (en la fuente «Onda - Dota 2»): animación o tu propio vídeo.
+    endScreen: { enabled: true, sec: 7, winVideo: '', loseVideo: '', volume: 0.8, sound: true, stats: true },
+    // Ruleta de héroes (se ve en la fuente de la Ruleta). pool vacío = todos los héroes.
+    heroWheel: { pool: [], count: 12, command: '!ruletaheroe', who: 'mods', noRepeat: true },
+    // Estadísticas de tus partidas (se guardan solas al acabar cada partida).
+    stats: true, statsCommand: '!semana'
+  },
+  // Left 4 Dead 2: un script del juego (VScript) avisa de lo que pasa; la app pone sonidos,
+  // música y expresiones del avatar. Cada evento: { sound, volume, music, expr }.
+  l4d2: {
+    enabled: false,
+    avatarId: '',
+    reactSec: 5,
+    volume: 0.8,
+    musicVolume: 0.5,
+    events: null // normalizeL4d2Events()
   }
 };
+// Eventos de Left 4 Dead 2. music: la canción suena en bucle hasta el evento que la para (stop).
+export const L4D2_EVENTS = [
+  { key: 'death', label: 'Mueres', icon: '💀', sticky: true },
+  { key: 'incap', label: 'Te derriban', icon: '🩸', sticky: true },
+  { key: 'revived', label: 'Te levantan', icon: '🙏' },
+  { key: 'pinned', label: 'Te atrapa un infectado especial', icon: '🦎' },
+  { key: 'vomit', label: 'Te vomita un Boomer', icon: '🤢' },
+  { key: 'healed', label: 'Te curan o te curas', icon: '🩹' },
+  { key: 'tank', label: 'Aparece un Tank', icon: '🦍', music: true, stop: ['tankDead', 'win', 'lost', 'round'] },
+  { key: 'tankDead', label: 'Muere el Tank', icon: '🎉' },
+  { key: 'witch', label: 'Despiertas a la Witch', icon: '👩‍🦳' },
+  { key: 'finale', label: 'Empieza el final del mapa', icon: '🚁', music: true, stop: ['win', 'lost', 'round'] },
+  { key: 'safe', label: 'Llegáis al refugio', icon: '🚪' },
+  { key: 'win', label: 'Campaña superada', icon: '🏆' },
+  { key: 'lost', label: 'Todos muertos (misión fallida)', icon: '☠️' },
+  { key: 'round', label: 'Empieza una ronda', icon: '▶️' }
+];
+const L4D2_DEFAULT_SOUND = { death: 'sad', incap: 'heartbeat', revived: 'chime', tank: 'alarm', tankDead: 'fanfare', witch: 'alarm', win: 'epic', lost: 'sad' };
+export function normalizeL4d2Events(ev = {}) {
+  const o = isObj(ev) ? ev : {};
+  const id = v => (/^[\w-]{1,40}$/.test(String(v ?? '')) ? String(v) : '');
+  return Object.fromEntries(L4D2_EVENTS.map(e => {
+    const x = isObj(o[e.key]) ? o[e.key] : {};
+    const sound = x.sound === '' ? '' : okMedia(x.sound) || (GAME_SFX.includes(x.sound) ? x.sound : (x.sound === undefined ? L4D2_DEFAULT_SOUND[e.key] || '' : ''));
+    return [e.key, {
+      enabled: x.enabled !== false,
+      sound,                                   // efecto incluido o /uploads/... ('' = ninguno)
+      music: e.music ? okMedia(x.music) : '',  // canción en bucle (solo Tank y final)
+      expr: id(x.expr)                         // expresión del avatar ('' = no cambiar)
+    }];
+  }));
+}
+// Efectos de sonido incluidos (se sintetizan, no son archivos).
+export const GAME_SFX = ['sad', 'alarm', 'heartbeat', 'tada', 'fanfare', 'epic', 'airhorn', 'boom', 'boing', 'bonk', 'chime', 'bell', 'whoosh', 'splat', 'levelup'];
 export function normalizeGames(g = {}) {
   const o = fillDefaults(structuredClone(isObj(g) ? g : {}), structuredClone(DEFAULT_GAMES));
   const f = o.fight;
@@ -919,7 +974,8 @@ export function normalizeGames(g = {}) {
       darkHumor: !!f.darkHumor,
       blood: !!f.blood
     },
-    dota2: normalizeDota2(o.dota2)
+    dota2: normalizeDota2(o.dota2),
+    l4d2: normalizeL4d2(o.l4d2)
   };
 }
 function normalizeDota2(d) {
@@ -946,7 +1002,35 @@ function normalizeDota2(d) {
     },
     predictions: !!d.predictions,
     predictionTitle: String(d.predictionTitle ?? '').trim().slice(0, 45) || '¿Gano esta partida?',
-    predictionWindowSec: Math.round(num(d.predictionWindowSec, 180, 30, 1800))
+    predictionWindowSec: Math.round(num(d.predictionWindowSec, 180, 30, 1800)),
+    endScreen: {
+      enabled: d.endScreen?.enabled !== false,
+      sec: Math.round(num(d.endScreen?.sec, 7, 3, 30)),
+      winVideo: okMedia(d.endScreen?.winVideo), loseVideo: okMedia(d.endScreen?.loseVideo),
+      volume: num(d.endScreen?.volume, 0.8, 0, 1),
+      sound: d.endScreen?.sound !== false,
+      stats: d.endScreen?.stats !== false
+    },
+    heroWheel: {
+      pool: [...new Set((Array.isArray(d.heroWheel?.pool) ? d.heroWheel.pool : []).map(String).filter(x => /^[a-z_]{2,40}$/.test(x)))].slice(0, 200),
+      count: Math.round(num(d.heroWheel?.count, 12, 4, MAX_WHEEL_OPTIONS)),
+      command: cleanCommand(d.heroWheel?.command, '!ruletaheroe'),
+      who: WHO.includes(d.heroWheel?.who) ? d.heroWheel.who : 'mods',
+      noRepeat: d.heroWheel?.noRepeat !== false
+    },
+    stats: d.stats !== false,
+    statsCommand: cleanCommand(d.statsCommand, '!semana')
+  };
+}
+function normalizeL4d2(l) {
+  const o = isObj(l) ? l : {};
+  return {
+    enabled: !!o.enabled,
+    avatarId: /^[\w-]{1,40}$/.test(String(o.avatarId ?? '')) ? String(o.avatarId) : '',
+    reactSec: Math.round(num(o.reactSec, 5, 1, 60)),
+    volume: num(o.volume, 0.8, 0, 1),
+    musicVolume: num(o.musicVolume, 0.5, 0, 1),
+    events: normalizeL4d2Events(o.events)
   };
 }
 export const sameReward = (a, b) => !!fold(a) && fold(a) === fold(b);
@@ -1003,11 +1087,76 @@ export const NON_GAME_CATEGORIES = ['Just Chatting', 'Charlando', 'IRL', 'Music'
   'Science & Technology', 'Software and Game Development', 'Makers & Crafting', 'Food & Drink', 'Travel & Outdoors', 'Sports', 'Fitness & Health', 'Special Events',
   "I'm Only Sleeping", 'Beauty & Body Art', 'Animals, Aquariums, and Zoos', 'Politics', 'Writing & Reading', 'Co-working & Studying', 'DJs', 'Pools, Hot Tubs & Bikinis',
   'Slots & Casino', 'Podcasts', 'Chess'];
+// Título y categoría del directo (Twitch): perfiles guardados para cambiarlo todo de un clic.
+export const STREAM_LANGUAGES = [['es', 'Español'], ['en', 'Inglés'], ['pt', 'Portugués'], ['fr', 'Francés'], ['de', 'Alemán'], ['it', 'Italiano'], ['ja', 'Japonés'], ['ko', 'Coreano'], ['zh', 'Chino'], ['ru', 'Ruso'], ['other', 'Otro']];
+export function cleanTags(list) {
+  const out = [];
+  for (const t of Array.isArray(list) ? list : String(list || '').split(/[,\s]+/)) {
+    // Twitch: hasta 10 etiquetas, de hasta 25 letras o números (sin espacios ni símbolos)
+    const tag = String(t || '').normalize('NFC').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 25);
+    if (tag && !out.some(x => x.toLowerCase() === tag.toLowerCase())) out.push(tag);
+  }
+  return out.slice(0, 10);
+}
+export function normalizeStreamPreset(p = {}) {
+  const o = isObj(p) ? p : {};
+  return {
+    id: /^[\w-]{1,20}$/.test(String(o.id || '')) ? String(o.id) : uid(),
+    name: String(o.name || '').trim().slice(0, 40) || 'Perfil',
+    title: String(o.title ?? '').slice(0, 140),
+    categoryId: /^\d{0,20}$/.test(String(o.categoryId ?? '')) ? String(o.categoryId ?? '') : '',
+    categoryName: String(o.categoryName ?? '').slice(0, 100),
+    categoryArt: /^https:\/\/[\w./%{}x-]+$/i.test(String(o.categoryArt || '')) ? String(o.categoryArt) : '',
+    tags: cleanTags(o.tags),
+    language: STREAM_LANGUAGES.some(([k]) => k === o.language) ? o.language : ''
+  };
+}
 export function normalizeStream(s = {}) {
   const o = isObj(s) ? s : {};
   return {
     nonGameCategories: String(o.nonGameCategories ?? NON_GAME_CATEGORIES.join(', ')).slice(0, 3000),
-    forceGame: ['auto', 'game', 'chat'].includes(o.forceGame) ? o.forceGame : 'auto' // a mano: «estoy jugando» o «estoy charlando»
+    forceGame: ['auto', 'game', 'chat'].includes(o.forceGame) ? o.forceGame : 'auto', // a mano: «estoy jugando» o «estoy charlando»
+    presets: (Array.isArray(o.presets) ? o.presets : []).slice(0, 30).map(normalizeStreamPreset),
+    chatCommands: o.chatCommands !== false,               // !titulo y !juego para tus mods
+    titleCommand: cleanCommand(o.titleCommand, '!titulo'),
+    gameCommand: cleanCommand(o.gameCommand, '!juego')
+  };
+}
+
+// ---------------- Botonera (OBS) ----------------
+// Botones grandes que hacen algo en OBS: cambiar de escena, mostrar u ocultar una fuente,
+// activar un filtro (censura) o silenciar un audio. Opcionalmente se deshacen solos pasados X segundos.
+export const BUTTON_ACTIONS = ['scene', 'source', 'filter', 'mute'];
+export const BUTTON_TEMPLATES = [
+  { name: 'Ya vuelvo', emoji: '☕', color: '#7c6cff', action: 'scene', target: '', returnSec: 0 },
+  { name: 'Censura', emoji: '🙈', color: '#ff5d6c', action: 'filter', target: '', filter: '', mode: 'on', returnSec: 5 },
+  { name: 'Empezando', emoji: '🎬', color: '#2fbf71', action: 'scene', target: '', returnSec: 0 },
+  { name: 'Juego', emoji: '🎮', color: '#3aa0ff', action: 'scene', target: '', returnSec: 0 },
+  { name: 'Silenciar mic', emoji: '🔇', color: '#ffb020', action: 'mute', target: '', mode: 'toggle', returnSec: 0 },
+  { name: 'Final', emoji: '👋', color: '#ff7ac6', action: 'scene', target: '', returnSec: 0 }
+];
+export function normalizeButton(b = {}) {
+  const o = isObj(b) ? b : {};
+  const action = BUTTON_ACTIONS.includes(o.action) ? o.action : 'scene';
+  return {
+    id: /^[\w-]{1,20}$/.test(String(o.id || '')) ? String(o.id) : uid(),
+    name: String(o.name || '').trim().slice(0, 30) || 'Botón',
+    emoji: String(o.emoji ?? '⭐').slice(0, 8),
+    color: color(o.color, '#7c6cff'),
+    action,
+    scene: String(o.scene ?? '').slice(0, 200),   // escena (de la fuente, para «source»)
+    target: String(o.target ?? '').slice(0, 200), // escena a la que cambiar, fuente o audio
+    filter: String(o.filter ?? '').slice(0, 200), // filtro de la fuente (acción «filter»)
+    mode: ['toggle', 'on', 'off'].includes(o.mode) ? o.mode : 'toggle', // mostrar / ocultar / alternar
+    returnSec: Math.round(num(o.returnSec, 0, 0, 3600)) // 0 = se queda así
+  };
+}
+export function normalizeButtons(b = {}) {
+  const o = isObj(b) ? b : {};
+  return {
+    items: (Array.isArray(o.items) ? o.items : []).slice(0, 40).map(normalizeButton),
+    size: ['s', 'm', 'l'].includes(o.size) ? o.size : 'm',
+    confirmScenes: !!o.confirmScenes // pedir confirmación antes de cambiar de escena
   };
 }
 export const isGameCategory = (category, list) => {

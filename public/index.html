@@ -31,6 +31,9 @@
       <symbol id="i-icons" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></symbol>
       <symbol id="i-games" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a2.6 2.6 0 0 1-4.4 1.3L15 15.5H9l-1.9 1.8a2.6 2.6 0 0 1-4.4-1.3l-.6-3A5 5 0 0 1 7 7z"/><path d="M7.5 10v3M6 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17" cy="12.5" r=".6"/></symbol>
       <symbol id="i-fight" viewBox="0 0 24 24"><path d="M4 20l6-6M14 10l6-6M15 4h5v5"/><path d="M20 20l-6-6M10 10L4 4M9 4H4v5"/></symbol>
+      <symbol id="i-title" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M7 8.5h10M7 12h6M9 20h6"/></symbol>
+      <symbol id="i-deck" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></symbol>
+      <symbol id="i-biohazard" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5a4.5 4.5 0 0 0-1.6 8.7M12 3.5a4.5 4.5 0 0 1 1.6 8.7M4.6 16.3a4.5 4.5 0 0 0 7.4-.1M19.4 16.3a4.5 4.5 0 0 1-7.4-.1"/><path d="M5 20.5h14"/></symbol>
       <symbol id="i-command" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></symbol>
       <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M10.5 9.2v5.6l4.5-2.8z"/></symbol>
       <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M9 8v3M12 7v5M15 8.5v2"/></symbol>
@@ -54,6 +57,10 @@
       <button class="tab" data-feature="pngtuber" data-tab="mic"><svg class="ic"><use href="#i-mic"/></svg><span>Micrófono</span></button>
       <button class="tab local-only" data-feature="pngtuber" data-tab="mascot"><svg class="ic"><use href="#i-mascot"/></svg><span>Mascota</span></button>
 
+      <div class="nav-title local-only">Directo</div>
+      <button class="tab local-only" data-feature="stream" data-tab="streaminfo"><svg class="ic"><use href="#i-title"/></svg><span>Título y categoría</span></button>
+      <button class="tab local-only" data-feature="stream" data-tab="deck"><svg class="ic"><use href="#i-deck"/></svg><span>Botonera</span></button>
+
       <div class="nav-title local-only">Alertas</div>
       <button class="tab local-only" data-feature="alerts" data-tab="alerts"><svg class="ic"><use href="#i-bell"/></svg><span>Editor de alertas</span></button>
       <button class="tab local-only" data-feature="alerts" data-tab="alert-history"><svg class="ic"><use href="#i-history"/></svg><span>Historial</span></button>
@@ -75,6 +82,7 @@
 
       <div class="nav-title local-only">Juegos AAA</div>
       <button class="tab local-only" data-feature="aaa" data-tab="dota2"><svg class="ic"><use href="#i-games"/></svg><span>Dota 2</span></button>
+      <button class="tab local-only" data-feature="aaa" data-tab="l4d2"><svg class="ic"><use href="#i-biohazard"/></svg><span>Left 4 Dead 2</span></button>
 
       <div class="nav-title">Conexiones</div>
       <button class="tab" data-feature="connections" data-tab="discord"><svg class="ic"><use href="#i-discord"/></svg><span>Discord</span></button>
@@ -470,6 +478,24 @@
 
     <!-- ============ ALERTAS ============ -->
     <section class="page" id="page-alerts">
+
+      <div class="card al-ctrl" id="al-ctrl">
+        <div class="row gap wrap">
+          <span class="al-ctrl-state" id="al-ctrl-state">🔔 Las alertas salen normalmente</span>
+          <span class="grow"></span>
+          <button class="btn sm" id="al-pause" title="Las alertas nuevas esperan en la cola hasta que reanudes">⏸ Pausar</button>
+          <button class="btn sm" id="al-skip" title="Quita de la pantalla la alerta que se ve ahora">⏭ Saltar la actual</button>
+          <button class="btn sm" id="al-clear" title="Borra las alertas que estaban esperando su turno">🧹 Vaciar la cola</button>
+          <span class="al-omit">
+            <button class="btn sm" id="al-omit" title="No sale ninguna alerta (siguen sumando a las metas y quedan en el historial)">🔕 Omitir alertas</button>
+            <select id="al-omit-min" title="Durante cuánto tiempo"><option value="0">hasta que lo quite</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select>
+          </span>
+        </div>
+        <div class="row gap wrap mt small">
+          <label class="check"><input type="checkbox" id="al-omit-game"> Omitir alertas mientras juego a Dota 2 o Left 4 Dead 2 <span class="muted">(las de Dota 2 sí salen)</span></label>
+          <span class="muted">Mods en el chat: <code>!alertas pausa · sigue · saltar · vaciar · omitir 15 · mostrar</code></span>
+        </div>
+      </div>
       <div class="alerts-layout">
         <div class="alerts-main">
           <div class="card">
@@ -478,9 +504,6 @@
               <label class="inline">Volumen <input type="range" id="al-volume" min="0" max="1" step="0.05" style="width:110px"></label>
               <label class="inline">Pausa entre alertas <input type="number" id="al-gap" min="0" max="10000" step="100" style="width:80px"> ms</label>
               <label class="check" title="Las alertas siempre suenan en OBS; esto es solo para oírlas también en el panel"><input type="checkbox" id="al-panel-sound"> Oír en el panel</label>
-              <span class="grow"></span>
-              <button class="btn sm" id="al-pause">⏸ Pausar</button>
-              <button class="btn sm" id="al-skip">⏭ Saltar</button>
             </div>
             <div class="al-canvas-wrap mt" id="al-canvas-wrap">
               <div class="al-stage al-editor" id="al-editor"></div>
@@ -1170,6 +1193,143 @@
     </section>
 
 
+    <!-- ============ TÍTULO Y CATEGORÍA ============ -->
+    <section class="page" id="page-streaminfo">
+      <div class="two-col wide-left">
+        <div class="col">
+          <div class="card">
+            <div class="row gap wrap"><h3 class="grow">Tu directo en Twitch</h3><button class="btn sm ghost" id="si-reload">↻ Leer de Twitch</button></div>
+            <p class="small muted" id="si-problem"></p>
+            <label>Título <span class="muted small" id="si-count">0/140</span><input type="text" id="si-title" maxlength="140" placeholder="¿Qué vas a hacer hoy?"></label>
+            <label class="mt">Categoría</label>
+            <div class="si-cat">
+              <div class="si-cat-now" id="si-cat-now"><span class="muted small">Sin categoría</span></div>
+              <input type="search" id="si-cat-q" placeholder="Busca un juego o categoría (Just Chatting, Dota 2…)" autocomplete="off">
+              <div class="si-cat-results" id="si-cat-results"></div>
+            </div>
+            <label class="mt">Etiquetas <span class="muted small">(hasta 10, sin espacios: Español, PNGTuber, Chill…)</span></label>
+            <div class="si-tags" id="si-tags"><input type="text" id="si-tag-in" placeholder="Escribe y pulsa Enter" maxlength="25"></div>
+            <div class="row gap wrap mt">
+              <label class="grow">Idioma del directo<select id="si-lang"></select></label>
+              <label class="check" style="align-self:end"><input type="checkbox" id="si-branded"> Contenido patrocinado</label>
+            </div>
+            <div class="row gap wrap mt">
+              <button class="btn primary" id="si-apply">✔ Aplicar en Twitch</button>
+              <button class="btn" id="si-save-preset">💾 Guardar como perfil</button>
+              <span class="small muted" id="si-msg"></span>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <h3>Perfiles</h3>
+            <p class="small muted">Guarda combinaciones de título, categoría y etiquetas («Dota 2 ranked», «Charlando», «Left 4 Dead con amigos»…) y cámbialo todo de un clic.</p>
+            <div id="si-presets" class="si-presets"></div>
+          </div>
+          <div class="card">
+            <h3>Desde el chat</h3>
+            <label class="check"><input type="checkbox" id="si-chat"> Comandos para ti y tus mods</label>
+            <div class="row gap mt">
+              <label class="grow">Cambiar el título<input type="text" id="si-cmd-title" class="mono"></label>
+              <label class="grow">Cambiar la categoría<input type="text" id="si-cmd-game" class="mono"></label>
+            </div>
+            <p class="small muted mt"><code>!titulo Nuevo título</code> · <code>!juego Dota 2</code>. Sin texto, responden con el título o la categoría actual (cualquiera puede preguntarlo).</p>
+            <p class="small muted">Stream Deck: <code>/api/trigger/stream-preset/&lt;id del perfil&gt;</code></p>
+          </div>
+          <p class="small muted">Kick todavía no deja que las apps cambien el título sin una cuenta de desarrollador, así que esto es solo para Twitch.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ BOTONERA ============ -->
+    <section class="page" id="page-deck">
+      <div class="deck-wrap">
+        <div class="card">
+          <div class="row gap wrap">
+            <h3 class="grow">Botonera</h3>
+            <span class="pill" id="dk-obs">OBS</span>
+            <label class="inline small">Tamaño <select id="dk-size"><option value="s">Pequeño</option><option value="m">Mediano</option><option value="l">Grande</option></select></label>
+            <label class="check small"><input type="checkbox" id="dk-confirm"> Confirmar antes de cambiar de escena</label>
+            <button class="btn sm" id="dk-edit">✏️ Editar</button>
+          </div>
+          <p class="small muted" id="dk-help">Botones para cambiar de escena, censurar (filtro o fuente que se activa unos segundos), mostrar una imagen o silenciar el micro. Necesita <b>OBS conectado</b> (Conexiones → OBS).</p>
+          <div class="deck" id="dk-grid"></div>
+          <div class="row gap wrap mt" id="dk-add-row" hidden>
+            <button class="btn primary" id="dk-add">+ Botón vacío</button>
+            <span class="small muted">o una plantilla:</span>
+            <span id="dk-templates" class="row gap wrap"></span>
+          </div>
+        </div>
+        <div class="card" id="dk-editor" hidden></div>
+      </div>
+    </section>
+
+    <!-- ============ LEFT 4 DEAD 2 ============ -->
+    <section class="page" id="page-l4d2">
+      <div class="card d2-head">
+        <div class="row gap wrap"><img src="/games/l4d2.svg" alt="" class="game-logo"><div class="grow"><h3 style="margin:0">Left 4 Dead 2</h3><p class="status-line" id="l4-live" style="margin:2px 0 0"></p></div><span class="pill" id="l4-pill">Sin datos</span><label class="check"><input type="checkbox" id="l4-enabled"> Activado</label></div>
+        <div class="row gap wrap mt" id="l4-tests"><span class="small muted">Probar:</span></div>
+      </div>
+      <div class="subtabs" role="tablist">
+        <button data-sub="setup">🔌 Conexión</button><button data-sub="sounds">🔊 Sonidos y música</button><button data-sub="avatar">🙂 Avatar</button>
+      </div>
+      <div class="subpage" data-sub="setup" id="sub-l4-setup">
+        <div class="two-col">
+          <div class="col">
+            <div class="card">
+              <h3>Preparar Left 4 Dead 2 (una sola vez)</h3>
+              <p class="small muted">Left 4 Dead 2 no avisa a otras apps de lo que pasa, así que Onda Studio instala un pequeño <b>addon</b> con un script del juego (VScript) que apunta tus muertes, el Tank, la Witch, el final… en un archivo de texto que la app lee.</p>
+              <ol class="steps small">
+                <li><span id="l4-state">Buscando Left 4 Dead 2…</span> <button class="btn sm" id="l4-install">Instalar el addon</button> <button class="btn sm ghost" id="l4-uninstall">Quitar</button></li>
+                <li>Abre el juego y comprueba en <b>Extras → Complementos</b> que «Onda Studio» está marcado.</li>
+                <li>Juega una campaña <b>en solitario, en local o en un servidor creado por ti</b>. Arriba pondrá «Recibiendo datos».</li>
+              </ol>
+              <p class="small muted">⚠️ En servidores dedicados de otras personas el script no se ejecuta (es una limitación del juego). No da ninguna ventaja: solo escribe un archivo de texto.</p>
+              <details class="small mt"><summary>Instalarlo a mano</summary>
+                <p class="muted">Guarda esto como <code>left4dead2\scripts\vscripts\onda_studio.nut</code> y escribe en la consola del juego <code>script_execute onda_studio</code> al empezar cada mapa.</p>
+                <textarea id="l4-script" class="mono" rows="8" readonly></textarea>
+                <button class="btn sm mt" id="l4-copy-script">Copiar</button>
+              </details>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <h3>Añadir a OBS</h3>
+              <p class="small muted">Los sonidos y la música suenan en una fuente de <b>Navegador</b> (no se ve nada). Activa «Controlar audio mediante OBS» para mezclarla.</p>
+              <div class="row gap"><input type="text" readonly id="l4-url" class="mono grow"><button class="btn" id="l4-copy">Copiar</button></div>
+              <div class="row gap mt"><button class="btn primary" id="l4-obs">Enviar a OBS</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="subpage" data-sub="sounds" id="sub-l4-sounds">
+        <div class="narrow wide">
+          <div class="card">
+            <h3>Sonido o música en cada momento</h3>
+            <p class="small muted">Elige un efecto incluido o sube tu propio audio (MP3, OGG, WAV). La <b>música</b> del Tank y del final suena en bucle hasta que el Tank muere o termina el final.</p>
+            <div class="row gap wrap">
+              <label class="inline">Volumen de efectos <input type="range" id="l4-vol" min="0" max="1" step="0.05" style="width:120px"></label>
+              <label class="inline">Volumen de la música <input type="range" id="l4-mvol" min="0" max="1" step="0.05" style="width:120px"></label>
+            </div>
+            <div class="l4-events mt" id="l4-sounds"></div>
+          </div>
+        </div>
+      </div>
+      <div class="subpage" data-sub="avatar" id="sub-l4-avatar">
+        <div class="narrow wide">
+          <div class="card">
+            <h3>Reacciones del avatar</h3>
+            <p class="small muted">Morir o caer derribado se mantiene hasta que te levantan o empieza otra ronda; lo demás dura unos segundos.</p>
+            <div class="row gap wrap">
+              <label class="grow">Avatar que reacciona<select id="l4-avatar"></select></label>
+              <label>Duración (s)<input type="number" id="l4-react-sec" min="1" max="60" style="width:90px"></label>
+            </div>
+            <div class="d2-reacts mt" id="l4-exprs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="page" id="page-dota2">
       <div class="card d2-head">
         <div class="row gap wrap"><img src="/games/dota2.svg" alt="" class="game-logo"><div class="grow"><h3 style="margin:0">Dota 2</h3><p class="status-line" id="d2-live" style="margin:2px 0 0"></p></div><span class="pill" id="d2-pill">Sin datos</span><label class="check"><input type="checkbox" id="d2-enabled"> Activado</label></div>
@@ -1185,7 +1345,7 @@
         </div>
       </div>
       <div class="subtabs" role="tablist">
-        <button data-sub="setup">🔌 Conexión</button><button data-sub="avatar">🙂 Avatar</button><button data-sub="live">📣 En el directo</button><button data-sub="hud">📊 HUD</button><button data-sub="replay">🎬 Repeticiones</button>
+        <button data-sub="setup">🔌 Conexión</button><button data-sub="avatar">🙂 Avatar</button><button data-sub="live">📣 En el directo</button><button data-sub="hud">📺 HUD y pantalla final</button><button data-sub="replay">🎬 Repeticiones</button><button data-sub="wheel">🎡 Ruleta de héroes</button><button data-sub="stats">📈 Estadísticas</button>
       </div>
 
       <div class="subpage" data-sub="setup" id="sub-d2-setup">
@@ -1296,7 +1456,7 @@
           <div class="col">
             <div class="card">
               <h3>Vista previa</h3>
-              <p class="small muted">Tu héroe, K/D/A, GPM, últimos golpes y reloj; cuando mueres, la cuenta atrás para reaparecer. Solo se ve durante tus partidas.</p>
+              <p class="small muted">Tu héroe, K/D/A, GPM, últimos golpes y reloj; cuando mueres, la cuenta atrás para reaparecer. Solo se ve durante tus partidas. Al acabar, la pantalla de victoria o derrota sale en esta misma fuente.</p>
               <div class="gm-preview"><iframe id="d2-preview" title="Vista previa del HUD de Dota 2"></iframe></div>
             </div>
           </div>
@@ -1312,12 +1472,93 @@
               </div>
             </div>
             <div class="card">
+              <h3>Pantalla de victoria o derrota</h3>
+              <p class="small muted">Al acabar la partida sale <b>«VICTORIA»</b> con rayos dorados y confeti, o <b>«DERROTA»</b> que se agrieta entre cenizas, con tu héroe y tu K/D/A. Puedes poner tu propio vídeo para cada caso.</p>
+              <label class="check"><input type="checkbox" id="d2-end-on"> Mostrarla</label>
+              <div class="row gap wrap mt">
+                <label>Duración (s)<input type="number" id="d2-end-sec" min="3" max="30" style="width:80px"></label>
+                <label class="grow">Volumen<input type="range" id="d2-end-vol" min="0" max="1" step="0.05"></label>
+              </div>
+              <div class="row gap wrap mt">
+                <label class="check"><input type="checkbox" id="d2-end-sound"> Sonido (sin vídeo)</label>
+                <label class="check"><input type="checkbox" id="d2-end-stats"> Héroe y K/D/A</label>
+              </div>
+              <div class="d2-vids mt">
+                <div><b class="small">🏆 Vídeo de victoria</b><span class="small muted" id="d2-vid-win">Animación incluida</span><button class="btn sm" data-vid="winVideo">Subir vídeo</button><button class="btn sm ghost" data-vid-clear="winVideo">Quitar</button></div>
+                <div><b class="small">😵 Vídeo de derrota</b><span class="small muted" id="d2-vid-lose">Animación incluida</span><button class="btn sm" data-vid="loseVideo">Subir vídeo</button><button class="btn sm ghost" data-vid-clear="loseVideo">Quitar</button></div>
+              </div>
+              <p class="small muted mt">Vídeos MP4 o WEBM (máx. 25 MB; se ve entero, hasta 30 s). Prueba con los botones 🏆 / 😵 de arriba.</p>
+            </div>
+            <div class="card">
               <h3>Añadir a OBS</h3>
               <p class="small muted">Fuente de <b>Navegador</b> de 1920×1080.</p>
               <div class="row gap"><input type="text" readonly id="d2-url" class="mono grow"><button class="btn" id="d2-copy">Copiar</button></div>
               <div class="row gap mt"><button class="btn primary" id="d2-obs">Enviar a OBS</button><button class="btn ghost" id="d2-open">Abrir</button></div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div class="subpage" data-sub="wheel" id="sub-d2-wheel">
+        <div class="two-col wide-left">
+          <div class="col">
+            <div class="card">
+              <div class="row gap wrap"><h3 class="grow">Héroes que pueden salir</h3><span class="pill" id="hw-count"></span></div>
+              <p class="small muted">Haz clic en los héroes para quitarlos o ponerlos. Si no eliges ninguno, pueden salir todos.</p>
+              <div class="row gap wrap">
+                <input type="search" id="hw-q" class="grow" placeholder="Buscar héroe…">
+                <span class="seg" id="hw-attr"><button data-attr="">Todos</button><button data-attr="s">Fuerza</button><button data-attr="a">Agilidad</button><button data-attr="i">Inteligencia</button><button data-attr="u">Universal</button></span>
+              </div>
+              <div class="row gap wrap mt small"><button class="btn sm ghost" id="hw-all">Marcar los que se ven</button><button class="btn sm ghost" id="hw-none">Desmarcar los que se ven</button><button class="btn sm ghost" id="hw-reset">Todos (sin elegir)</button></div>
+              <div class="hero-grid mt" id="hw-grid"></div>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <h3>Girar</h3>
+              <p class="small muted">Sale en la fuente de la <b>Ruleta</b> (Interacción → Ruleta) con el retrato de cada héroe.</p>
+              <label>Héroes en la ruleta <b id="hw-n-lbl"></b><input type="range" id="hw-n" min="4" max="24" step="1"></label>
+              <label class="check mt"><input type="checkbox" id="hw-norepeat"> Sin repetir: los que ya salieron no vuelven hasta que salgan todos</label>
+              <div class="row gap mt"><button class="btn primary grow" id="hw-spin">🎡 Girar la ruleta de héroes</button></div>
+              <div class="hw-last" id="hw-last"></div>
+            </div>
+            <div class="card">
+              <h3>Desde el chat</h3>
+              <div class="row gap">
+                <label class="grow">Comando<input type="text" id="hw-cmd" class="mono"></label>
+                <label class="grow">Quién puede<select id="hw-who"><option value="mods">Tú y los mods</option><option value="subs">Subs, VIP y mods</option><option value="all">Todos</option></select></label>
+              </div>
+              <p class="small muted mt">Stream Deck: <code>/api/trigger/dota2/hero-wheel</code></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="subpage" data-sub="stats" id="sub-d2-stats">
+        <div class="stats-wrap">
+          <div class="card">
+            <div class="row gap wrap">
+              <button class="btn sm" id="st-prev">‹</button><h3 class="st-week" id="st-week"></h3><button class="btn sm" id="st-next">›</button>
+              <span class="grow"></span>
+              <label class="check small"><input type="checkbox" id="st-on"> Guardar mis partidas</label>
+              <button class="btn sm ghost" id="st-copy">Copiar resumen</button>
+            </div>
+            <div class="st-tiles mt" id="st-tiles"></div>
+          </div>
+          <div class="two-col wide-left st-cols">
+            <div class="col">
+              <div class="card"><h3>Héroes de la semana</h3><div id="st-heroes"></div></div>
+            </div>
+            <div class="col">
+              <div class="card"><h3>Partidas</h3><div id="st-matches" class="st-matches"></div></div>
+              <div class="card">
+                <h3>En el chat</h3>
+                <label>Comando<input type="text" id="st-cmd" class="mono"></label>
+                <p class="small muted mt"><code>!semana</code> responde con el resumen de esta semana; <code>!semana pasada</code>, con el de la anterior.</p>
+              </div>
+            </div>
+          </div>
+          <p class="small muted">Se guardan solas al acabar cada partida de Dota 2 (no las pruebas). Las semanas van de lunes a domingo.</p>
         </div>
       </div>
 
@@ -1591,7 +1832,10 @@
           <ul class="url-list" id="trigger-help">
             <li><code>/api/trigger/expression/&lt;avatarId&gt;/&lt;expresionId|none&gt;</code></li>
             <li><code>/api/trigger/mute/toggle</code> (o <code>on</code> / <code>off</code>)</li>
-            <li class="local-only"><code>/api/trigger/alerts/skip</code> (o <code>pause</code> / <code>resume</code> / <code>toggle</code> / <code>clear</code>)</li>
+            <li class="local-only"><code>/api/trigger/alerts/skip</code> (o <code>pause</code> / <code>resume</code> / <code>toggle</code> / <code>clear</code> / <code>omit</code> / <code>unomit</code> / <code>omit-toggle</code>; <code>?min=15</code> para omitir un rato)</li>
+            <li class="local-only"><code>/api/trigger/button/&lt;id&gt;</code> (un botón de la Botonera)</li>
+            <li class="local-only"><code>/api/trigger/stream-preset/&lt;id&gt;</code> (un perfil de título y categoría)</li>
+            <li class="local-only"><code>/api/trigger/dota2/hero-wheel</code> (girar la ruleta de héroes)</li>
           </ul>
           <p class="small muted">Las ruletas, el contador, los lanzamientos y las alertas tienen sus propias URL en sus páginas.</p>
         </div>

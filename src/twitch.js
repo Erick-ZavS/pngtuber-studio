@@ -5,7 +5,7 @@ import WebSocket from 'ws';
 // y eventos en tiempo real por EventSub WebSocket. Requiere el Client ID de una aplicación
 // «Pública» creada por el usuario en https://dev.twitch.tv/console/apps.
 // chat:read y chat:edit permiten al bot de música leer y responder en el chat.
-export const TWITCH_SCOPES = ['moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'channel:read:redemptions', 'chat:read', 'chat:edit', 'channel:manage:predictions'];
+export const TWITCH_SCOPES = ['moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'channel:read:redemptions', 'chat:read', 'chat:edit', 'channel:manage:predictions', 'channel:manage:broadcast'];
 
 const ID = 'https://id.twitch.tv/oauth2';
 const HELIX = 'https://api.twitch.tv/helix';

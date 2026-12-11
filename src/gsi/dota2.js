@@ -10,12 +10,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { execFile } from 'node:child_process';
+import { findHero } from '../../public/shared/dota-heroes.js';
 
 const STALE_MS = 35_000;        // sin envíos en este tiempo = Dota cerrado (el latido es cada 10 s)
 const MULTIKILL_MS = 18_000;    // ventana entre asesinatos para contar como multi-kill
 const PLAYING = new Set(['DOTA_GAMERULES_STATE_PRE_GAME', 'DOTA_GAMERULES_STATE_GAME_IN_PROGRESS']);
 
-export const heroLabel = id => String(id || '').replace(/^npc_dota_hero_/, '').split('_').filter(Boolean)
+// Nombre del héroe («npc_dota_hero_nevermore» -> «Shadow Fiend»); si es nuevo y no está en la lista, se adivina.
+export const heroLabel = id => findHero(id)?.name || String(id || '').replace(/^npc_dota_hero_/, '').split('_').filter(Boolean)
   .map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 
 export class Dota2Gsi extends EventEmitter {
@@ -109,7 +111,9 @@ export class Dota2Gsi extends EventEmitter {
     const win = String(map.win_team || 'none');
     if (own && !this.ended && win !== 'none' && player.team_name) {
       this.ended = true;
-      this.emit('matchEnd', { win: win === player.team_name, kills: Number(player.kills) || 0, deaths: Number(player.deaths) || 0, assists: Number(player.assists) || 0, clock: Number(map.clock_time) || 0, hero: heroLabel(hero.name) });
+      this.emit('matchEnd', { win: win === player.team_name, kills: Number(player.kills) || 0, deaths: Number(player.deaths) || 0, assists: Number(player.assists) || 0, clock: Number(map.clock_time) || 0, hero: heroLabel(hero.name),
+        heroId: String(hero.name || ''), level: Number(hero.level) || 0, lastHits: Number(player.last_hits) || 0, denies: Number(player.denies) || 0,
+        gpm: Number(player.gpm) || 0, xpm: Number(player.xpm) || 0, matchId: this.matchId, mode: String(map.game_mode || '').replace(/^DOTA_GAMEMODE_/, '') });
     }
 
     if (own) this.prev = { alive: hero.alive, kills: Number(player.kills) || 0, score };
@@ -220,12 +224,22 @@ export function parseVdf(text) {
   return root;
 }
 
-async function steamRoot() {
+export async function steamRoot() {
   const p = await regQuery('HKCU\\Software\\Valve\\Steam', 'SteamPath')
     || await regQuery('HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath');
   if (p && fs.existsSync(p)) return path.normalize(p);
   for (const d of ['C:\\Program Files (x86)\\Steam', 'C:\\Program Files\\Steam']) if (fs.existsSync(d)) return d;
   return '';
+}
+
+// Carpetas de bibliotecas de Steam (la principal y las de otros discos).
+export function steamLibraries(root) {
+  const libs = new Set([root]);
+  try {
+    const v = parseVdf(fs.readFileSync(path.join(root, 'steamapps', 'libraryfolders.vdf'), 'utf8'));
+    for (const lib of Object.values(v.libraryfolders || {})) if (lib?.path) libs.add(path.normalize(lib.path));
+  } catch { /* solo la biblioteca principal */ }
+  return [...libs];
 }
 
 async function findDota(root) {

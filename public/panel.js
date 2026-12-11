@@ -13,6 +13,9 @@ import { createGamesUi } from '/panel-games.js';
 import { createGoalsUi } from '/panel-goals.js';
 import { createReplayUi } from '/panel-replay.js';
 import { createCommandsUi } from '/panel-commands.js';
+import { createStreamInfoUi } from '/panel-streaminfo.js';
+import { createDeckUi } from '/panel-deck.js';
+import { createL4d2Ui } from '/panel-l4d2.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -87,6 +90,9 @@ const voiceUi = createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
 const gamesUi = createGamesUi({ api, toast, run, esc, copy, debounce, uploadFile, editAvatar, obsConnected: () => obsStatus.state === 'connected' });
 const replayUi = createReplayUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const commandsUi = createCommandsUi({ api, toast, run, esc, debounce });
+const streamInfoUi = createStreamInfoUi({ api, toast, run, esc, debounce });
+const deckUi = createDeckUi({ api, toast, run, esc, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const l4d2Ui = createL4d2Ui({ api, toast, run, esc, copy, debounce, uploadFile, editAvatar, obsConnected: () => obsStatus.state === 'connected' });
 const goalsUi = createGoalsUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const chatBoxUi = createChatBoxUi({ api, toast, run, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 
@@ -108,7 +114,10 @@ const PAGE_INFO = {
   icons: 'Iconos listos para las recompensas de puntos del canal.',
   chatbox: 'Los mensajes del chat en el stream, con varios diseños animados.',
   games: 'Peleas cómicas entre espectadores, con armas, ranking y comandos.',
-  dota2: 'Tu avatar, alertas, chat, HUD y repeticiones que reaccionan a tu partida de Dota 2.',
+  dota2: 'Tu avatar, alertas, chat, HUD, repeticiones, ruleta de héroes y estadísticas de tus partidas de Dota 2.',
+  l4d2: 'Sonidos, música y caras del avatar cuando mueres, aparece el Tank o despiertas a la Witch en Left 4 Dead 2.',
+  streaminfo: 'Cambia el título, la categoría y las etiquetas de tu directo en Twitch, o guárdalos en perfiles.',
+  deck: 'Botones para cambiar de escena, censurar, mostrar imágenes o silenciar audios en OBS.',
   commands: 'Comandos propios para el chat («!redes», «!dado»…) con la respuesta que quieras.',
   discord: 'El bot que detecta quién habla en tu canal de voz.',
   obs: 'Conecta OBS para crear y recargar las fuentes por ti.',
@@ -116,7 +125,7 @@ const PAGE_INFO = {
   kick: 'Tu canal de Kick para alertas y chat.',
   help: 'Atajos de teclado, URLs útiles y trucos.'
 };
-const FEATURE_NAMES = { pngtuber: 'PNGTuber', alerts: 'Alertas', chat: 'Chat', interact: 'Interacción', aaa: 'Juegos AAA', connections: 'Conexiones', help: 'Ayuda' };
+const FEATURE_NAMES = { pngtuber: 'PNGTuber', stream: 'Directo', alerts: 'Alertas', chat: 'Chat', interact: 'Interacción', aaa: 'Juegos AAA', connections: 'Conexiones', help: 'Ayuda' };
 document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${btn.dataset.tab}`));
@@ -201,6 +210,9 @@ const ws = connect(msg => {
   goalsUi.onMessage(msg);
   replayUi.onMessage(msg);
   commandsUi.onMessage(msg);
+  streamInfoUi.onMessage(msg);
+  deckUi.onMessage(msg);
+  l4d2Ui.onMessage(msg);
   switch (msg.type) {
     case 'snapshot':
       mode = msg.mode || 'local';

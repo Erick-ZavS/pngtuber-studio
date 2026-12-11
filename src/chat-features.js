@@ -55,7 +55,9 @@ export class ChatFeatures {
     const command = first.toLowerCase();
     if (command.startsWith('!') && this.deps.music?.onCommand(command, rest.join(' '), m)) return;
     if (command.startsWith('!') && this.deps.games?.onCommand(command, rest, m)) return;
-    if (command.startsWith('!') && this.deps.dota?.onCommand(command, m)) return;
+    if (command.startsWith('!') && this.deps.dota?.onCommand(command, m, rest)) return;
+    // Otros módulos (título del directo, alertas, Left 4 Dead 2…): cada uno devuelve true si era suyo.
+    if (command.startsWith('!') && (this.deps.handlers || []).some(h => h(command, rest, m))) return;
     if (command.startsWith('!') && this.customCommand(command, rest, m)) return;
     if (c.mascot.enabled && command === c.mascot.command) { this.mascotCommand(rest[0], m, c.mascot); return; }
     if (c.streak.enabled) this.trackStreak(m, c.streak);

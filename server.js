@@ -9,11 +9,14 @@ import { Store } from './src/store.js';
 import { FightGame } from './src/games.js';
 import { Dota2Gsi, Dota2Reactions, dota2Setup, installDota2Cfg, dota2CfgText } from './src/gsi/dota2.js';
 import { Dota2Features } from './src/gsi/dota2-features.js';
+import { L4d2Watcher, L4d2Reactions, l4d2Setup, installL4d2, uninstallL4d2, L4D2_SCRIPT } from './src/gsi/l4d2.js';
 import { ReplayDirector } from './src/replay.js';
 import { Goals } from './src/goals.js';
 import { lyricsFor } from './src/lyrics.js';
 import { StreamStatus } from './src/stream-status.js';
-import { normalizeStream } from './public/shared/defaults.js';
+import { StreamInfo } from './src/stream-info.js';
+import { ButtonDeck } from './src/buttons.js';
+import { normalizeStream, normalizeStreamPreset, normalizeButtons } from './public/shared/defaults.js';
 import { DiscordBridge } from './src/discord.js';
 import { ObsBridge } from './src/obs.js';
 import { TwitchBridge } from './src/twitch.js';
@@ -304,7 +307,12 @@ app.post('/api/obs/add-source', wrap(async req => {
   } else if (kind === 'dota') {
     name = 'Onda - Dota 2';
     url = `${BASE_URL}/dota.html`;
-    w = 1920; h = 1080;
+    w = 1920; h = 1080; audio = true; // sonido / vídeo de victoria y derrota
+  } else if (kind === 'l4d2') {
+    // Sonidos y música de Left 4 Dead 2 (no se ve nada).
+    name = 'Onda - Left 4 Dead 2';
+    url = `${BASE_URL}/l4d2.html`;
+    w = 300; h = 120; audio = true;
   } else if (kind === 'goals') {
     name = 'Onda - Metas';
     url = `${BASE_URL}/goals.html`;
@@ -348,9 +356,32 @@ app.post('/api/obs/add-source', wrap(async req => {
 }));
 app.post('/api/obs/refresh', wrap(async () => ({ count: await obs.refreshSources(BASE_URL) })));
 
+// ---- Botonera (escenas, fuentes, filtros y audios de OBS) ----
+const deck = new ButtonDeck({ obs, cfg: () => cfg().buttons, broadcast });
+app.get('/api/buttons/obs', wrap(() => deck.layout()));
+app.get('/api/buttons/state', wrap(() => deck.state()));
+app.put('/api/buttons', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().buttons = normalizeButtons(req.body);
+  configChanged();
+  deck.refreshSoon();
+  return cfg().buttons;
+}));
+app.post('/api/buttons/:id/press', wrap(req => deck.press(req.params.id)));
+// Stream Deck, macros…: GET /api/trigger/button/<id>
+app.get('/api/trigger/button/:id', wrap(req => deck.press(req.params.id)));
+
 // ---- Alertas (Twitch / Kick) ----
 const alertHistory = []; // últimas alertas, la más reciente primero
 let alertsPaused = false;
+// Omitir alertas: no salen en pantalla ni se leen (siguen sumando a las metas y quedan en el historial).
+// 0 = no se omiten · -1 = hasta que lo quites · otro = hasta esa hora.
+let alertsOmitUntil = 0;
+let gameActive = () => false; // ¿jugando ahora a Dota 2 / Left 4 Dead 2? (se define más abajo)
+let omitTimer = null;
+const omittedByHand = () => alertsOmitUntil === -1 || alertsOmitUntil > Date.now();
+const alertsOmitted = () => omittedByHand() || (cfg().alerts.omitInGame && gameActive());
+const alertsState = () => ({ paused: alertsPaused, omitUntil: alertsOmitUntil > 0 && alertsOmitUntil < Date.now() ? 0 : alertsOmitUntil, omitInGame: cfg().alerts.omitInGame, gameActive: gameActive() });
 
 function pushAlert(ev, { force = false } = {}) {
   // Las donaciones, subs y seguidores reales suman a las metas (aunque la alerta esté apagada).
@@ -366,6 +397,16 @@ function pushAlert(ev, { force = false } = {}) {
     if (!a.enabled || !t.enabled || t.platforms[ev.platform] === false) return null;
     if ((Number(ev.amount) || 0) < t.minAmount) return null;
   }
+  // Omitidas: se apuntan en el historial y ya está (las pruebas desde el panel sí salen).
+  if (!force && !ev.game && alertsOmitted()) {
+    alertHistory.unshift({ id: uid(), at: Date.now(), type: ev.type, platform: ev.platform, user: String(ev.user || '').slice(0, 60),
+      amount: Number(ev.amount) || 0, tier: String(ev.tier || ''), message: String(ev.message || '').slice(0, 500), reward: String(ev.reward || '').slice(0, 100), omitted: true });
+    alertHistory.length = Math.min(alertHistory.length, 50);
+    broadcast({ type: 'alertHistory', history: alertHistory });
+    return null;
+  }
+  // Las alertas del propio juego (Dota 2) se omiten solo si lo pides a mano, no por estar jugando.
+  if (!force && ev.game && omittedByHand()) return null;
   const rawMessage = String(ev.message || '').slice(0, 500);
   const alert = {
     id: uid(), at: Date.now(), type: ev.type, platform: ev.platform,
@@ -408,17 +449,49 @@ app.post('/api/alerts/replay/:id', wrap(req => {
   if (!a) throw new Error('Esa alerta ya no está en el historial.');
   broadcast({ type: 'alert', alert: { ...a, id: uid(), replay: true } });
 }));
-function alertControl(action) {
+// min: minutos para «omit» (0 o nada = hasta que lo quites).
+function alertControl(action, min = 0) {
   if (action === 'pause') alertsPaused = true;
   else if (action === 'resume') alertsPaused = false;
   else if (action === 'toggle') alertsPaused = !alertsPaused;
-  else if (action !== 'skip' && action !== 'clear') throw new Error('Acción inválida.');
+  else if (action === 'omit' || action === 'unomit' || action === 'omit-toggle') {
+    const on = action === 'omit' || (action === 'omit-toggle' && !omittedByHand());
+    const m = Math.max(0, Math.min(24 * 60, Number(min) || 0));
+    alertsOmitUntil = on ? (m ? Date.now() + m * 60_000 : -1) : 0;
+    clearTimeout(omitTimer);
+    if (alertsOmitUntil > 0) omitTimer = setTimeout(() => { alertsOmitUntil = 0; broadcast({ type: 'alertsState', state: alertsState() }); }, m * 60_000 + 50);
+    // Al empezar a omitir, lo que estaba esperando en la cola tampoco sale.
+    if (on) broadcast({ type: 'alertControl', action: 'clear', paused: alertsPaused });
+    broadcast({ type: 'alertsState', state: alertsState() });
+    return alertsState();
+  } else if (action !== 'skip' && action !== 'clear') throw new Error('Acción inválida.');
   broadcast({ type: 'alertControl', action, paused: alertsPaused });
-  return { paused: alertsPaused };
+  broadcast({ type: 'alertsState', state: alertsState() });
+  return alertsState();
 }
-app.post('/api/alerts/:action', wrap(req => alertControl(req.params.action)));
-// GET /api/trigger/alerts/<skip|pause|resume|toggle|clear> (Stream Deck, macros…)
-app.get('/api/trigger/alerts/:action', wrap(req => alertControl(req.params.action)));
+app.post('/api/alerts/:action', wrap(req => alertControl(req.params.action, req.body?.min)));
+// GET /api/trigger/alerts/<skip|pause|resume|toggle|clear|omit|unomit|omit-toggle>?min=15 (Stream Deck, macros…)
+app.get('/api/trigger/alerts/:action', wrap(req => alertControl(req.params.action, req.query.min)));
+app.put('/api/alerts/omit-in-game', wrap(req => {
+  cfg().alerts.omitInGame = !!req.body?.on;
+  configChanged();
+  broadcast({ type: 'alertsState', state: alertsState() });
+  return alertsState();
+}));
+// «!alertas pausa|sigue|saltar|vaciar|omitir [min]|mostrar» para ti y tus mods.
+function alertsChatCommand(command, args, m) {
+  if (command !== '!alertas' || !cfg().alerts.controlCommand) return false;
+  if (!(m.roles?.broadcaster || m.roles?.mod)) return true;
+  const a = String(args[0] || '').toLowerCase();
+  const map = { pausa: 'pause', pausar: 'pause', sigue: 'resume', seguir: 'resume', reanudar: 'resume', saltar: 'skip', skip: 'skip', vaciar: 'clear', omitir: 'omit', silencio: 'omit', mostrar: 'unomit', activar: 'unomit' };
+  const action = map[a];
+  if (!action) { reply(m.platform, `@${m.user} usa: !alertas pausa · sigue · saltar · vaciar · omitir [minutos] · mostrar`); return true; }
+  const st = alertControl(action, action === 'omit' ? Number(args[1]) || 0 : 0);
+  const text = { pause: '⏸ Alertas en pausa (se guardan en la cola).', resume: '▶ Alertas reanudadas.', skip: '⏭ Alerta saltada.', clear: '🧹 Cola de alertas vaciada.',
+    omit: st.omitUntil > 0 ? `🔕 Alertas omitidas durante ${Math.round((st.omitUntil - Date.now()) / 60000)} min.` : '🔕 Alertas omitidas hasta nuevo aviso.', unomit: '🔔 Las alertas vuelven a salir.' }[action];
+  reply(m.platform, `@${m.user} ${text}`);
+  return true;
+}
 
 // ---- Twitch ----
 twitch.on('status', s => broadcast({ type: 'twitchStatus', status: s }));
@@ -495,20 +568,21 @@ function findWheel(id) {
   if (!w) throw new Error(id ? 'Esa ruleta no existe.' : 'No hay ruletas guardadas.');
   return w;
 }
-function wheelShow(id) {
+function wheelShow(id, custom = null) {
   if (wheelSpinning()) throw new Error('Espera a que termine de girar.');
-  const w = findWheel(id);
+  const w = custom || findWheel(id); // custom: ruleta que no se guarda (p. ej. la de héroes de Dota 2)
   clearTimeout(wheelSpinTimer);
   clearTimeout(wheelHideTimer);
   wheelLive = { visible: true, wheel: structuredClone(w), spin: null, result: null, shownAt: Date.now() };
   wheelChanged();
   return { ok: true };
 }
-function wheelSpin(id) {
+// custom + onResult: ruleta montada al momento y aviso con el resultado.
+function wheelSpin(id, custom = null, onResult = null) {
   if (wheelSpinning()) throw new Error('La ruleta ya está girando.');
   let delayMs;
-  if (!wheelLive.visible || (id && wheelLive.wheel?.id !== id)) {
-    wheelShow(id);
+  if (custom || !wheelLive.visible || (id && wheelLive.wheel?.id !== id)) {
+    wheelShow(id, custom);
     delayMs = WHEEL_DROP_MS;
   } else delayMs = Math.max(0, WHEEL_DROP_MS - (Date.now() - wheelLive.shownAt));
   clearTimeout(wheelHideTimer);
@@ -529,6 +603,7 @@ function wheelSpin(id) {
     wheelChanged();
     // Ruleta de tiempo: el resultado se suma al contador (el tiempo se acumula entre giros).
     if (w.kind === 'time') timerAdd(w.options[index].seconds || 0, w.name);
+    try { onResult?.(wheelLive.result); } catch (e) { console.warn('[ruleta]', e.message); }
     if (w.autoHideSec > 0) wheelHideTimer = setTimeout(wheelHide, w.autoHideSec * 1000);
   }, delayMs + durationMs + 100);
   return { ok: true };
@@ -797,6 +872,25 @@ app.put('/api/stream', wrap(req => {
 }));
 app.post('/api/stream/refresh', wrap(async () => { await streamStatus.poll(); return streamStatus.summary(); }));
 
+// ---- Título y categoría del directo (Twitch) ----
+const streamInfo = new StreamInfo({
+  twitch, cfg: () => cfg().stream, reply,
+  changed: now => { broadcast({ type: 'streamInfo', info: now }); streamStatus.poll().catch(() => {}); }
+});
+app.get('/api/stream/info', wrap(async () => ({ info: await streamInfo.get(), problem: streamInfo.problem() })));
+app.put('/api/stream/info', wrap(req => streamInfo.apply(isObj(req.body) ? req.body : {})));
+app.get('/api/stream/categories', wrap(req => streamInfo.search(req.query.q)));
+app.put('/api/stream/presets', wrap(req => {
+  const b = isObj(req.body) ? req.body : {};
+  cfg().stream = normalizeStream({ ...cfg().stream, presets: Array.isArray(b.presets) ? b.presets : cfg().stream.presets,
+    ...['chatCommands', 'titleCommand', 'gameCommand'].reduce((o, k) => (k in b ? { ...o, [k]: b[k] } : o), {}) });
+  configChanged();
+  return cfg().stream;
+}));
+app.post('/api/stream/presets/:id/apply', wrap(req => streamInfo.applyPreset(req.params.id)));
+// Stream Deck: GET /api/trigger/stream-preset/<id>
+app.get('/api/trigger/stream-preset/:id', wrap(req => streamInfo.applyPreset(req.params.id)));
+
 const games = new FightGame({
   live: () => ({ live: streamStatus.summary().live, forMs: streamStatus.liveForMs(), known: !!(twitch.auth?.userId || kick.slug || cfg().kick.channel) }),
   cfg: () => cfg().games.fight, chatCfg: () => cfg().chat, broadcast, reply, dataDir: DATA,
@@ -812,6 +906,8 @@ const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatT
     broadcast({ type: 'commandCount', id, count: n });
   }
 });
+// Comandos de otros módulos (cada uno devuelve true si el comando era suyo).
+chatFeatures.deps.handlers = [(c, a, m) => streamInfo.onCommand(c, a, m), alertsChatCommand];
 music.on('state', st => broadcast({ type: 'music', state: st }));
 music.on('notice', text => broadcast({ type: 'musicNotice', text }));
 twitchChat.on('status', s => broadcast({ type: 'chatStatus', status: s }));
@@ -891,6 +987,8 @@ app.put('/api/games', wrap(req => {
   cfg().games = normalizeGames({ ...cfg().games, ...req.body });
   cfg().games.dota2.token = token;
   if (wasOn && !cfg().games.dota2.enabled) dotaReact.on('stop');
+  if (!cfg().games.l4d2.enabled) l4d2React.on('stop');
+  l4d2Refresh().catch(() => {});
   configChanged();
   return store.publicConfig().games;
 }));
@@ -920,14 +1018,60 @@ for (const ev of ['death', 'respawn', 'kill', 'matchStart', 'matchEnd']) {
 }
 const dotaFx = new Dota2Features({
   cfg: () => cfg().games.dota2, gsi: dota, pushAlert, reply, goals, twitch, broadcast,
+  statsFile: path.join(DATA, 'dota2-matches.json'),
   fireThrow: id => fireThrow(findThrow(id), { user: 'Dota 2', platform: '' }),
-  wheelSpin: id => wheelAction('spin', id)
+  wheelSpin: (id, custom, onResult) => (custom ? wheelSpin(null, custom, onResult) : wheelAction('spin', id))
 });
+// ---- Juegos: Left 4 Dead 2 (script del juego que escribe un archivo; ver src/gsi/l4d2.js) ----
+const l4d2 = new L4d2Watcher();
+const l4d2React = new L4d2Reactions({ cfg: () => cfg().games.l4d2, setExpression, getExpression: id => expressions.get(id) || null });
+let l4d2SetupCache = null;
+async function l4d2Refresh(force = false) {
+  if (!l4d2SetupCache || force) l4d2SetupCache = await l4d2Setup();
+  l4d2.watch(cfg().games.l4d2.enabled ? l4d2SetupCache.eventFile : '');
+  return l4d2SetupCache;
+}
+l4d2Refresh().catch(e => console.warn('[l4d2]', e.message));
+function l4d2Event(key, test = false) {
+  if (!cfg().games.l4d2.enabled) return;
+  l4d2React.on(key);
+  broadcast({ type: 'l4d2Event', key, test, at: Date.now() });
+  gameActiveChanged();
+}
+l4d2.on('event', key => l4d2Event(key));
+l4d2.on('hello', () => { broadcast({ type: 'l4d2Hello', at: Date.now() }); gameActiveChanged(); });
+const l4d2Info = () => ({ setup: l4d2SetupCache, active: l4d2.active(), lastAt: l4d2.lastAt, watching: !!l4d2.timer });
+app.get('/api/l4d2', wrap(async req => { await l4d2Refresh(!!req.query.refresh); return { ...l4d2Info(), script: L4D2_SCRIPT }; }));
+app.post('/api/l4d2/install', wrap(async () => { l4d2SetupCache = await installL4d2(); await l4d2Refresh(); return l4d2Info(); }));
+app.post('/api/l4d2/uninstall', wrap(async () => { l4d2SetupCache = await uninstallL4d2(); await l4d2Refresh(); return l4d2Info(); }));
+app.post('/api/l4d2/simulate', wrap(req => {
+  const key = String(req.body?.event || '');
+  if (!cfg().games.l4d2.enabled) throw new Error('Activa primero Left 4 Dead 2.');
+  if (key === 'reset') { l4d2React.on('stop'); broadcast({ type: 'l4d2Event', key: 'stop', test: true }); return; }
+  if (!cfg().games.l4d2.events[key]) throw new Error('Evento desconocido.');
+  l4d2Event(key, true);
+}));
+
+gameActive = () => {
+  const s = dota.status;
+  return (cfg().games.dota2.enabled && s.receiving && s.inMatch && !s.spectating) || l4d2.active();
+};
+// Partidas guardadas (estadísticas) y ruleta de héroes.
+app.get('/api/dota2/matches', wrap(() => ({ matches: dotaFx.matches })));
+app.delete('/api/dota2/matches/:at', wrap(req => dotaFx.removeMatch(req.params.at)));
+app.post('/api/dota2/hero-wheel', wrap(() => dotaFx.heroWheel()));
+// Stream Deck: GET /api/trigger/dota2/hero-wheel
+app.get('/api/trigger/dota2/hero-wheel', wrap(() => dotaFx.heroWheel()));
 chatFeatures.deps.dota = dotaFx;
 games.deps.paused = () => dotaFx.playing(); // sin peleas automáticas mientras juegas
-let dotaPlaying = false;
+let dotaPlaying = false, lastGameActive = false;
+const gameActiveChanged = () => {
+  const now = gameActive();
+  if (now !== lastGameActive) { lastGameActive = now; broadcast({ type: 'alertsState', state: alertsState() }); }
+};
 dota.on('status', s => {
   broadcast({ type: 'dota2Status', status: s });
+  gameActiveChanged();
   if (dotaFx.playing() !== dotaPlaying) { dotaPlaying = !dotaPlaying; broadcast({ type: 'dota2Playing', playing: dotaPlaying }); }
   if (!s.receiving) dotaReact.on('stop'); // Dota cerrado: no dejar al avatar «muerto»
 });
@@ -945,7 +1089,7 @@ app.post('/api/dota2/install', wrap(async () => (dotaSetupCache = await installD
 // Simular eventos desde el panel, sin abrir Dota.
 app.post('/api/dota2/simulate', wrap(req => {
   const ev = String(req.body?.event || '');
-  const end = win => ({ win, kills: 12, deaths: 3, assists: 9, clock: 2300, hero: dota.status.hero || 'Anti Mage' });
+  const end = win => ({ win, kills: 12, deaths: 3, assists: 9, clock: 2300, hero: dota.status.hero || 'Juggernaut', heroId: dota.status.heroId || 'npc_dota_hero_juggernaut', gpm: 640, xpm: 710, lastHits: 280 });
   const map = { death: ['death', {}], respawn: ['respawn', {}], kill: ['kill', { multi: 1, count: 1 }], multikill: ['kill', { multi: 3, count: 1 }], win: ['matchEnd', end(true)], lose: ['matchEnd', end(false)], reset: ['stop', {}] };
   if (!map[ev]) throw new Error('Evento desconocido.');
   if (!cfg().games.dota2.enabled) throw new Error('Activa primero Dota 2.');
@@ -1253,6 +1397,8 @@ function snapshot() {
     kickRelayStatus: kickRelay.status,
     alertHistory,
     alertsPaused,
+    alertsState: alertsState(),
+    buttonsState: deck.state(),
     chatStatus: twitchChat.status,
     streamStatus: streamStatus.summary(),
     chatLog: chatFeatures.log.slice(-30),
@@ -1266,6 +1412,7 @@ function snapshot() {
     dota2Status: dota.status,
     dota2Playing: dotaPlaying,
     dota2Prediction: dotaFx.predictionStatus,
+    l4d2: l4d2Info(),
     replayStatus: replay.status,
     modRelayStatus: modRelay.status,
     modsOnline: [...new Set([...modConns.values()].map(c => c.name))],

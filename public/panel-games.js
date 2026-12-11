@@ -1,10 +1,11 @@
 // Panel: juegos (peleas de espectadores) e iconos para las recompensas.
 import { REWARD_ICONS } from '/shared/reward-icons.js';
+import { createDotaMore } from '/panel-dota-more.js';
 
 export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnected, uploadFile, editAvatar }) {
   const $ = s => document.querySelector(s);
   let games = null;
-  const save = debounce(() => api('PUT', '/api/games', games).catch(e => toast(e.message, true)), 400);
+  const save = debounce(() => api('PUT', '/api/games', { fight: games.fight, dota2: games.dota2 }).catch(e => toast(e.message, true)), 400);
   const binds = [
     ['#gm-enabled', 'enabled', 'check'], ['#gm-reward', 'reward', 'text'], ['#gm-chat', 'chatChallenge', 'check'], ['#gm-cmd', 'command', 'text'],
     ['#gm-stats', 'statsCommand', 'text'], ['#gm-cd', 'cooldownSec', 'num'], ['#gm-auto', 'autoEveryMin', 'num'], ['#gm-pos', 'position', 'text'],
@@ -111,6 +112,7 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
   // ---------------- Dota 2 ----------------
   let avatars = [], throwItems = [], wheels = [], d2status = null, d2setup = null, d2pred = null, d2predProblem = '', d2playing = false;
   const d2 = () => games?.dota2;
+  const more = createDotaMore({ api, toast, run, esc, copy, uploadFile, d2, save });
   const exprOpts = (a, cur) => `<option value="">— No cambiar —</option>` + (a?.expressions || []).map(e => `<option value="${esc(e.id)}"${e.id === cur ? ' selected' : ''}>${esc(e.name)}</option>`).join('');
   function fillDota() {
     const c = d2();
@@ -132,6 +134,7 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     $('#d2-throw').innerHTML = `<option value="">— Nada —</option>` + throwItems.map(t => `<option value="${esc(t.id)}"${t.id === c.deathThrow ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
     $('#d2-wheel').innerHTML = `<option value="">— Ninguna —</option>` + wheels.map(w => `<option value="${esc(w.id)}"${w.id === c.loseWheel ? ' selected' : ''}>${esc(w.name || w.title || 'Ruleta')}</option>`).join('');
     fillPred();
+    more.fill();
     $('#d2-help').textContent = !a ? (avatars.length ? 'Elige primero el avatar que reacciona.' : 'Crea primero un avatar en PNGTuber → Avatares.')
       : 'Las imágenes: la de la izquierda es en silencio y la de la derecha hablando (si la dejas vacía, usa la de silencio). También se editan en Avatares → Expresiones.';
   }
@@ -274,6 +277,7 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
   $('#reward-icons').innerHTML = REWARD_ICONS.map(i => `<a href="/rewards/${i.file}.png" download="${i.file}.png" title="Descargar PNG de 112×112"><img src="/rewards/${i.file}.svg" alt="">${esc(i.label)}</a>`).join('');
 
   function onMessage(msg) {
+    more.onMessage(msg);
     if ((msg.type === 'snapshot' || msg.type === 'config') && msg.config) {
       avatars = msg.config.avatars || [];
       throwItems = msg.config.throws?.items || []; wheels = msg.config.wheels?.items || [];

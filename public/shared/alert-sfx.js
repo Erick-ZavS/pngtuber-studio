@@ -180,6 +180,22 @@ const SFX = {
     noise(c, o, { d: 0.04, vol: 0.5, f: 3000, q: 1 });
   },
   // Muelle.
+  // Trombón triste («wah wah wah wahhh»).
+  sad(c, o) {
+    [[392, 0, 0.42], [370, 0.45, 0.42], [349.2, 0.9, 0.42], [329.6, 1.35, 1.3]].forEach(([f, t, d], i) =>
+      tone(c, o, { f, f2: i === 3 ? 311 : undefined, t, d, type: 'sawtooth', vol: 0.32, attack: 0.04, vibrato: i === 3 ? 9 : 0 }));
+  },
+  // Alarma de peligro (sirena que sube y baja).
+  alarm(c, o) {
+    for (let i = 0; i < 4; i++) tone(c, o, { f: 520, f2: 880, t: i * 0.36, d: 0.34, type: 'square', vol: 0.18, attack: 0.01 });
+  },
+  // Latido del corazón.
+  heartbeat(c, o) {
+    for (let i = 0; i < 3; i++) {
+      tone(c, o, { f: 70, f2: 40, t: i * 0.8, d: 0.2, vol: 0.9, attack: 0.004 });
+      tone(c, o, { f: 60, f2: 36, t: i * 0.8 + 0.22, d: 0.24, vol: 0.7, attack: 0.004 });
+    }
+  },
   boing(c, o) { tone(c, o, { f: 140, f2: 520, d: 0.5, type: 'triangle', vol: 0.5, vibrato: 30 }); },
   // Golpe seco y grave.
   thud(c, o) {
