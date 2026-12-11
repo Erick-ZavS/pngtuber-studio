@@ -45,6 +45,7 @@
       <symbol id="i-obs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
       <symbol id="i-twitch" viewBox="0 0 24 24"><path d="M4.5 3h15v10.5L15 18h-3.5l-3 3v-3h-4z"/><path d="M10.5 7.5v4M15 7.5v4"/></symbol>
       <symbol id="i-kick" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 7.5v9M15.5 7.5 11 12l4.5 4.5"/></symbol>
+      <symbol id="i-backup" viewBox="0 0 24 24"><path d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z"/><path d="M4 7.5 12 11l8-3.5M12 11v9"/></symbol>
       <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 17v.3"/></symbol>
     </defs>
   </svg>
@@ -100,6 +101,7 @@
 
       <div class="nav-sep"></div>
       <button class="tab" data-feature="help" data-tab="help"><svg class="ic"><use href="#i-help"/></svg><span>Ayuda y atajos</span></button>
+      <button class="tab local-only" data-feature="help" data-tab="backup"><svg class="ic"><use href="#i-backup"/></svg><span>Copia de seguridad</span></button>
     </nav>
 
     <div class="sidebar-foot">
@@ -1261,7 +1263,7 @@
           </div>
           <div class="card">
             <h3>Estilo de las peleas</h3>
-            <label>Modo<select id="gm-theme"><option value="random">🎲 Uno distinto cada vez</option><option value="brawl">🍺 Pelea de bar (puños, patadas y alguna silla)</option><option value="armory">🔨 Armería de chiste (sartenes, pescados, guitarras…)</option><option value="food">🍅 Guerra de comida</option><option value="chaos">🌪️ Caos absoluto (pianos y vacas del cielo)</option><option value="kungfu">🥋 Kung-fu de mercadillo</option></select></label>
+            <label>Modo<select id="gm-theme" data-chips><option value="random">🎲 Uno distinto cada vez</option><option value="brawl">🍺 Pelea de bar (puños, patadas y alguna silla)</option><option value="armory">🔨 Armería de chiste (sartenes, pescados, guitarras…)</option><option value="food">🍅 Guerra de comida</option><option value="chaos">🌪️ Caos absoluto (pianos y vacas del cielo)</option><option value="kungfu">🥋 Kung-fu de mercadillo (combos y contraataques)</option><option value="wrestling">🤼 Lucha libre (suplex y sillazos)</option><option value="wizard">🧙 Duelo de magos de oferta (hechizos y ranas)</option><option value="office">🖨️ Oficina en llamas (grapadoras y correos urgentes)</option><option value="gamer">🎮 Rage gamer (mandos voladores y lag)</option><option value="drama">💅 Drama de telenovela (cachetadas y traiciones)</option></select></label>
             <label class="check mt"><input type="checkbox" id="gm-dark"> 💀 Humor negro: lápidas, fantasmas, armas más bestias y frases oscuras</label>
             <label class="check mt"><input type="checkbox" id="gm-blood"> 🩸 Sangre de dibujo animado (salpicaduras y manchas)</label>
             <p class="small muted">Las dos opciones vienen apagadas. Mira cómo queda con «¡Pelea!» antes de activarlas en directo.</p>
@@ -2066,6 +2068,34 @@
     </section>
 
     <!-- ============ AYUDA ============ -->
+    <section class="page" id="page-backup">
+      <div class="narrow">
+        <div class="card">
+          <h3>1. Guardar una copia</h3>
+          <p class="small muted">Se descarga un <b>.zip</b> con todo: avatares, alertas, metas, recompensas, lanzamientos, peleas y rankings, y las imágenes, GIF, sonidos y videos que subiste.</p>
+          <label class="check mt"><input type="checkbox" id="bk-secrets" checked> Incluir sesiones y contraseñas (Discord, OBS, Twitch, Kick)</label>
+          <p class="small muted" id="bk-secrets-note">Así en el otro PC no tienes que volver a conectar nada. <b>No compartas ese archivo con nadie</b>: quien lo tenga puede usar tus cuentas.</p>
+          <div class="row gap mt"><a class="btn primary" id="bk-export" href="/api/backup/export" download>Descargar copia</a></div>
+        </div>
+        <div class="card">
+          <h3>2. Cargarla en el otro PC</h3>
+          <p class="small muted">Instala Onda Studio en el PC nuevo, ábrelo y elige aquí el .zip. Se reemplaza lo que haya en este PC (antes se guarda una copia en la carpeta <code>respaldos</code> de tus datos) y la app se reinicia sola.</p>
+          <div class="row gap mt">
+            <label class="btn" for="bk-file">Elegir .zip…</label>
+            <input type="file" id="bk-file" accept=".zip,application/zip" hidden>
+            <span class="small muted grow" id="bk-name">Ningún archivo elegido</span>
+            <button class="btn primary" id="bk-import" disabled>Importar</button>
+          </div>
+          <p class="status-line" id="bk-status"></p>
+        </div>
+        <div class="card">
+          <h3>Dónde se guardan tus datos</h3>
+          <p class="small muted">Todo vive en tu carpeta de datos, fuera de la carpeta de la app: actualizar o mover la app no borra nada.</p>
+          <div class="row gap mt"><button class="btn ghost" id="bk-open-data">Abrir carpeta de datos</button></div>
+        </div>
+      </div>
+    </section>
+
     <section class="page" id="page-help">
       <div class="narrow">
         <div class="card">

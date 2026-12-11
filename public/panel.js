@@ -21,6 +21,7 @@ import { createDecorUi } from '/panel-decor.js';
 import { createKickAuthUi } from '/panel-kick.js';
 import { createDeckUi } from '/panel-deck.js';
 import { createL4d2Ui } from '/panel-l4d2.js';
+import { enhanceUi } from '/shared/ui-enhance.js';
 
 // ======================= utilidades =======================
 const $ = s => document.querySelector(s);
@@ -137,7 +138,8 @@ const PAGE_INFO = {
   obs: 'Conecta OBS para crear y recargar las fuentes por ti.',
   twitch: 'Tu canal de Twitch para alertas, chat y puntos.',
   kick: 'Tu canal de Kick para alertas y chat.',
-  help: 'Atajos de teclado, URLs útiles y trucos.'
+  help: 'Atajos de teclado, URLs útiles y trucos.',
+  backup: 'Pasa todo a otro PC: descarga una copia y cárgala en el nuevo.'
 };
 const FEATURE_NAMES = { pngtuber: 'PNGTuber', stream: 'Directo', alerts: 'Alertas', chat: 'Chat', interact: 'Interacción', aaa: 'Juegos AAA', connections: 'Conexiones', help: 'Ayuda' };
 document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
@@ -360,6 +362,40 @@ $('#update-badge').addEventListener('click', e => { if (mode !== 'cloud') { e.pr
 $('#app-version').addEventListener('click', openUpdateDialog);
 $('#up-close').onclick = () => $('#update-dialog').close();
 $('#up-open-data').onclick = run(() => api('POST', '/api/data/open'));
+
+// ---- Copia de seguridad ----
+$('#bk-open-data').onclick = run(() => api('POST', '/api/data/open'));
+$('#bk-secrets').onchange = e => {
+  $('#bk-export').href = e.target.checked ? '/api/backup/export' : '/api/backup/export?secrets=0';
+  $('#bk-secrets-note').innerHTML = e.target.checked
+    ? 'Así en el otro PC no tienes que volver a conectar nada. <b>No compartas ese archivo con nadie</b>: quien lo tenga puede usar tus cuentas.'
+    : 'Sin sesiones: en el otro PC tendrás que volver a conectar Discord, OBS, Twitch y Kick (si ya estaban conectados allí, se mantienen).';
+};
+$('#bk-file').onchange = e => {
+  const f = e.target.files[0];
+  $('#bk-name').textContent = f ? `${f.name} (${(f.size / 1048576).toFixed(1)} MB)` : 'Ningún archivo elegido';
+  $('#bk-import').disabled = !f;
+};
+$('#bk-import').onclick = async () => {
+  const f = $('#bk-file').files[0];
+  if (!f) return;
+  if (!confirm('Se reemplazarán los ajustes y archivos de este PC por los de la copia (lo actual se guarda en «respaldos»). ¿Seguir?')) return;
+  const st = $('#bk-status');
+  $('#bk-import').disabled = true;
+  st.className = 'status-line'; st.textContent = 'Importando…';
+  try {
+    const fd = new FormData();
+    fd.append('file', f);
+    const r = await fetch('/api/backup/import', { method: 'POST', body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'No se pudo importar.');
+    st.textContent = `Listo: ${j.uploads} archivos${j.version ? ` (copia de la versión ${j.version})` : ''}. Reiniciando…`;
+    setTimeout(() => location.reload(), 4000);
+  } catch (e) {
+    st.className = 'status-line bad'; st.textContent = e.message;
+    $('#bk-import').disabled = false;
+  }
+};
 $('#up-check').onclick = run(async () => { $('#up-status').textContent = 'Buscando…'; await checkVersion(null, true); $('#up-status').textContent = ''; });
 $('#up-go').onclick = run(async () => {
   if (!confirm('Se descargará la última versión desde GitHub y la app se reiniciará. ¿Continuar?')) return;
@@ -1664,3 +1700,6 @@ $('#btn-scene-obs').onclick = run(async () => {
   const r = await api('POST', '/api/obs/add-source', { kind: 'scene', sceneId: sceneDraft.id });
   toast(`${r.created ? 'Añadida' : 'Actualizada'} “${r.name}” en “${r.sceneName}”`);
 });
+
+// Deslizadores con valor, ayudas plegables y tarjetas que se pliegan (en todas las páginas).
+enhanceUi();

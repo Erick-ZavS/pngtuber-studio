@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<defs><radialGradient id="p" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9dcf5"/></radialGradient></defs>
+<path d="M28 46 Q100 64 172 46 Q160 100 172 154 Q100 136 28 154 Q40 100 28 46Z" fill="url(#p)" stroke="#7d84b8" stroke-width="5" stroke-linejoin="round"/>
+<path d="M28 46 l-10 -8 M172 46 l10 -8 M28 154 l-10 8 M172 154 l10 8" stroke="#7d84b8" stroke-width="5" stroke-linecap="round"/>
+<path d="M60 90 q40 14 80 0 M60 116 q40 14 80 0" fill="none" stroke="#b9bde6" stroke-width="4" stroke-linecap="round"/>
+<text x="100" y="112" font-size="34" text-anchor="middle">💤</text></svg>

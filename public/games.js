@@ -149,17 +149,54 @@ function play(f) {
   // la presentación se convierte en las barras de vida
   const hud = document.createElement('div');
   hud.className = 'hud';
-  hud.innerHTML = `<div class="bar a"><div class="nm">${esc(f.a.name)}</div><div class="hp"><i></i></div></div><div class="bar b"><div class="nm">${esc(f.b.name)}</div><div class="hp"><i></i></div></div>`;
+  hud.innerHTML = ['a', 'b'].map(s => `<div class="bar ${s}"><div class="nm">${esc(f[s].name)}</div><div class="hp"><b class="ghost"></b><i></i><em class="num">100</em></div></div>`).join('');
   at(f.introMs - 300, () => {
     intro.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-30px) scale(.9)' }], { duration: 300, fill: 'forwards' }).finished.then(() => intro.remove(), () => intro.remove());
     arena.appendChild(hud);
     hud.animate([{ opacity: 0, transform: 'translateY(-20px)' }, { opacity: 1, transform: 'none' }], { duration: 400 });
   });
-  const setHp = hp => {
-    for (const s of ['a', 'b']) {
-      const i = hud.querySelector(`.bar.${s} i`);
-      i.style.width = `${Math.max(0, hp[s])}%`;
-      i.classList.toggle('low', hp[s] <= 30);
+  // Barras de vida: cada golpe baja la barra a su manera (style = chip | chunk | drain | shatter | heal).
+  // Detrás queda una barra «fantasma» que baja con retraso, como en los juegos de lucha.
+  const prevHp = { a: 100, b: 100 };
+  const setHp = (hp, style = 'chip', hits = null) => {
+    for (const side of ['a', 'b']) {
+      const bar = hud.querySelector(`.bar.${side}`), i = bar.querySelector('i'), g = bar.querySelector('.ghost'), n = bar.querySelector('.num');
+      const from = prevHp[side], to = Math.max(0, Math.min(100, hp[side]));
+      if (from === to) continue;
+      prevHp[side] = to;
+      const set = v => { i.style.width = `${v}%`; i.classList.toggle('low', v <= 30); i.classList.toggle('crit', v > 0 && v <= 15); n.textContent = Math.round(v); };
+      const flash = cls => { bar.classList.remove(cls); void bar.offsetWidth; bar.classList.add(cls); };
+      i.style.transitionDuration = ''; i.style.transitionTimingFunction = '';
+      if (to > from) { // se cura: la barra brilla en verde y sube
+        flash('healing');
+        i.style.transitionDuration = '.9s';
+        set(to); g.style.width = `${to}%`;
+        continue;
+      }
+      if (style === 'drain') { // veneno: baja despacio y se pone verde
+        flash('poisoned');
+        i.style.transitionDuration = '1.8s'; i.style.transitionTimingFunction = 'linear';
+        set(to);
+        setTimeout(() => { g.style.width = `${to}%`; }, 1800);
+        continue;
+      }
+      if (style === 'chunk' && hits?.length > 1) { // combo: baja a trozos, un golpe tras otro
+        let v = from;
+        hits.forEach((h, k) => setTimeout(() => { v = k === hits.length - 1 ? to : Math.max(to, v - h); set(v); flash('chunked'); }, k * 150));
+      } else set(to);
+      if (style === 'shatter') { // golpe brutal: la barra tiembla y salen trocitos volando
+        flash('crack');
+        for (let k = 0; k < 9; k++) {
+          const p = document.createElement('span');
+          p.className = 'shard';
+          p.style[side === 'a' ? 'left' : 'right'] = `${to + Math.random() * (from - to)}%`;
+          bar.querySelector('.hp').after(p);
+          const dx = (side === 'a' ? 1 : -1) * (20 + Math.random() * 90), dy = 30 + Math.random() * 90;
+          p.animate([{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) rotate(${Math.random() * 540}deg)`, opacity: 0 }],
+            { duration: 700 + Math.random() * 400, easing: 'cubic-bezier(.2,.6,.5,1)', fill: 'forwards' }).finished.then(() => p.remove(), () => p.remove());
+        }
+      }
+      setTimeout(() => { g.style.width = `${to}%`; }, style === 'chunk' ? 700 : 480);
     }
   };
 
@@ -222,7 +259,7 @@ function play(f) {
     const atk = s.by, def = atk === 'a' ? 'b' : 'a', dir = atk === 'a' ? 1 : -1;
     const A = el[atk], D = el[def], dash = dir * (AX.b - AX.a - 130);
     const dur = Math.min(900, f.stepMs - 40);
-    const melee = ['punch', 'kick', 'special', 'melee', 'miss'].includes(s.move);
+    const melee = ['punch', 'kick', 'special', 'melee', 'miss', 'combo', 'slam', 'slap', 'lag', 'counter'].includes(s.move);
     let hitAt = dur * 0.42;
     if (melee) {
       sfx('whoosh');
@@ -291,6 +328,101 @@ function play(f) {
       at(dur * 0.5, () => { D.animate([{ rotate: '0deg', translate: '0 0' }, { rotate: `${dir * 85}deg`, translate: `${dir * 30}px -60px`, offset: 0.35 }, { rotate: `${dir * 90}deg`, translate: `${dir * 40}px 10px`, offset: 0.6 }, { rotate: '0deg', translate: '0 0' }], { duration: 900, easing: 'ease-out' }); sfx('boing'); });
       setTimeout(() => p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).finished.then(() => p.remove(), () => p.remove()), dur + 400);
       hitAt = dur * 0.62;
+    } else if (s.move === 'heal') {
+      // Merienda en plena pelea: se cura y la barra sube
+      const { el: p } = fly(s.weapon?.e || '🍗', [
+        { transform: `translate(${AX[atk] + dir * 60}px, ${HEAD_Y + 120}px) translate(-50%,-50%) scale(.6)`, opacity: 0 },
+        { transform: `translate(${AX[atk] + dir * 30}px, ${HEAD_Y + 60}px) translate(-50%,-50%) scale(1)`, opacity: 1, offset: 0.4 },
+        { transform: `translate(${AX[atk]}px, ${HEAD_Y + 40}px) translate(-50%,-50%) scale(.2)`, opacity: 0 }
+      ], dur, 58);
+      armSwing(A, [-18, -140, -140, -18], dur);
+      at(dur * 0.7, () => {
+        p.remove(); sfx('ding');
+        pop(arena, 'pow small', '¡ÑAM!', AX[atk], HEAD_Y - 20, { dy: -40, dur: 800 });
+        pop(arena, 'dmg heal', `+${s.heal}`, AX[atk], HEAD_Y - 10, { dy: -90, dur: 1100 });
+        A.animate([{ filter: 'none' }, { filter: 'drop-shadow(0 0 18px #5ee08f) brightness(1.3)', offset: 0.3 }, { filter: 'none' }], { duration: 900 });
+        if (s.quip) quip(s.quip, atk);
+        setHp(s.hp, 'heal');
+      });
+      return;
+    } else if (s.move === 'counter') {
+      // Lo para en seco y le devuelve el golpe: pierde vida el que atacaba
+      armSwing(A, [-18, -18, -104, -104, -18], dur);
+      at(dur * 0.32, () => {
+        D.querySelector('.arm.f').animate([{ rotate: '-18deg' }, { rotate: '-120deg', offset: 0.3 }, { rotate: '-60deg', offset: 0.6 }, { rotate: '-18deg' }], { duration: 500 });
+        pop(arena, 'pow small', '¡BLOQUEO!', AX[def] + dir * 40, HEAD_Y - 110, { dy: -30, dur: 650 });
+        sfx('ding');
+      });
+      at(dur * 0.55, () => {
+        sfx('hit');
+        star(arena, AX[atk] + dir * 60, HEAD_Y + 50, false);
+        pop(arena, 'pow crit', '¡CONTRA!', AX[atk] - dir * 30, HEAD_Y - 20, { dy: -60, rot: dir * 8 });
+        if (s.dmg) pop(arena, 'dmg', `-${s.dmg}`, AX[atk] - dir * 30, HEAD_Y - 10, { dx: -dir * 40, dy: -80, dur: 1000 });
+        A.classList.add('hurt'); setTimeout(() => A.classList.remove('hurt'), 160);
+        A.animate([{ translate: `${dash}px 0`, rotate: '0deg' }, { translate: `${-dir * 30}px -30px`, rotate: `${-dir * 18}deg`, offset: 0.4 }, { translate: '0 0', rotate: '0deg' }], { duration: 500, easing: 'ease-out' });
+        if (s.quip) at(200, () => quip(s.quip, def));
+        setHp(s.hp, s.bar);
+      });
+      return;
+    } else if (s.move === 'combo') {
+      // Tres golpes seguidos a toda velocidad
+      armSwing(A, [-18, -104, -30, -104, -30, -104, -18], dur);
+      A.querySelector('.leg.f').animate([{ rotate: '-6deg' }, { rotate: '-6deg', offset: 0.5 }, { rotate: '-80deg', offset: 0.62 }, { rotate: '-6deg' }], { duration: dur });
+      (s.hits || []).forEach((h, k) => at(dur * 0.3 + k * 120, () => {
+        sfx('hit');
+        star(arena, AX[def] - dir * 55, HEAD_Y + 40 + k * 25, false);
+        pop(arena, 'dmg', `-${h}`, AX[def] + dir * (20 + k * 25), HEAD_Y - 10 + k * 20, { dx: dir * 30, dy: -70, dur: 900 });
+        D.animate([{ translate: '0 0' }, { translate: `${dir * 18}px 0`, offset: 0.4 }, { translate: '0 0' }], { duration: 160 });
+      }));
+      at(dur * 0.3 + 380, () => pop(arena, 'pow crit', pick(['¡COMBO x3!', '¡TRIPLE!', '¡RATATATÁ!']), AX[def], HEAD_Y - 60, { dy: -50, rot: dir * -6 }));
+      at(dur * 0.3, () => { setHp(s.hp, 'chunk', s.hits); if (s.ko) knockout(def, dir, s.finisher); else if (s.quip) at(500, () => quip(s.quip, def)); });
+      return;
+    } else if (s.move === 'slam') {
+      // Suplex: lo levanta por encima de la cabeza y lo estampa contra el suelo
+      for (const arm of A.querySelectorAll('.arm')) arm.animate([{ rotate: '-18deg' }, { rotate: '-18deg', offset: 0.3 }, { rotate: '-170deg', offset: 0.5 }, { rotate: '-90deg', offset: 0.7 }, { rotate: '-18deg' }], { duration: dur });
+      at(dur * 0.3, () => D.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `${-dir * 120}px -190px`, rotate: `${-dir * 180}deg`, offset: 0.55 }, { translate: `${-dir * 170}px 0`, rotate: `${-dir * 270}deg`, offset: 0.8 }, { translate: '0 0', rotate: '0deg' }], { duration: 900, easing: 'ease-in' }));
+      hitAt = dur * 0.3 + 620;
+    } else if (s.move === 'slap') {
+      // Cachetada de telenovela: la cabeza da media vuelta
+      A.querySelector('.arm.f').animate([{ rotate: '-18deg' }, { rotate: '-150deg', offset: 0.3 }, { rotate: '-60deg', offset: 0.45 }, { rotate: '-18deg' }], { duration: dur });
+      at(dur * 0.42, () => D.querySelector('.head').animate([{ rotate: '0deg' }, { rotate: `${dir * 70}deg`, offset: 0.2 }, { rotate: `${-dir * 20}deg`, offset: 0.6 }, { rotate: '0deg' }], { duration: 650, easing: 'ease-out' }));
+      hitAt = dur * 0.42;
+    } else if (s.move === 'lag') {
+      // El atacante se congela y aparece de golpe al lado del otro
+      A.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0.2, translate: '6px 0', offset: 0.1 }, { opacity: 1, translate: '-4px 0', offset: 0.2 }, { opacity: 0.3, translate: '0 0', offset: 0.3 }, { opacity: 1, translate: '0 0', offset: 0.35 }],
+        { duration: dur, easing: 'steps(6)' });
+      pop(arena, 'pow glitch', pick(['LAG', 'PING 999', 'DESYNC']), AX[atk], HEAD_Y - 40, { dy: -30, dur: 900 });
+      armSwing(A, [-18, -18, -18, -104, -18], dur);
+      hitAt = dur * 0.55;
+    } else if (s.move === 'spell' && s.weapon) {
+      // Hechizo: brazos arriba y el proyectil sale recto y brillante
+      for (const arm of A.querySelectorAll('.arm')) arm.animate([{ rotate: '-18deg' }, { rotate: '-150deg', offset: 0.25 }, { rotate: '-80deg', offset: 0.45 }, { rotate: '-18deg' }], { duration: dur });
+      pop(arena, 'pow small', '✨', AX[atk], HEAD_Y - 30, { dy: -60, dur: 700 });
+      const x0 = AX[atk] + dir * 50, x1 = AX[def] - dir * 10, y = HEAD_Y + 60;
+      const { el: p } = fly(s.weapon.e, [
+        { transform: `translate(${x0}px, ${y}px) translate(-50%,-50%) scale(.4)`, opacity: 0 },
+        { transform: `translate(${x0 + dir * 30}px, ${y - 20}px) translate(-50%,-50%) scale(1.2)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(${x1}px, ${y}px) translate(-50%,-50%) scale(1)`, opacity: 1 }
+      ], dur * 0.55, 72);
+      p.classList.add('magic');
+      setTimeout(() => p.animate([{ opacity: 1 }, { opacity: 0, transform: `translate(${x1}px, ${y - 40}px) translate(-50%,-50%) scale(2)` }], { duration: 300, fill: 'forwards' }).finished.then(() => p.remove(), () => p.remove()), dur * 0.55);
+      hitAt = dur * 0.56;
+    } else if (s.move === 'poison' && s.weapon) {
+      // Le hace tragar algo dudoso: se pone verde y la vida baja poco a poco
+      sfx('throw');
+      armSwing(A, [-18, 40, -150, -60, -18], dur * 0.7);
+      const x0 = AX[atk] + dir * 40, y0 = HEAD_Y + 90, x1 = AX[def] - dir * 10, y1 = HEAD_Y + 45;
+      const { el: p } = fly(s.weapon.e, [
+        { transform: `translate(${x0}px, ${y0}px) translate(-50%,-50%) rotate(0deg)`, opacity: 0 },
+        { transform: `translate(${(x0 + x1) / 2}px, ${y0 - 150}px) translate(-50%,-50%) rotate(${dir * 200}deg)`, opacity: 1, offset: 0.5 },
+        { transform: `translate(${x1}px, ${y1}px) translate(-50%,-50%) rotate(${dir * 360}deg)`, opacity: 1 }
+      ], dur * 0.4);
+      setTimeout(() => p.remove(), dur * 0.62);
+      at(dur * 0.62, () => {
+        D.classList.add('sick'); at(1900, () => D.classList.remove('sick'));
+        for (let k = 0; k < 4; k++) at(k * 300, () => pop(arena, 'pow small', pick(['🤢', '🫧', '💚']), AX[def] + (Math.random() - 0.5) * 60, HEAD_Y + 20, { dy: -80, dur: 1000 }));
+      });
+      hitAt = dur * 0.62;
     } else armSwing(A, [-18, -18, -104, -104, -18], dur);
 
     at(hitAt, () => {
@@ -302,7 +434,7 @@ function play(f) {
       }
       sfx(s.move === 'sky' ? 'squish' : s.crit ? 'crit' : 'hit');
       star(arena, cx, cy, s.crit);
-      const word = s.ko && !s.weapon ? '¡ZASCA!' : s.weapon?.s || pick(s.crit ? ['¡CRÍTICO!', '¡BOOM!'] : s.move === 'kick' ? ['¡PATADA!', '¡ZAS!'] : ['¡POW!', '¡PAF!', '¡PUM!']);
+      const word = s.move === 'slam' && !s.weapon ? pick(['¡SUPLEX!', '¡PLANCHA!', '¡A LA LONA!']) : s.ko && !s.weapon ? '¡ZASCA!' : s.weapon?.s || pick(s.crit ? ['¡CRÍTICO!', '¡BOOM!'] : s.move === 'kick' ? ['¡PATADA!', '¡ZAS!'] : ['¡POW!', '¡PAF!', '¡PUM!']);
       pop(arena, `pow${s.crit ? ' crit' : ''}`, word, cx, cy - 70, { dy: -60, rot: dir * -8 });
       pop(arena, 'dmg', `-${s.dmg}`, AX[def] + dir * 30, HEAD_Y - 10, { dx: dir * 40, dy: -80, dur: 1000 });
       blood(cx, cy, s.crit ? 12 : 6, s.crit);
@@ -312,7 +444,7 @@ function play(f) {
       else if (!s.ko && s.move !== 'trip') D.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `${dir * 34}px 0`, rotate: `${dir * 10}deg`, offset: 0.3 }, { translate: '0 0', rotate: '0deg' }], { duration: 420, easing: 'ease-out' });
       if (s.crit) { arena.classList.remove('shake'); void arena.offsetWidth; arena.classList.add('shake'); }
       if (s.quip && !s.ko) at(250, () => quip(s.quip, def));
-      setHp(s.hp);
+      setHp(s.hp, s.bar, s.hits);
       if (s.ko) knockout(def, dir, s.finisher);
     });
   }
@@ -346,6 +478,35 @@ function play(f) {
         blood(AX[loser], HEAD_Y + 60, 18, true);
       });
       fall();
+    } else if (finisher === 'frog') {
+      // Convertido en rana
+      at(120, () => {
+        sfx('boing');
+        pop(arena, 'boom', '✨', AX[loser], HEAD_Y + 80, { dy: -10, dur: 700 });
+        L.animate([{ opacity: 1, scale: '1' }, { opacity: 0, scale: '.2' }], { duration: 300, fill: 'forwards' });
+        const fr = document.createElement('div');
+        fr.className = 'proj frog'; fr.textContent = '🐸';
+        arena.appendChild(fr);
+        const x = AX[loser], y = ground - 50;
+        fr.animate([
+          { transform: `translate(${x}px, ${y}px) translate(-50%,-50%) scale(.2)` },
+          { transform: `translate(${x}px, ${y}px) translate(-50%,-50%) scale(1.1)`, offset: 0.15 },
+          { transform: `translate(${x + dir * 60}px, ${y - 90}px) translate(-50%,-50%) scale(1)`, offset: 0.35 },
+          { transform: `translate(${x + dir * 120}px, ${y}px) translate(-50%,-50%) scale(1)`, offset: 0.5 },
+          { transform: `translate(${x + dir * 180}px, ${y - 70}px) translate(-50%,-50%) scale(1)`, offset: 0.7 },
+          { transform: `translate(${x + dir * 240}px, ${y}px) translate(-50%,-50%) scale(1)` }
+        ], { duration: 2200, fill: 'forwards' });
+        at(500, () => pop(arena, 'pow small', '¡CROAC!', x + dir * 80, y - 120, { dy: -40, dur: 1100 }));
+      });
+    } else if (finisher === 'orbit') {
+      // Sale disparado hacia arriba y se queda en órbita
+      L.animate([{ translate: '0 0', rotate: '0deg', scale: '1' }, { translate: `${dir * 40}px -900px`, rotate: `${dir * 720}deg`, scale: '.3' }], { duration: 1100, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' });
+      at(150, () => pop(arena, 'pow crit', pick(['¡A LA LUNA!', '¡HASTA EL INFINITO!', '¡DESPEGUE!']), AX[loser] + dir * 60, HEAD_Y - 150, { dy: -40, dur: 1200 }));
+      at(1000, () => { sfx('ding'); pop(arena, 'pow', '🛰️', AX[loser] + dir * 40, 30, { dy: -10, dur: 1200 }); });
+    } else if (finisher === 'spin') {
+      // Da vueltas como peonza y cae mareado
+      L.animate([{ rotate: '0deg' }, { rotate: `${dir * 1440}deg` }], { duration: 900, easing: 'cubic-bezier(.2,.8,.4,1)' }).finished.then(fall, fall);
+      at(500, () => pop(arena, 'pow small', '💫', AX[loser], HEAD_Y - 20, { dy: -40, dur: 1200 }));
     } else fall();
     if (finisher === 'tomb' || finisher === 'ghost') {
       // Humor negro: lápida y/o el alma que se va

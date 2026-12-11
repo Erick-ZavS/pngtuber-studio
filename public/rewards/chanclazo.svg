@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="112" height="112"><defs><linearGradient id="bgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff9f43"/></linearGradient>
+<radialGradient id="shine" cx=".3" cy=".2" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<rect x="2" y="2" width="108" height="108" rx="30" fill="url(#bgg)"/><rect x="2" y="2" width="108" height="108" rx="30" fill="url(#shine)"/><svg x="18" y="14" width="84" height="84" viewBox="0 0 200 200">
+<path d="M70 22 Q122 14 134 60 Q146 110 138 150 Q128 186 96 184 Q64 182 60 146 Q54 104 52 64 Q50 28 70 22Z" fill="#2f8fe0" stroke="#164a7a" stroke-width="5" stroke-linejoin="round"/>
+<path d="M72 34 Q114 28 122 64 Q132 108 126 146 Q118 172 96 172 Q74 170 72 144 Q66 104 64 66 Q62 38 72 34Z" fill="#6cc4ff"/>
+<path d="M66 92 Q92 52 100 50 Q110 54 130 96" fill="none" stroke="#ff5a5a" stroke-width="12" stroke-linecap="round"/>
+<path d="M66 92 Q92 52 100 50 Q110 54 130 96" fill="none" stroke="#a51d1d" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 14"/>
+<circle cx="100" cy="52" r="8" fill="#ffd23f" stroke="#a5781d" stroke-width="3"/>
+<path d="M80 150 q16 8 32 0" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="4" stroke-linecap="round"/></svg></svg>

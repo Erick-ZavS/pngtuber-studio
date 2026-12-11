@@ -310,8 +310,8 @@ export function normalizeMusic(m = {}) {
 
 // ---------------- Lanzamientos al avatar ----------------
 // Los espectadores canjean puntos de canal (Twitch o Kick) y le lanzan cosas al avatar.
-export const THROW_IMAGES = ['pastel', 'tomate', 'huevo', 'corazon', 'estrella', 'pelota', 'zapato', 'flor'];
-export const THROW_SPLATS = ['crema', 'tomate', 'huevo', 'estrellas', 'corazones', 'mano'];
+export const THROW_IMAGES = ['pastel', 'tomate', 'huevo', 'corazon', 'estrella', 'pelota', 'zapato', 'flor', 'chancla', 'pescado', 'almohada', 'globo', 'moneda', 'bola-nieve', 'pizza', 'pollo', 'rosa', 'slime'];
+export const THROW_SPLATS = ['crema', 'tomate', 'huevo', 'estrellas', 'corazones', 'mano', 'agua', 'nieve', 'slime'];
 export const THROW_IMPACTS = ['splat', 'stick', 'bounce'];      // se aplasta (mancha) | se queda pegado | rebota y cae
 export const THROW_REACTIONS = ['knock', 'shake', 'squash', 'spin', 'pet', 'none'];
 // Además de lanzar cosas, una mano puede aparecer y acariciar, golpear o dar una cachetada al avatar.
@@ -341,7 +341,20 @@ export const DEFAULT_HAND_ITEMS = [
   { id: 'golpe', name: 'Golpe', reward: 'Dar un golpe', kind: 'hand', hand: 'punch', count: 1, gapMs: 600, size: 40, from: 'sides', reaction: 'knock', strength: 1.4, launchSound: 'swish', hitSound: 'punch', impact: 'stick', splat: '', stickSec: 2 },
   { id: 'cachetada', name: 'Cachetada', reward: 'Dar una cachetada', kind: 'hand', hand: 'slap', count: 1, gapMs: 600, size: 48, from: 'sides', reaction: 'knock', strength: 1.8, launchSound: 'whoosh', hitSound: 'smack', impact: 'splat', splat: 'mano', stickSec: 4 }
 ];
-DEFAULT_THROW_ITEMS.push(...DEFAULT_HAND_ITEMS);
+// Versión 2.15: más variantes (se añaden una vez a quien ya tenía lanzamientos, si caben).
+export const DEFAULT_MORE_ITEMS = [
+  { id: 'chancla', name: 'Chanclazo', reward: 'Chanclazo', image: 'chancla', impact: 'bounce', splat: '', size: 28, launchSound: 'whoosh', hitSound: 'smack', reaction: 'knock', strength: 1.6 },
+  { id: 'pescado', name: 'Pescadazo', reward: 'Pescadazo', image: 'pescado', impact: 'bounce', splat: '', size: 34, hitSound: 'squish', reaction: 'shake', strength: 1.2 },
+  { id: 'almohada', name: 'Guerra de almohadas', reward: 'Guerra de almohadas', image: 'almohada', impact: 'bounce', splat: '', count: 4, gapMs: 350, size: 32, hitSound: 'thud', reaction: 'squash', strength: 0.8 },
+  { id: 'globo', name: 'Globo de agua', reward: 'Globo de agua', image: 'globo', impact: 'splat', splat: 'agua', size: 26, hitSound: 'splat', reaction: 'shake', strength: 1, stickSec: 3 },
+  { id: 'dinero', name: 'Lluvia de dinero', reward: 'Lluvia de dinero', image: 'moneda', impact: 'bounce', splat: '', count: 20, gapMs: 90, size: 12, from: 'top', launchSound: 'none', hitSound: 'coin', reaction: 'none', strength: 0.4 },
+  { id: 'nieve', name: 'Bola de nieve', reward: 'Bola de nieve', image: 'bola-nieve', impact: 'splat', splat: 'nieve', size: 24, hitSound: 'thud', reaction: 'knock', strength: 1.1, stickSec: 4 },
+  { id: 'pizza', name: 'Pizzazo', reward: 'Lanzar una pizza', image: 'pizza', impact: 'splat', splat: 'tomate', size: 30, hitSound: 'squish', reaction: 'knock', strength: 1 },
+  { id: 'pollo', name: 'Pollo de goma', reward: 'Pollo de goma', image: 'pollo', impact: 'bounce', splat: '', size: 30, hitSound: 'boing', reaction: 'spin', strength: 1 },
+  { id: 'rosas', name: 'Lluvia de rosas', reward: 'Lluvia de rosas', image: 'rosa', impact: 'stick', splat: '', count: 8, gapMs: 200, size: 16, from: 'any', launchSound: 'none', hitSound: 'sparkle', reaction: 'squash', strength: 0.4, stickSec: 3 },
+  { id: 'slime', name: 'Slimazo', reward: 'Lanzar slime', image: 'slime', impact: 'splat', splat: 'slime', size: 28, hitSound: 'squish', reaction: 'squash', strength: 1.3, stickSec: 5 }
+];
+DEFAULT_THROW_ITEMS.push(...DEFAULT_HAND_ITEMS, ...DEFAULT_MORE_ITEMS);
 // avatarId: 'auto' = el avatar que está en pantalla en OBS (el más grande de la escena al aire)
 export const DEFAULT_THROWS = { enabled: true, avatarId: 'auto', hideAlert: true, volume: 0.8, items: null };
 
@@ -384,10 +397,11 @@ export function normalizeThrows(t = {}) {
   let items = Array.isArray(o.items) ? o.items : DEFAULT_THROW_ITEMS;
   // Versión 2.9: se añaden una vez la caricia, el golpe y la cachetada (si caben y no existen ya).
   if (Array.isArray(o.items) && (o.v || 1) < 2) items = [...items, ...DEFAULT_HAND_ITEMS.filter(h => !items.some(i => i?.id === h.id))];
+  if (Array.isArray(o.items) && (o.v || 1) < 4) items = [...items, ...DEFAULT_MORE_ITEMS.filter(h => !items.some(i => i?.id === h.id))].slice(0, MAX_THROWS);
   // Versión 2.14: los lanzamientos pasan a ir solos al avatar que está en pantalla.
   const avatarId = (o.v || 1) < 3 ? 'auto' : String(o.avatarId || 'auto');
   return {
-    v: 3,
+    v: 4,
     enabled: o.enabled !== false,
     avatarId: /^[\w-]{1,40}$/.test(avatarId) ? avatarId : 'auto',
     hideAlert: o.hideAlert !== false,
@@ -889,7 +903,7 @@ export const DEFAULT_GAMES = {
     rankingSize: 5,
     announce: true,            // anunciar en el chat de Twitch quién ganó
     sound: true,
-    theme: 'random',           // modo de pelea: random, brawl, armory, food, chaos, kungfu
+    theme: 'random',           // modo de pelea: random, brawl, armory, food, chaos, kungfu, wrestling, wizard, office, gamer, drama
     darkHumor: false,          // chistes y remates de humor negro (tumbas, fantasmas…)
     blood: false               // salpicaduras de sangre de dibujo animado
   },
@@ -986,7 +1000,7 @@ export function normalizeGames(g = {}) {
       rankingSize: Math.round(num(f.rankingSize, 5, 3, 10)),
       announce: f.announce !== false,
       sound: f.sound !== false,
-      theme: ['random', 'brawl', 'armory', 'food', 'chaos', 'kungfu'].includes(f.theme) ? f.theme : 'random',
+      theme: ['random', 'brawl', 'armory', 'food', 'chaos', 'kungfu', 'wrestling', 'wizard', 'office', 'gamer', 'drama'].includes(f.theme) ? f.theme : 'random',
       darkHumor: !!f.darkHumor,
       blood: !!f.blood
     },
