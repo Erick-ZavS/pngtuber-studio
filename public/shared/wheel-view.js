@@ -72,6 +72,12 @@ const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, t
 const polar = (a, r) => [R + 20 + Math.sin(a * Math.PI / 180) * r, R + 20 - Math.cos(a * Math.PI / 180) * r]; // 0° = arriba, sentido horario
 
 // Color de texto legible sobre el color de la opción.
+// Aclara (+) u oscurece (-) un color #rrggbb.
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = c => Math.max(0, Math.min(255, Math.round(amt < 0 ? c * (1 + amt) : c + (255 - c) * amt)));
+  return '#' + [n >> 16 & 255, n >> 8 & 255, n & 255].map(f).map(c => c.toString(16).padStart(2, '0')).join('');
+}
 function textColor(hex) {
   const n = parseInt(hex.slice(1), 16);
   const l = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255;
@@ -141,13 +147,21 @@ export class WheelView {
     }
     this.rotor = svgEl('g', {}, svg);
     const n = wheel.options.length;
-    this.segEls = wheel.options.map((o, i) => {
+    // Con muchas opciones el color se repite: dos porciones seguidas del mismo color se distinguen
+    // oscureciendo una de ellas.
+    const colors = wheel.options.map(o => o.color);
+    for (let i = 1; i < n; i++) if (colors[i] === wheel.options[i - 1].color) colors[i] = shade(colors[i], -0.22);
+    if (n > 2 && colors[n - 1] === colors[0]) colors[n - 1] = shade(colors[n - 1], 0.25);
+    const many = n > 10;
+    this.segEls = wheel.options.map((o0, i) => {
+      const o = { ...o0, color: colors[i] };
       const s = this.segs[i];
       const g = svgEl('g', { class: 'wv-seg' }, this.rotor);
       if (n === 1 || s.span >= 359.9) svgEl('circle', { cx: R + 20, cy: R + 20, r: R, fill: o.color }, g);
       else {
         const [x1, y1] = polar(s.start, R), [x2, y2] = polar(s.end, R);
-        svgEl('path', { d: `M${R + 20},${R + 20} L${x1},${y1} A${R},${R} 0 ${s.span > 180 ? 1 : 0} 1 ${x2},${y2} Z`, fill: o.color, stroke: 'rgba(0,0,0,.25)', 'stroke-width': 2 }, g);
+        svgEl('path', { d: `M${R + 20},${R + 20} L${x1},${y1} A${R},${R} 0 ${s.span > 180 ? 1 : 0} 1 ${x2},${y2} Z`, fill: o.color,
+          stroke: many ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.25)', 'stroke-width': many ? 1.5 : 2 }, g);
       }
       const mid = s.start + s.span / 2;
       // Con imagen (p. ej. retratos de héroes): la imagen ocupa la porción, recortada a su forma.
@@ -173,18 +187,25 @@ export class WheelView {
         }
         return g;
       }
-      // texto a lo largo del radio, legible desde el centro hacia fuera
-      const maxW = R - 70;
-      const arcH = 2 * Math.PI * (R * 0.62) * s.span / 360; // alto disponible para el texto
-      const size = Math.max(14, Math.min(40, arcH * 0.55, (maxW / Math.max(4, o.label.length)) * 1.75));
+      // Texto a lo largo del radio, pegado al borde (donde la porción es más ancha). El tamaño se ajusta
+      // al ancho de la porción y al largo del texto; si aun así no cabe, se recorta con «…».
+      const inner = 64, outer = R - 24, maxW = outer - inner;
+      const arcH = 2 * Math.PI * (inner + maxW * 0.55) * s.span / 360; // alto disponible a media distancia
+      const CH = 0.6; // ancho medio de una letra de Poppins 800, en «em»
+      let size = Math.min(40, arcH * 0.62);
+      const fitLen = maxW / (Math.max(3, o.label.length) * CH);
+      size = Math.max(size * 0.72, Math.min(size, fitLen)); // los textos largos encogen un poco y luego se recortan
+      const maxChars = Math.max(3, Math.floor(maxW / (size * CH)));
       // en la mitad izquierda el texto se gira 180° para que no quede boca abajo
       const left = mid > 180;
+      const fg = textColor(o.color);
       const t = svgEl('text', {
-        x: R + 20 + (left ? -58 : 58), y: R + 20, 'font-size': size.toFixed(1), 'font-weight': 800, fill: textColor(o.color),
-        'dominant-baseline': 'central', 'text-anchor': left ? 'end' : 'start', transform: `rotate(${left ? mid + 90 : mid - 90} ${R + 20} ${R + 20})`,
-        'paint-order': 'stroke', stroke: textColor(o.color) === '#fff' ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.3)', 'stroke-width': 4
+        x: R + 20 + (left ? -outer : outer), y: R + 20, 'font-size': size.toFixed(1), 'font-weight': 800, fill: fg,
+        'dominant-baseline': 'central', 'text-anchor': left ? 'start' : 'end', transform: `rotate(${left ? mid + 90 : mid - 90} ${R + 20} ${R + 20})`,
+        'paint-order': 'stroke', stroke: fg === '#fff' ? 'rgba(0,0,0,.4)' : 'rgba(255,255,255,.35)', 'stroke-width': Math.max(2, size / 9)
       }, g);
-      t.textContent = o.label.length > 22 ? o.label.slice(0, 21) + '…' : o.label;
+      t.textContent = o.label.length > maxChars ? o.label.slice(0, maxChars - 1).trimEnd() + '…' : o.label;
+      const tip = svgEl('title', {}, t); tip.textContent = o.label;
       return g;
     });
     svgEl('circle', { cx: R + 20, cy: R + 20, r: R, fill: 'url(#wvshade)', 'pointer-events': 'none' }, svg);

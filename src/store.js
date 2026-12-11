@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeGames, normalizeGoals, normalizeStream, normalizeReplay, normalizeVideos, normalizeShoutout } from '../public/shared/defaults.js';
+import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeGames, normalizeGoals, normalizeStream, normalizeReplay, normalizeVideos, normalizeShoutout, normalizeRaids, normalizeRewards, normalizeDecor } from '../public/shared/defaults.js';
 
 // Guarda la configuración en data/config.json (escritura atómica y con retardo).
 export class Store {
@@ -30,6 +30,9 @@ export class Store {
     this.config.stream = normalizeStream(this.config.stream);
     this.config.replay = normalizeReplay(this.config.replay);
     this.config.videos = normalizeVideos(this.config.videos);
+    this.config.raids = normalizeRaids(this.config.raids);
+    this.config.rewards = normalizeRewards(this.config.rewards);
+    this.config.decor = normalizeDecor(this.config.decor);
     this.config.shoutout = normalizeShoutout(this.config.shoutout);
     for (const sec of sections) this.config[sec.key] = sec.normalize(this.config[sec.key]);
   }

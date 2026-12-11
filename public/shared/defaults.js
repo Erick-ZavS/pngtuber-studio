@@ -57,7 +57,10 @@ export const DEFAULT_CONFIG = {
   goals: null,  // normalizeGoals()
   stream: null, // normalizeStream()
   videos: null,  // normalizeVideos()
-  shoutout: null // normalizeShoutout()
+  shoutout: null, // normalizeShoutout()
+  raids: null,   // normalizeRaids()
+  rewards: null, // normalizeRewards()
+  decor: null    // normalizeDecor()
 };
 
 // ---------------- Chat y pantalla de moderadores ----------------
@@ -69,7 +72,7 @@ export const DEFAULT_CHAT = {
   enabled: true,
   twitchChannel: '',  // vacío = el canal con el que iniciaste sesión en Twitch
   board: { stickers: [], duration: 15, maxItems: 20 },
-  mods: { room: '', users: [], wheels: true }, // users: [{ id, name, token }] · wheels: pueden usar y editar las ruletas
+  mods: { room: '', users: [], wheels: true, music: true }, // users: [{ id, name, token }] · wheels: ruletas · music: controlar la música
   streak: { enabled: true, min: 3, gapSec: 25, strict: false, perMessage: 5, emojis: true, position: 'mr', scale: 1 },
   // Voz del chat (TTS): lee los mensajes de Twitch y Kick (la mascota «habla» con ella).
   tts: {
@@ -196,7 +199,8 @@ export function normalizeChat(c = {}) {
       users: (Array.isArray(o.mods.users) ? o.mods.users : []).slice(0, 50)
         .map(u => ({ id: String(u?.id || '').slice(0, 20), name: String(u?.name || '').trim().slice(0, 40), token: String(u?.token || '') }))
         .filter(u => u.id && u.name && /^[a-f0-9]{32}$/.test(u.token)),
-      wheels: o.mods.wheels !== false
+      wheels: o.mods.wheels !== false,
+      music: o.mods.music !== false
     },
     streak: {
       enabled: o.streak.enabled !== false,
@@ -338,7 +342,8 @@ export const DEFAULT_HAND_ITEMS = [
   { id: 'cachetada', name: 'Cachetada', reward: 'Dar una cachetada', kind: 'hand', hand: 'slap', count: 1, gapMs: 600, size: 48, from: 'sides', reaction: 'knock', strength: 1.8, launchSound: 'whoosh', hitSound: 'smack', impact: 'splat', splat: 'mano', stickSec: 4 }
 ];
 DEFAULT_THROW_ITEMS.push(...DEFAULT_HAND_ITEMS);
-export const DEFAULT_THROWS = { enabled: true, avatarId: '', hideAlert: true, volume: 0.8, items: null };
+// avatarId: 'auto' = el avatar que está en pantalla en OBS (el más grande de la escena al aire)
+export const DEFAULT_THROWS = { enabled: true, avatarId: 'auto', hideAlert: true, volume: 0.8, items: null };
 
 const okMedia = v => (/^\/uploads\/[\w.-]+$/.test(String(v || '')) ? String(v) : '');
 
@@ -379,10 +384,12 @@ export function normalizeThrows(t = {}) {
   let items = Array.isArray(o.items) ? o.items : DEFAULT_THROW_ITEMS;
   // Versión 2.9: se añaden una vez la caricia, el golpe y la cachetada (si caben y no existen ya).
   if (Array.isArray(o.items) && (o.v || 1) < 2) items = [...items, ...DEFAULT_HAND_ITEMS.filter(h => !items.some(i => i?.id === h.id))];
+  // Versión 2.14: los lanzamientos pasan a ir solos al avatar que está en pantalla.
+  const avatarId = (o.v || 1) < 3 ? 'auto' : String(o.avatarId || 'auto');
   return {
-    v: 2,
+    v: 3,
     enabled: o.enabled !== false,
-    avatarId: /^[\w-]{1,40}$/.test(String(o.avatarId || '')) ? String(o.avatarId) : '',
+    avatarId: /^[\w-]{1,40}$/.test(avatarId) ? avatarId : 'auto',
     hideAlert: o.hideAlert !== false,
     volume: num(o.volume, 0.8, 0, 1),
     items: items.slice(0, MAX_THROWS).map(normalizeThrowItem)
@@ -1136,6 +1143,34 @@ export function normalizeStream(s = {}) {
   };
 }
 
+// ---- Raids (Twitch) ----
+// saved: canales a los que haces raid, para encontrarlos rápido la próxima vez.
+export const MAX_SAVED_RAIDS = 60;
+export const DEFAULT_RAIDS = { message: '🚀 ¡Nos vamos de raid con {name}! Pasen a saludar → twitch.tv/{login}', shoutout: false, saved: [] };
+export function normalizeRaidTarget(r = {}) {
+  const o = isObj(r) ? r : {};
+  return {
+    id: String(o.id || '').replace(/\D/g, '').slice(0, 20),
+    login: String(o.login || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 25),
+    name: String(o.name || o.login || '').slice(0, 40),
+    avatar: /^https:\/\//.test(String(o.avatar || '')) ? String(o.avatar).slice(0, 400) : '',
+    note: String(o.note || '').slice(0, 80),
+    count: Math.round(num(o.count, 0, 0, 100000)),
+    lastRaid: Math.round(num(o.lastRaid, 0, 0, 1e14)),
+    added: Math.round(num(o.added, 0, 0, 1e14))
+  };
+}
+export function normalizeRaids(r = {}) {
+  const o = fillDefaults(structuredClone(isObj(r) ? r : {}), structuredClone(DEFAULT_RAIDS));
+  const seen = new Set();
+  return {
+    message: String(o.message ?? '').slice(0, 300),
+    shoutout: !!o.shoutout,
+    saved: (Array.isArray(o.saved) ? o.saved : []).map(normalizeRaidTarget)
+      .filter(x => x.id && x.login && !seen.has(x.id) && seen.add(x.id)).slice(0, MAX_SAVED_RAIDS)
+  };
+}
+
 export const isGameCategory = (category, list) => {
   const c = fold(category);
   if (!c) return false;
@@ -1209,6 +1244,7 @@ export const DEFAULT_SHOUTOUT = {
   clipMaxSec: 60,
   recentDays: 0,        // 0 = clips de siempre · N = solo de los últimos N días
   cooldownSec: 10,
+  mature: 'card',       // canal de Twitch para adultos: card = solo la tarjeta (el clip pediría confirmar) · clip = poner el clip igual
   message: '📣 ¡Pasen a seguir a {name}! La última vez estaba jugando {game} → {url}'
 };
 export function normalizeVideos(v = {}) {
@@ -1240,6 +1276,7 @@ export function normalizeShoutout(s = {}) {
     clipMaxSec: Math.round(num(o.clipMaxSec, 60, 5, 300)),
     recentDays: Math.round(num(o.recentDays, 0, 0, 3650)),
     cooldownSec: Math.round(num(o.cooldownSec, 10, 0, 600)),
+    mature: o.mature === 'clip' ? 'clip' : 'card',
     message: String(o.message ?? '').slice(0, 300)
   };
 }
@@ -1285,4 +1322,116 @@ export function parseVideoUrl(raw) {
   if (host === 'vm.tiktok.com' || host === 'vt.tiktok.com') return seg[0] ? { kind: 'tiktok-short', url: u.href } : null;
   if (/\.(mp4|webm|m3u8|mov)$/i.test(u.pathname)) return { kind: 'file', url: u.href, hls: /\.m3u8$/i.test(u.pathname) };
   return null;
+}
+
+// ---------------- Recompensas de puntos de canal ----------------
+// Cada recompensa (por su nombre en Twitch/Kick) puede sonar, mostrar una imagen/GIF/video, lanzar un efecto
+// y una lluvia de emotes en /fx.html. En Twitch se pueden crear desde el panel (permiso channel:manage:redemptions).
+export const MAX_REWARDS = 50;
+export const REWARD_POSITIONS = ['tl', 'tc', 'tr', 'ml', 'cc', 'mr', 'bl', 'bc', 'br'];
+export const REWARD_EFFECTS = ['none', 'sparkles', 'confetti', 'coins', 'hearts', 'fireworks', 'explosion', 'mega'];
+export const REWARD_TEXT_STYLES = ['pill', 'big', 'none'];
+const REWARD_BASE = {
+  name: 'Recompensa', enabled: true, platforms: { twitch: true, kick: true }, cost: 500, prompt: '', userInput: false,
+  cooldownSec: 0, color: '#8270ff',
+  sound: 'airhorn', soundVolume: 1,
+  media: '', mediaPos: 'cc', mediaSize: 40, durationSec: 6, mediaMuted: false,
+  effect: 'none', emoteRain: false, emoteSource: 'chat', emoteImages: [], emoteAmount: 1,
+  text: '{user} canjeó {reward}', textStyle: 'pill',
+  twitchId: ''
+};
+export const DEFAULT_REWARD_ITEMS = [
+  { id: 'bocina', name: 'Bocinazo', color: '#ffb020', cost: 300, sound: 'airhorn', effect: 'none', text: '📯 {user}', durationSec: 3 },
+  { id: 'emotes', name: 'Lluvia de emotes', color: '#2ec5d3', cost: 800, sound: 'pop', emoteRain: true, emoteAmount: 1.5, text: '{user} hizo llover emotes', durationSec: 8 },
+  { id: 'fiesta', name: 'Fiesta', color: '#ff5f7e', cost: 1500, sound: 'tada', effect: 'confetti', text: '🎉 ¡{user} armó la fiesta!', textStyle: 'big', durationSec: 6 },
+  { id: 'fuegos', name: 'Fuegos artificiales', color: '#8f6bff', cost: 3000, sound: 'rocket', effect: 'fireworks', text: '🎆 Fuegos de {user}', durationSec: 8 }
+];
+export const DEFAULT_REWARDS = { enabled: true, volume: 0.8, hideAlert: true, items: null };
+const okUrlMedia = v => okMedia(v) || (/^https:\/\/[^\s"'<>]{4,400}$/.test(String(v || '')) ? String(v) : '');
+export function normalizeRewardItem(it = {}) {
+  const o = fillDefaults(structuredClone(isObj(it) ? it : {}), structuredClone(REWARD_BASE));
+  const sound = ALERT_SOUNDS.includes(o.sound) ? o.sound : okUrlMedia(o.sound) || 'none';
+  return {
+    id: /^[\w-]{1,20}$/.test(String(o.id || '')) ? String(o.id) : uid(),
+    name: String(o.name || '').trim().slice(0, 45) || 'Recompensa',
+    enabled: o.enabled !== false,
+    platforms: { twitch: o.platforms?.twitch !== false, kick: o.platforms?.kick !== false },
+    cost: Math.round(num(o.cost, 500, 1, 10000000)),
+    prompt: String(o.prompt || '').slice(0, 200),
+    userInput: !!o.userInput,
+    cooldownSec: Math.round(num(o.cooldownSec, 0, 0, 3600)),
+    color: color(o.color, '#8270ff'),
+    sound, soundVolume: num(o.soundVolume, 1, 0, 1),
+    media: okUrlMedia(o.media),
+    mediaPos: pick(o.mediaPos, REWARD_POSITIONS, 'cc'),
+    mediaSize: Math.round(num(o.mediaSize, 40, 5, 100)),
+    durationSec: num(o.durationSec, 6, 1, 60),
+    mediaMuted: !!o.mediaMuted,
+    effect: pick(o.effect, REWARD_EFFECTS, 'none'),
+    emoteRain: !!o.emoteRain,
+    emoteSource: pick(o.emoteSource, ['chat', 'custom'], 'chat'),
+    emoteImages: (Array.isArray(o.emoteImages) ? o.emoteImages : []).map(okUrlMedia).filter(Boolean).slice(0, 8),
+    emoteAmount: num(o.emoteAmount, 1, 0.3, 3),
+    text: String(o.text ?? '').slice(0, 120),
+    textStyle: pick(o.textStyle, REWARD_TEXT_STYLES, 'pill'),
+    twitchId: /^[\w-]{1,60}$/.test(String(o.twitchId || '')) ? String(o.twitchId) : ''
+  };
+}
+export function normalizeRewards(r = {}) {
+  const o = isObj(r) ? r : {};
+  const seen = new Set();
+  return {
+    enabled: o.enabled !== false,
+    volume: num(o.volume, 0.8, 0, 1),
+    hideAlert: o.hideAlert !== false,
+    items: (Array.isArray(o.items) ? o.items : DEFAULT_REWARD_ITEMS).map(normalizeRewardItem)
+      .filter(i => !seen.has(i.id) && seen.add(i.id)).slice(0, MAX_REWARDS)
+  };
+}
+// La recompensa que corresponde a un canje: por su id de Twitch o por el nombre (sin mayúsculas ni acentos).
+export function rewardForRedeem(rewards, ev) {
+  if (!rewards?.enabled) return null;
+  const ok = i => i.enabled && i.platforms[ev.platform] !== false;
+  if (ev.rewardId) { const byId = rewards.items.find(i => i.twitchId && i.twitchId === ev.rewardId && ok(i)); if (byId) return byId; }
+  const r = fold(ev.reward);
+  return r ? rewards.items.find(i => ok(i) && fold(i.name) === r) || null : null;
+}
+
+// ---------------- Decoración por festividades ----------------
+export const DECOR_THEMES = {
+  navidad: { name: 'Navidad', icon: '🎄' },
+  anonuevo: { name: 'Año Nuevo', icon: '🎆' },
+  invierno: { name: 'Invierno', icon: '⛄' },
+  sanvalentin: { name: 'San Valentín', icon: '💘' },
+  primavera: { name: 'Primavera', icon: '🌸' },
+  verano: { name: 'Verano', icon: '🏖️' },
+  otono: { name: 'Otoño', icon: '🍂' },
+  halloween: { name: 'Halloween', icon: '🎃' },
+  muertos: { name: 'Día de Muertos', icon: '💀' }
+};
+export const DECOR_PARTS = ['top', 'corners', 'particles'];
+export const DEFAULT_DECOR = { theme: 'auto', parts: { top: true, corners: true, particles: true }, density: 1, scale: 1, opacity: 1 };
+export function normalizeDecor(d = {}) {
+  const o = fillDefaults(structuredClone(isObj(d) ? d : {}), structuredClone(DEFAULT_DECOR));
+  return {
+    theme: o.theme === 'auto' || o.theme === 'none' || DECOR_THEMES[o.theme] ? o.theme : 'auto',
+    parts: Object.fromEntries(DECOR_PARTS.map(p => [p, o.parts?.[p] !== false])),
+    density: num(o.density, 1, 0.2, 3),
+    scale: num(o.scale, 1, 0.5, 2),
+    opacity: num(o.opacity, 1, 0.2, 1)
+  };
+}
+// «Automático»: la festividad según la fecha (mes 1-12, día).
+export function decorForDate(date = new Date()) {
+  const m = date.getMonth() + 1, d = date.getDate(), md = m * 100 + d;
+  if (md >= 1229 || md <= 102) return 'anonuevo';
+  if (md >= 1201) return 'navidad';
+  if (md >= 1101 && md <= 1102) return 'muertos';
+  if (md >= 1028 && md <= 1031) return 'halloween';
+  if (md >= 1015 && md <= 1027) return 'halloween';
+  if (md >= 207 && md <= 214) return 'sanvalentin';
+  if (md >= 321 && md <= 620) return 'primavera';
+  if (md >= 621 && md <= 922) return 'verano';
+  if (md >= 923 && md <= 1130) return 'otono';
+  return 'invierno';
 }

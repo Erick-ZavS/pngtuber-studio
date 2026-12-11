@@ -5,7 +5,7 @@ import WebSocket from 'ws';
 // y eventos en tiempo real por EventSub WebSocket. Requiere el Client ID de una aplicación
 // «Pública» creada por el usuario en https://dev.twitch.tv/console/apps.
 // chat:read y chat:edit permiten al bot de música leer y responder en el chat.
-export const TWITCH_SCOPES = ['moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'channel:read:redemptions', 'chat:read', 'chat:edit', 'channel:manage:predictions', 'channel:manage:broadcast'];
+export const TWITCH_SCOPES = ['moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'channel:read:redemptions', 'chat:read', 'chat:edit', 'channel:manage:predictions', 'channel:manage:broadcast', 'channel:manage:raids', 'channel:manage:redemptions'];
 
 const ID = 'https://id.twitch.tv/oauth2';
 const HELIX = 'https://api.twitch.tv/helix';
@@ -309,7 +309,7 @@ export class TwitchBridge extends EventEmitter {
       case 'channel.raid':
         alert = { type: 'raid', user: e.from_broadcaster_user_name, amount: e.viewers || 0 }; break;
       case 'channel.channel_points_custom_reward_redemption.add':
-        alert = { type: 'redeem', user: e.user_name, amount: e.reward?.cost || 0, message: e.user_input || '', reward: e.reward?.title || '' }; break;
+        alert = { type: 'redeem', user: e.user_name, amount: e.reward?.cost || 0, message: e.user_input || '', reward: e.reward?.title || '', rewardId: e.reward?.id || '' }; break;
     }
     if (alert?.user) this.emit('alert', { platform: 'twitch', ...alert });
   }

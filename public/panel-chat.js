@@ -163,6 +163,7 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
   });
   $('#md-name').addEventListener('keydown', e => { if (e.key === 'Enter') $('#md-add').click(); });
   $('#md-wheels').onchange = run(async e => { await api('PUT', '/api/mods/settings', { wheels: e.target.checked }); });
+  $('#md-music').onchange = run(async e => { await api('PUT', '/api/mods/settings', { music: e.target.checked }); });
   $('#ch-test-streak').onclick = run(async () => {
     const n = Math.max(chat.streak.min, 5);
     for (let i = 0; i < n; i++) { await test('Kappa'); await new Promise(r => setTimeout(r, 350)); }
@@ -294,7 +295,7 @@ export function createChatUi({ api, toast, run, esc, copy, uploadFile, debounce,
     twitch = c.twitch || {};
     kick = c.kick || {};
     if (c.chat && !saveChat.pending()) { chat = c.chat; fillFields(bindings, chat); fillChatHelp(); }
-    if (c.chat) $('#md-wheels').checked = c.chat.mods.wheels !== false;
+    if (c.chat) { $('#md-wheels').checked = c.chat.mods.wheels !== false; $('#md-music').checked = c.chat.mods.music !== false; }
     renderMods();
     if (c.music && !saveMusic.pending()) { music = c.music; fillFields(musicBindings, music); fillWidget(); fillLyrics(); }
     $('#ch-url').value = chatUrl();

@@ -15,8 +15,10 @@ import { Goals } from './src/goals.js';
 import { lyricsFor } from './src/lyrics.js';
 import { StreamStatus } from './src/stream-status.js';
 import { StreamInfo } from './src/stream-info.js';
+import { Raids } from './src/raids.js';
+import { ChannelRewards } from './src/rewards.js';
 import { loadFeatures, configSections, mountFeatureFiles, registerFeatures } from './src/features.js';
-import { normalizeStream, normalizeStreamPreset, normalizeVideos, normalizeShoutout } from './public/shared/defaults.js';
+import { normalizeStream, normalizeStreamPreset, normalizeVideos, normalizeShoutout, normalizeRaids, normalizeRaidTarget, normalizeRewards, normalizeRewardItem, normalizeDecor, DECOR_THEMES, MAX_REWARDS } from './public/shared/defaults.js';
 import { Videos, Shoutout } from './src/videos.js';
 import { DiscordBridge } from './src/discord.js';
 import { ObsBridge } from './src/obs.js';
@@ -319,6 +321,14 @@ app.post('/api/obs/add-source', wrap(async req => {
     name = 'Onda - Left 4 Dead 2';
     url = `${BASE_URL}/l4d2.html`;
     w = 300; h = 120; audio = true;
+  } else if (kind === 'fx') {
+    name = 'Onda - Recompensas';
+    url = `${BASE_URL}/fx.html`;
+    w = 1920; h = 1080; audio = true;
+  } else if (kind === 'decor') {
+    name = 'Onda - Decoración';
+    url = `${BASE_URL}/decor.html`;
+    w = 1920; h = 1080;
   } else if (kind === 'videos') {
     name = 'Onda - Videos';
     url = `${BASE_URL}/video.html`;
@@ -368,6 +378,20 @@ app.post('/api/obs/refresh', wrap(async () => ({ count: await obs.refreshSources
 
 // ---- Alertas (Twitch / Kick) ----
 const alertHistory = []; // últimas alertas, la más reciente primero
+// «Ocultar overlays»: todas las fuentes de OBS se desvanecen hasta que se vuelvan a mostrar
+// (no se guarda: al abrir la app siempre se ven).
+let overlaysHidden = false;
+function setOverlaysHidden(mode) {
+  overlaysHidden = mode === 'toggle' ? !overlaysHidden : mode === 'hide' || mode === true;
+  broadcast({ type: 'overlaysHidden', hidden: overlaysHidden });
+  return { hidden: overlaysHidden };
+}
+app.post('/api/overlays/hidden', wrap(req => setOverlaysHidden(req.body?.hidden === 'toggle' ? 'toggle' : !!req.body?.hidden)));
+// Stream Deck: GET /api/trigger/overlays/<hide|show|toggle>
+app.get('/api/trigger/overlays/:mode', wrap(req => {
+  if (!['hide', 'show', 'toggle'].includes(req.params.mode)) throw new Error('Usa hide, show o toggle.');
+  return setOverlaysHidden(req.params.mode);
+}));
 let alertsPaused = false;
 // Omitir alertas: no salen en pantalla ni se leen (siguen sumando a las metas y quedan en el historial).
 // 0 = no se omiten · -1 = hasta que lo quites · otro = hasta esa hora.
@@ -385,6 +409,8 @@ function pushAlert(ev, { force = false } = {}) {
   if (ev.type === 'raid' && !force) shoutout.onRaid(ev);
   // Un canje de puntos cuyo nombre coincide con un lanzamiento: se lanza al avatar.
   if (ev.type === 'redeem' && !force && fireThrowForRedeem(ev) && cfg().throws.hideAlert) return null;
+  // Recompensas con sonido, GIF, video o efectos (/fx.html).
+  if (ev.type === 'redeem' && !force && channelRewards.onRedeem(ev) && cfg().rewards.hideAlert) return null;
   // «Forzar pelea»: la presentación de la pelea ya hace de aviso.
   if (ev.type === 'redeem' && !force && games.onRedeem(ev, sameReward)) return null;
   const a = cfg().alerts;
@@ -491,7 +517,7 @@ function alertsChatCommand(command, args, m) {
 }
 
 // ---- Twitch ----
-twitch.on('status', s => broadcast({ type: 'twitchStatus', status: s }));
+twitch.on('status', s => { broadcast({ type: 'twitchStatus', status: s }); try { raids.emit(); } catch { /* aún arrancando */ } });
 twitch.on('alert', ev => pushAlert(ev));
 twitch.on('tokens', auth => {
   const before = cfg().twitch.auth?.login;
@@ -514,9 +540,31 @@ app.post('/api/twitch/connect', wrap(() => twitch.connect(cfg().twitch.auth)));
 app.post('/api/twitch/disconnect', wrap(() => twitch.disconnect()));
 // ---- Lanzamientos al avatar (canjes de puntos) ----
 const throwCooldown = new Map(); // itemId -> momento en que se puede volver a lanzar
+// «Automático»: cada fuente de OBS con avatares avisa de cuáles muestra (el más grande primero) y si
+// está al aire (OBS lo dice con obsSourceActiveChanged). Se elige el de la fuente al aire más reciente.
+function autoThrowTarget() {
+  const ok = id => cfg().avatars.some(a => a.id === id && a.source?.type !== 'tts');
+  let best = null;
+  for (const c of wss.clients) {
+    const p = c.presence;
+    if (!p) continue;
+    const id = p.avatars.find(ok);
+    if (!id) continue;
+    const score = (p.active === true ? 2 : p.active === null ? 1 : 0) * 1e13 + p.at;
+    if (!best || score > best.score) best = { id, score };
+  }
+  return best?.id || cfg().avatars.find(a => a.source?.type !== 'tts')?.id || cfg().avatars[0]?.id;
+}
+let lastAutoTarget = '';
+function announceThrowTarget() {
+  const id = autoThrowTarget() || '';
+  if (id === lastAutoTarget) return;
+  lastAutoTarget = id;
+  broadcast({ type: 'throwTarget', avatarId: id });
+}
 function fireThrow(item, { user = '', platform = '', test = false } = {}) {
   const t = cfg().throws;
-  const avatarId = cfg().avatars.some(a => a.id === t.avatarId) ? t.avatarId : cfg().avatars[0]?.id;
+  const avatarId = t.avatarId !== 'auto' && cfg().avatars.some(a => a.id === t.avatarId) ? t.avatarId : autoThrowTarget();
   if (!avatarId) throw new Error('Crea un avatar primero.');
   broadcast({ type: 'throw', throw: { id: uid(), avatarId, user: String(user).slice(0, 40), platform, test, volume: t.volume, item } });
   return { ok: true, avatarId };
@@ -840,7 +888,26 @@ app.post('/api/tts', wrap(async req => {
 app.use('/tts', express.static(path.join(DATA, 'tts'), { maxAge: '1h' }));
 
 // ---- Chat de Twitch / Kick ----
+// Respuestas del bot: salen con tu cuenta, así que pueden volver por el chat como si las hubieras
+// escrito tú. Se recuerdan 30 s para no leerlas con la voz del chat ni tratarlas como comandos.
+const botSent = []; // { platform, key, at }
+const echoKey = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 180);
+function rememberSent(platform, text) {
+  botSent.push({ platform, key: echoKey(text), at: Date.now() });
+  if (botSent.length > 40) botSent.shift();
+}
+function isBotEcho(m, text) {
+  const now = Date.now();
+  while (botSent.length && now - botSent[0].at > 30000) botSent.shift();
+  const k = echoKey(text);
+  if (!k) return false;
+  const i = botSent.findIndex(s => s.platform === m.platform && (s.key === k || (k.length >= 40 && s.key.startsWith(k.slice(0, 120)))));
+  if (i < 0) return false;
+  botSent.splice(i, 1);
+  return true;
+}
 function reply(platform, text) {
+  rememberSent(platform, text);
   if (platform === 'twitch') return twitchChat.say(text);
   // Kick: con la sesión de Kick iniciada (permiso chat:write) se responde por la API oficial.
   if (platform === 'kick' && kickAuth.has('chat:write')) {
@@ -857,6 +924,79 @@ const videosNotice = text => broadcast({ type: 'videosNotice', text });
 videos.on('state', st => { broadcast({ type: 'videos', state: st }); videosToMods(); });
 videos.on('notice', videosNotice);
 const shoutout = new Shoutout({ cfg: () => cfg().shoutout, videosCfg: () => cfg().videos, twitch, videos, reply, notice: videosNotice });
+// ---- Recompensas de puntos de canal (/fx.html) ----
+const channelRewards = new ChannelRewards({
+  cfg, configChanged, broadcast, twitch, uid,
+  emotes: message => { const e = chatFeatures.emotesFor(message); return e.length ? e : [25, 354, 86, 41, 245].map(twitchEmoteUrl); }
+});
+app.put('/api/rewards', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  // Se conservan los ids de Twitch guardados por el servidor (el panel podría tener una copia vieja).
+  const prev = new Map(cfg().rewards.items.map(i => [i.id, i.twitchId]));
+  const next = normalizeRewards({ ...cfg().rewards, ...req.body });
+  for (const i of next.items) i.twitchId = prev.get(i.id) || '';
+  cfg().rewards = next;
+  configChanged();
+  return cfg().rewards;
+}));
+app.post('/api/rewards/new', wrap(req => {
+  const r = cfg().rewards;
+  if (r.items.length >= MAX_REWARDS) throw new Error(`Máximo ${MAX_REWARDS} recompensas.`);
+  const item = normalizeRewardItem({ ...(isObj(req.body) ? req.body : {}), id: uid(), twitchId: '' });
+  r.items.push(item);
+  configChanged();
+  return item;
+}));
+app.delete('/api/rewards/:id', wrap(async req => {
+  const item = channelRewards.find(req.params.id);
+  if (item.twitchId && req.query.twitch === '1') await channelRewards.removeTwitch(item.id);
+  cfg().rewards.items = cfg().rewards.items.filter(i => i.id !== item.id);
+  configChanged();
+  return { ok: true };
+}));
+app.post('/api/rewards/:id/test', wrap(req => channelRewards.test(req.params.id)));
+app.post('/api/rewards/:id/twitch', wrap(req => channelRewards.syncTwitch(req.params.id)));
+app.delete('/api/rewards/:id/twitch', wrap(req => channelRewards.removeTwitch(req.params.id)));
+app.get('/api/rewards/twitch', wrap(() => channelRewards.twitchStatus()));
+// Stream Deck: GET /api/trigger/reward/<id>?user=Nombre
+app.get('/api/trigger/reward/:id', wrap(req => channelRewards.play(channelRewards.find(req.params.id), { user: String(req.query.user || ''), message: String(req.query.message || '') })));
+
+// ---- Decoración por festividades (/decor.html) ----
+app.put('/api/decor', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().decor = normalizeDecor({ ...cfg().decor, ...req.body });
+  configChanged();
+  return cfg().decor;
+}));
+// Stream Deck: GET /api/trigger/decor/<tema|auto|none>
+app.get('/api/trigger/decor/:theme', wrap(req => {
+  const t = req.params.theme;
+  if (t !== 'auto' && t !== 'none' && !DECOR_THEMES[t]) throw new Error(`Temas: auto, none, ${Object.keys(DECOR_THEMES).join(', ')}.`);
+  cfg().decor = normalizeDecor({ ...cfg().decor, theme: t });
+  configChanged();
+  return { theme: t };
+}));
+
+// ---- Raids (Twitch) ----
+const raids = new Raids({ twitch, cfg, configChanged, broadcast, reply, shoutout: login => shoutout.run({ name: login, by: 'Raid' }).catch(e => videosNotice(e.message)) });
+// Del buscador llega el canal entero ({id, login, name, avatar}); a mano, solo el nombre.
+const raidTarget = b => (b?.id && b?.login ? normalizeRaidTarget(b) : String(b?.login || b?.name || ''));
+app.get('/api/raids', wrap(req => raids.refreshLive(req.query.force === '1')));
+app.get('/api/raids/search', wrap(req => raids.search(req.query.q)));
+app.put('/api/raids', wrap(req => {
+  if (!isObj(req.body)) throw new Error('Datos inválidos.');
+  cfg().raids = normalizeRaids({ ...cfg().raids, message: req.body.message ?? cfg().raids.message, shoutout: req.body.shoutout ?? cfg().raids.shoutout, saved: cfg().raids.saved });
+  configChanged();
+  return cfg().raids;
+}));
+app.post('/api/raids/saved', wrap(req => raids.add(raidTarget(req.body))));
+app.patch('/api/raids/saved/:id', wrap(req => raids.note(req.params.id, req.body?.note)));
+app.delete('/api/raids/saved/:id', wrap(req => { raids.remove(req.params.id); return { ok: true }; }));
+app.post('/api/raids/start', wrap(req => raids.start(raidTarget(req.body))));
+app.post('/api/raids/cancel', wrap(() => raids.cancel()));
+// Stream Deck: GET /api/trigger/raid/<canal> · /api/trigger/raid-cancel
+app.get('/api/trigger/raid/:login', wrap(req => raids.start(req.params.login)));
+app.get('/api/trigger/raid-cancel', wrap(() => raids.cancel()));
 app.put('/api/videos', wrap(req => {
   if (!isObj(req.body)) throw new Error('Datos inválidos.');
   cfg().videos = normalizeVideos({ ...cfg().videos, ...req.body });
@@ -896,6 +1036,32 @@ app.put('/api/shoutout', wrap(req => {
 app.post('/api/shoutout', wrap(req => shoutout.run({ name: req.body?.name, platform: req.body?.platform === 'kick' ? 'kick' : 'twitch', by: 'Panel' })));
 app.get('/api/trigger/shoutout/:name', wrap(req => shoutout.run({ name: req.params.name, platform: req.query.platform === 'kick' ? 'kick' : 'twitch', by: 'Stream Deck' })));
 // Moderadores: poner videos desde su pantalla (si lo permites).
+// Música desde la pantalla de moderadores: pedir, pausar, saltar, reordenar y quitar.
+const isMusicMsg = m => m?.a === 'music';
+function musicModAct(msg, remote, who) {
+  if (remote && !cfg().chat.mods.music) throw new Error('El streamer no permite a los moderadores controlar la música.');
+  const id = String(msg.id || '');
+  switch (String(msg.action || '')) {
+    case 'add': return music.add(msg.query, { user: who, platform: 'mod', roles: { mod: true } });
+    case 'skip': return music.skip();
+    case 'pause': return music.setPaused(true);
+    case 'resume': return music.setPaused(false);
+    case 'remove': return music.remove(id);
+    case 'up': return music.move(id, -1);
+    case 'down': return music.move(id, 1);
+    case 'clear': return music.clear();
+  }
+  throw new Error('Acción inválida.');
+}
+function musicPayload() {
+  const st = music.state();
+  return { type: 'music', allowed: cfg().chat.mods.music !== false, state: { current: st.current, queue: st.queue, paused: st.paused, players: st.players } };
+}
+function musicToMods() {
+  if (!modConns.size) return;
+  const p = musicPayload();
+  for (const conn of modConns.keys()) modRelay.send(conn, p);
+}
 const isVideoMsg = m => m?.a === 'video';
 function videoModAct(msg, remote, who) {
   const v = cfg().videos;
@@ -1041,7 +1207,7 @@ const games = new FightGame({
   cfg: () => cfg().games.fight, chatCfg: () => cfg().chat, broadcast, reply, dataDir: DATA,
   twitchUsers: logins => twitch.users(logins)
 });
-const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatTts, games,
+const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatTts, games, isEcho: isBotEcho,
   // Contador de un comando propio ({count}): se guarda sin mandar la configuración entera a todos.
   setCommandCount(id, n) {
     const c = cfg().chat.commands.find(x => x.id === id);
@@ -1053,7 +1219,7 @@ const chatFeatures = new ChatFeatures({ cfg, broadcast, reply, music, tts: chatT
 });
 // Comandos de otros módulos (cada uno devuelve true si el comando era suyo).
 chatFeatures.deps.handlers = [(c, a, m) => streamInfo.onCommand(c, a, m), alertsChatCommand, (c, a, m) => shoutout.onCommand(c, a, m), helpCommand];
-music.on('state', st => broadcast({ type: 'music', state: st }));
+music.on('state', st => { broadcast({ type: 'music', state: st }); musicToMods(); });
 music.on('notice', text => broadcast({ type: 'musicNotice', text }));
 twitchChat.on('status', s => broadcast({ type: 'chatStatus', status: s }));
 twitchChat.on('message', m => chatFeatures.onMessage(m));
@@ -1375,11 +1541,13 @@ modRelay.on('message', async (conn, msg) => {
     sendBoardRemote(conn, st);
     modRelay.send(conn, wheelsPayload());
     modRelay.send(conn, videosPayload());
+    modRelay.send(conn, musicPayload());
     return;
   }
   try {
     if (isWheelMsg(msg)) wheelModAct(msg, true, user.name);
     else if (isVideoMsg(msg)) await videoModAct(msg, true, user.name);
+    else if (isMusicMsg(msg)) await musicModAct(msg, true, user.name);
     else board.act(msg, user.name);
     modRelay.send(conn, { type: 'ok', ref: msg.ref });
   } catch (e) {
@@ -1413,9 +1581,11 @@ app.post('/api/mods', wrap(req => {
 app.put('/api/mods/settings', wrap(req => {
   const m = cfg().chat.mods;
   if (typeof req.body?.wheels === 'boolean') m.wheels = req.body.wheels;
+  if (typeof req.body?.music === 'boolean') m.music = req.body.music;
   configChanged();
   wheelsToMods();
-  return { wheels: m.wheels };
+  musicToMods();
+  return { wheels: m.wheels, music: m.music };
 }));
 app.post('/api/mods/:id/reset', wrap(req => {
   const u = cfg().chat.mods.users.find(x => x.id === req.params.id);
@@ -1431,7 +1601,8 @@ app.delete('/api/mods/:id', wrap(req => {
   dropRevoked();
 }));
 app.get('/api/board/info', wrap(() => boardInfo('Streamer')));
-app.post('/api/board', wrap(req => (isWheelMsg(req.body) ? wheelModAct(req.body, false) : isVideoMsg(req.body) ? videoModAct(req.body, false, 'Streamer') : board.act(req.body, 'Streamer'))));
+app.post('/api/board', wrap(req => (isWheelMsg(req.body) ? wheelModAct(req.body, false) : isVideoMsg(req.body) ? videoModAct(req.body, false, 'Streamer')
+  : isMusicMsg(req.body) ? musicModAct(req.body, false, 'Streamer') : board.act(req.body, 'Streamer'))));
 
 // ---- Música ----
 app.put('/api/music', wrap(req => {
@@ -1553,6 +1724,9 @@ function snapshot() {
     kickAuthStatus: kickAuth.publicStatus(),
     alertHistory,
     alertsPaused,
+    overlaysHidden,
+    throwTarget: autoThrowTarget() || '',
+    raids: raids.publicStatus(),
     alertsState: alertsState(),
     chatStatus: twitchChat.status,
     streamStatus: streamStatus.summary(),
@@ -1590,6 +1764,7 @@ wss.on('connection', (ws, req) => {
   const origin = req.headers.origin;
   if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) { ws.close(); return; }
   ws.send(JSON.stringify(snapshot()));
+  ws.on('close', () => { if (ws.presence) { ws.presence = null; announceThrowTarget(); } });
   // Las páginas /music.html cuentan como reproductores (el panel avisa si no hay ninguno o hay varios).
   const isPlayer = new URL(req.url, 'http://x').searchParams.get('role') === 'music';
   if (isPlayer) {
@@ -1615,6 +1790,12 @@ wss.on('connection', (ws, req) => {
       setState(msg.source, patch);
     } else if (msg.type === 'expression') {
       try { setExpression(msg.avatarId, msg.expressionId); } catch { /* avatar inexistente */ }
+    } else if (msg.type === 'presence' && Array.isArray(msg.avatars)) {
+      const prev = ws.presence;
+      const active = typeof msg.active === 'boolean' ? msg.active : null;
+      // «at»: cuándo pasó a estar al aire (o se conectó), para preferir la última escena que se puso.
+      ws.presence = { avatars: msg.avatars.slice(0, 40).map(String), active, at: prev && prev.active === active ? prev.at : Date.now() };
+      announceThrowTarget();
     }
   });
 });

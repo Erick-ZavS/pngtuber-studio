@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Onda Studio · Recompensas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@700;800;900&display=swap">
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: Poppins, system-ui, sans-serif; }
+    body.bg { background: #1d2230 linear-gradient(160deg, #2a3146, #141822); }
+    #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; }
+    .rw { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 14px; animation: rw-in .5s cubic-bezier(.2,1.5,.4,1) both; }
+    .rw.out { animation: rw-out .45s ease-in both; }
+    .rw img, .rw video { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 30px rgba(0,0,0,.45)); border-radius: 12px; }
+    .rw .media { display: flex; align-items: center; justify-content: center; }
+    .rw .pill { padding: 10px 26px; border-radius: 99px; background: rgba(14,12,24,.85); color: #fff; font-weight: 800; font-size: 34px; border: 3px solid var(--c);
+      box-shadow: 0 0 0 5px rgba(0,0,0,.2), 0 0 30px var(--c); white-space: nowrap; max-width: 1700px; overflow: hidden; text-overflow: ellipsis; }
+    .rw .big { color: #fff; font-weight: 900; font-size: 72px; text-align: center; max-width: 1700px; -webkit-text-stroke: 3px rgba(0,0,0,.35); paint-order: stroke;
+      text-shadow: 0 6px 0 var(--c), 0 0 40px var(--c); }
+    .rw .pill, .rw .big { width: max-content; flex: none; }
+    .rw .big { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @keyframes rw-in { from { opacity: 0; transform: scale(.4); } }
+    @keyframes rw-out { to { opacity: 0; transform: scale(.85) translateY(20px); } }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script type="module" src="/fx.js"></script>
+</body>
+</html>

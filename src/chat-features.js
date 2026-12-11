@@ -48,9 +48,11 @@ export class ChatFeatures {
       if (this.recentEmotes.size > 60) this.recentEmotes.delete(this.recentEmotes.keys().next().value);
     }
     if (!c.enabled) return;
+    const text = plainText(m.parts).trim();
+    // Una respuesta del propio bot que vuelve por el chat: ni se lee en voz alta ni es un comando.
+    if (this.deps.isEcho?.(m, text)) return;
     this.deps.tts?.onMessage(m); // voz del chat (decide ella si lo lee)
 
-    const text = plainText(m.parts).trim();
     const [first = '', ...rest] = text.split(/\s+/);
     const command = first.toLowerCase();
     if (command.startsWith('!') && this.deps.music?.onCommand(command, rest.join(' '), m)) return;

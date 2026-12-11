@@ -32,7 +32,8 @@ export function createThrowsUi({ api, toast, run, esc, copy, uploadFile, debounc
     targets: id => (preview.avatar?.id === id ? [preview] : []),
     sound: th => th.test && soundHere() // en directo los sonidos van por OBS: aquí solo se oyen las pruebas
   });
-  const target = () => avatars.find(a => a.id === throws?.avatarId) || avatars[0] || null;
+  let autoTarget = ''; // en «Automático», el avatar que está en pantalla ahora (lo dice el servidor)
+  const target = () => avatars.find(a => a.id === (throws?.avatarId === 'auto' ? autoTarget : throws?.avatarId)) || avatars[0] || null;
   function renderPreview() {
     const a = target();
     if (a && preview.avatar !== a) { preview.setAvatar(a); preview.setState(states[sourceKey(a)] || {}); }
@@ -49,8 +50,10 @@ export function createThrowsUi({ api, toast, run, esc, copy, uploadFile, debounc
     $('#th-hide-alert').checked = throws.hideAlert;
     if (document.activeElement !== $('#th-volume')) $('#th-volume').value = throws.volume;
     const t = target();
+    const auto = throws.avatarId === 'auto' || !avatars.some(a => a.id === throws.avatarId);
     $('#th-avatar').innerHTML = avatars.length
-      ? avatars.map(a => `<option value="${esc(a.id)}" ${a.id === t?.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')
+      ? `<option value="auto" ${auto ? 'selected' : ''}>🎯 Automático${auto && t ? ` (ahora: ${esc(t.name)})` : ''}</option>`
+        + avatars.map(a => `<option value="${esc(a.id)}" ${!auto && a.id === t?.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')
       : '<option value="">Crea un avatar primero</option>';
   }
   $('#th-enabled').onchange = e => { throws.enabled = e.target.checked; save(); };
@@ -353,7 +356,12 @@ export function createThrowsUi({ api, toast, run, esc, copy, uploadFile, debounc
       case 'snapshot':
         if (msg.mode === 'cloud' || !msg.config.throws) return;
         states = msg.states || {};
+        autoTarget = msg.throwTarget || '';
         onConfig(msg.config);
+        break;
+      case 'throwTarget':
+        autoTarget = msg.avatarId || '';
+        if (throws) { renderGeneral(); renderPreview(); }
         break;
       case 'config': if (msg.config.throws) onConfig(msg.config); break;
       case 'state': {

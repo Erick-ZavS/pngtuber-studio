@@ -15,6 +15,9 @@ import { createVideosUi } from '/panel-videos.js';
 import { createReplayUi } from '/panel-replay.js';
 import { createCommandsUi } from '/panel-commands.js';
 import { createStreamInfoUi } from '/panel-streaminfo.js';
+import { createRaidsUi } from '/panel-raids.js';
+import { createRewardsUi } from '/panel-rewards.js';
+import { createDecorUi } from '/panel-decor.js';
 import { createKickAuthUi } from '/panel-kick.js';
 import { createDeckUi } from '/panel-deck.js';
 import { createL4d2Ui } from '/panel-l4d2.js';
@@ -93,6 +96,9 @@ const gamesUi = createGamesUi({ api, toast, run, esc, copy, debounce, uploadFile
 const replayUi = createReplayUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const commandsUi = createCommandsUi({ api, toast, run, esc, debounce });
 const streamInfoUi = createStreamInfoUi({ api, toast, run, esc, debounce });
+const raidsUi = createRaidsUi({ api, toast, run, esc, debounce });
+const rewardsUi = createRewardsUi({ api, toast, run, esc, copy, uploadFile, debounce, obsConnected: () => obsStatus.state === 'connected' });
+const decorUi = createDecorUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const kickAuthUi = createKickAuthUi({ api, toast, run });
 const deckUi = createDeckUi({ api, toast, run, esc, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const l4d2Ui = createL4d2Ui({ api, toast, run, esc, copy, debounce, uploadFile, editAvatar, obsConnected: () => obsStatus.state === 'connected' });
@@ -121,6 +127,9 @@ const PAGE_INFO = {
   dota2: 'Tu avatar, alertas, chat, HUD, repeticiones, ruleta de héroes y estadísticas de tus partidas de Dota 2.',
   l4d2: 'Sonidos, música y caras del avatar cuando mueres, aparece el Tank o despiertas a la Witch en Left 4 Dead 2.',
   streaminfo: 'Cambia el título, la categoría y las etiquetas de tu directo en Twitch y Kick, o guárdalos en perfiles.',
+  rewards: 'Recompensas de puntos de canal que suenan, muestran GIFs o videos y hacen llover emotes en el stream.',
+  decor: 'Adornos para el stream según la festividad: Navidad, Halloween, Día de Muertos, verano…',
+  raids: 'Haz raid a otros canales de Twitch desde aquí y guárdalos para la próxima vez.',
   deck: 'Botones para cambiar de escena, censurar, mostrar imágenes o silenciar audios en OBS.',
   commands: 'Todos los comandos del chat, «!comandos» y tus comandos propios («!redes», «!dado»…).',
   videos: 'Pon videos de YouTube, Twitch, Kick o TikTok en el stream pegando el enlace, y shoutouts con clips (!so).',
@@ -203,8 +212,22 @@ function restoreLastPage() {
   if (t && !(document.body.classList.contains('cloud') && t.classList.contains('local-only'))) t.click();
 }
 
+// ======================= Ocultar overlays =======================
+function showHideAll(hidden) {
+  const b = $('#btn-hide-all');
+  b.classList.toggle('on', !!hidden);
+  b.textContent = hidden ? '👁 Mostrar overlays' : '🙈 Ocultar overlays';
+}
+$('#btn-hide-all').onclick = run(async () => {
+  const r = await api('POST', '/api/overlays/hidden', { hidden: 'toggle' });
+  showHideAll(r.hidden);
+  toast(r.hidden ? 'Overlays ocultos en OBS.' : 'Overlays visibles otra vez.');
+});
+
 // ======================= WebSocket =======================
 const ws = connect(msg => {
+  if (msg.type === 'overlaysHidden') showHideAll(msg.hidden);
+  if (msg.type === 'snapshot') showHideAll(msg.overlaysHidden);
   alertsUi.onMessage(msg);
   chatUi.onMessage(msg);
   throwsUi.onMessage(msg);
@@ -217,6 +240,9 @@ const ws = connect(msg => {
   replayUi.onMessage(msg);
   commandsUi.onMessage(msg);
   streamInfoUi.onMessage(msg);
+  raidsUi.onMessage(msg);
+  rewardsUi.onMessage(msg);
+  decorUi.onMessage(msg);
   kickAuthUi.onMessage(msg);
   deckUi.onMessage(msg);
   l4d2Ui.onMessage(msg);
