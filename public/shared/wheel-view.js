@@ -7,6 +7,16 @@ const R = 300;                 // radio de la ruleta en el lienzo (escala 1)
 const DROP_MS = 1000;          // coincide con WHEEL_DROP_MS del servidor
 const NS = 'http://www.w3.org/2000/svg';
 const rand = (a, b) => a + Math.random() * (b - a);
+// Ruletas de tiempo: «90 min» se ve como «1 h 30 min» y «120» como «2 h» (con horas cuando las hay).
+export function humanTime(sec) {
+  const neg = sec < 0, t = Math.round(Math.abs(sec));
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+  const parts = [];
+  if (h) parts.push(`${h} h`);
+  if (m) parts.push(`${m} min`);
+  if (s || !parts.length) parts.push(`${s} s`);
+  return (neg ? '−' : '') + parts.join(' ');
+}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const CSS = `
@@ -193,7 +203,8 @@ export class WheelView {
       const arcH = 2 * Math.PI * (inner + maxW * 0.55) * s.span / 360; // alto disponible a media distancia
       const CH = 0.6; // ancho medio de una letra de Poppins 800, en «em»
       let size = Math.min(40, arcH * 0.62);
-      const fitLen = maxW / (Math.max(3, o.label.length) * CH);
+      const label = this.labelOf(o);
+      const fitLen = maxW / (Math.max(3, label.length) * CH);
       size = Math.max(size * 0.72, Math.min(size, fitLen)); // los textos largos encogen un poco y luego se recortan
       const maxChars = Math.max(3, Math.floor(maxW / (size * CH)));
       // en la mitad izquierda el texto se gira 180° para que no quede boca abajo
@@ -204,8 +215,8 @@ export class WheelView {
         'dominant-baseline': 'central', 'text-anchor': left ? 'start' : 'end', transform: `rotate(${left ? mid + 90 : mid - 90} ${R + 20} ${R + 20})`,
         'paint-order': 'stroke', stroke: fg === '#fff' ? 'rgba(0,0,0,.4)' : 'rgba(255,255,255,.35)', 'stroke-width': Math.max(2, size / 9)
       }, g);
-      t.textContent = o.label.length > maxChars ? o.label.slice(0, maxChars - 1).trimEnd() + '…' : o.label;
-      const tip = svgEl('title', {}, t); tip.textContent = o.label;
+      t.textContent = label.length > maxChars ? label.slice(0, maxChars - 1).trimEnd() + '…' : label;
+      const tip = svgEl('title', {}, t); tip.textContent = label;
       return g;
     });
     svgEl('circle', { cx: R + 20, cy: R + 20, r: R, fill: 'url(#wvshade)', 'pointer-events': 'none' }, svg);
@@ -321,12 +332,17 @@ export class WheelView {
     this.anim = requestAnimationFrame(step);
   }
 
+  // En las ruletas de tiempo se muestra el tiempo con horas y minutos, escriba como lo escriba el streamer.
+  labelOf(o) {
+    return this.wheel?.kind === 'time' && Number.isFinite(o.seconds) && o.seconds ? humanTime(o.seconds) : String(o.label ?? '');
+  }
+
   showResult(index, celebrate) {
     const o = this.wheel?.options[index];
     if (!o) return;
     this.segEls[index]?.classList.add('win');
     this.result.style.setProperty('--c', o.color);
-    this.result.innerHTML = `${o.image ? `<img class="wv-rimg" src="${esc(o.image)}" alt="">` : ''}<small>Resultado</small>${esc(o.label)}`;
+    this.result.innerHTML = `${o.image ? `<img class="wv-rimg" src="${esc(o.image)}" alt="">` : ''}<small>${this.wheel?.kind === 'time' && o.seconds ? (o.seconds > 0 ? 'Se suma' : 'Se resta') : 'Resultado'}</small>${esc(this.wheel?.kind === 'time' && o.seconds > 0 ? '+' + this.labelOf(o) : this.labelOf(o))}`;
     this.result.classList.add('show');
     if (!celebrate) return;
     this.sfx('wheelWin');

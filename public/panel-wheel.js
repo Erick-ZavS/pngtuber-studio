@@ -1,5 +1,5 @@
 // Panel: ruletas guardadas, mostrar / girar / ocultar y vista previa en vivo.
-import { WheelView } from '/shared/wheel-view.js';
+import { WheelView, humanTime } from '/shared/wheel-view.js';
 import { TimerView } from '/shared/timer-view.js';
 import { uid, WHEEL_COLORS, MAX_WHEELS, MAX_WHEEL_OPTIONS, normalizeWheel, parseDuration, formatHMS } from '/shared/defaults.js';
 
@@ -139,7 +139,7 @@ export function createWheelUi({ api, toast, run, esc, copy, debounce, obsConnect
   }
   function timeHint(label) {
     const s = parseDuration(label);
-    return s == null ? '⚠ no se entiende ese tiempo' : `= ${s < 0 ? '−' : ''}${formatHMS(Math.abs(s))}`;
+    return s == null ? '⚠ no se entiende ese tiempo' : `= ${humanTime(s)} (${s < 0 ? '−' : ''}${formatHMS(Math.abs(s))})`;
   }
   function renderPercents(w) {
     const total = w.options.reduce((s, o) => s + o.weight, 0);
