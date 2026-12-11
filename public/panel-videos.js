@@ -131,7 +131,7 @@ export function createVideosUi({ api, toast, run, esc, copy, debounce, obsConnec
     $('#so-run').disabled = true;
     try {
       const r = await api('POST', '/api/shoutout', { name });
-      toast(r.clip ? `📣 Shoutout a ${r.name} con un clip` : `📣 Shoutout a ${r.name} (sin clips: sale la tarjeta)`);
+      toast(r.clip ? `📣 Shoutout a ${r.name} con un clip` : `📣 Shoutout a ${r.name} sin clip (mira el aviso con el motivo)`);
       $('#so-name').value = '';
     } finally { $('#so-run').disabled = false; }
   });
