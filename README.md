@@ -85,7 +85,13 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 - Overlay de **grupo**: muestra a todos los del canal. Quien no tiene avatar propio aparece con su foto de perfil y un brillo al hablar.
 - **Grito en Discord**: la app mide el volumen de cada persona del canal y, si habla fuerte, su avatar pasa a la imagen de **grito**, igual que con el micrófono. El umbral y el tiempo mínimo se ajustan en Conexiones → Discord, con una barra de volumen en vivo para cada persona.
 
+**Puntos de canal** (Interacción → Puntos de canal, fuente `/fx.html` de 1920×1080 con «Controlar audio mediante OBS»)
+- Recompensas que al canjearse **suenan** (sonidos incluidos o tu MP3), muestran una **imagen, GIF o video**, un texto (`{user}`, `{reward}`, `{message}`), un **efecto** (confeti, fuegos artificiales, corazones, explosión…) y una **lluvia de emotes** (los del mensaje, los del chat o tus imágenes).
+- Se reconocen por el **nombre** de la recompensa en Twitch y Kick. En Twitch se pueden **crear, actualizar y quitar desde el panel** con su precio, color, descripción y espera (canales afiliados o partner; hay que volver a iniciar sesión de Twitch después de la versión 2.14). En Kick se crean a mano con el mismo nombre.
+- Los canjes salen de uno en uno, con espera entre usos y botón de prueba. Stream Deck: `/api/trigger/reward/<id>?user=Nombre`.
+
 **Lanzamientos al avatar** (pestaña PNGTuber → Lanzamientos)
+- **Avatar automático**: por defecto los golpes van al avatar que está **al aire en OBS** (el más grande de la escena que se ve). Si cambias de escena o de avatar, los lanzamientos lo siguen solos. También puedes fijar uno a mano.
 - Los espectadores **canjean puntos del canal** (Twitch o Kick) y le lanzan cosas al avatar: pasteles, tomates, huevos, pelotas, zapatos, corazones, estrellas, flores… o una **imagen propia**.
 - El objeto entra volando en arco desde un borde (girando y con estela), golpea al avatar y **se aplasta dejando una mancha**, **se queda pegado** o **rebota y cae**. Las manchas se quedan unos segundos y escurren.
 - **Reacción del avatar**: retroceso, temblor, aplastado o vuelta completa, con la fuerza que elijas, y opcionalmente cambia a una **expresión** (por ejemplo «Dolor») durante unos segundos.
@@ -132,6 +138,12 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 
 **Tu cuenta de Kick** (Conexiones → Kick, con el receptor configurado): pulsa **Iniciar sesión con Kick** para cambiar el **título y la categoría** de Kick desde la pestaña *Título y categoría* (sola o junto con Twitch: «Aplicar en Twitch / Kick»), usar `!titulo` y `!juego` desde el chat de Kick y que el bot **responda en el chat de Kick** (`!comandos`, `!so`, música…). Al elegir la categoría de Twitch se busca sola la de Kick con el mismo nombre.
 
+**Raids** (Directo → Raids): busca un canal de Twitch y pulsa **Raid** (Twitch hace la cuenta atrás de 90 s; se puede cancelar desde el panel). Cada canal al que haces raid **se guarda** con su foto, cuántas raids le has hecho, la última vez y una nota, y la lista muestra quién está **en directo** ahora. Opcional: mensaje en tu chat y shoutout automático. Necesita estar en directo y el permiso de raids de Twitch (si iniciaste sesión antes de la versión 2.14, cierra sesión y vuelve a entrar). Kick no tiene API de raids.
+
+**Decoración por festividades** (Directo → Decoración, fuente `/decor.html` de 1920×1080 encima de todo): Navidad (luces que parpadean y nieve), Año Nuevo (luces doradas, confeti y fuegos artificiales), Invierno (carámbanos), San Valentín, Primavera (pétalos), Verano (banderines y burbujas), Otoño (hojas), Halloween (telarañas, araña, murciélagos y niebla) y Día de Muertos (papel picado y pétalos de cempasúchil). En **Automático** cambia sola según la fecha. Se puede elegir qué partes se ven (guirnalda, esquinas, partículas), la cantidad, el tamaño y la opacidad.
+
+**Ocultar overlays**: el botón 🙈 de arriba a la derecha del panel desvanece **todas** las fuentes de Onda Studio en OBS (avatar, alertas, chat, videos, ruleta…) hasta que lo vuelvas a pulsar. El audio sigue sonando.
+
 **Metas** (pestaña Alertas → Metas, fuente de navegador `/goals.html` con «Controlar audio mediante OBS», 1920×1080)
 - Barras de meta que se llenan solas con los **bits** de Twitch y los **KICKs** de Kick (juntos o por separado), con **subs** o con **seguidores**. Las alertas de prueba no cuentan.
 - **Metas personalizadas**: no suman ninguna donación; las llenas tú a mano (+1, +10, una cantidad, restar o fijar), por ejemplo «100 flexiones» o «$50 para el micro».
@@ -152,6 +164,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - Para que entren desde fuera de tu PC hace falta el [receptor en internet](relay/README.md) (el mismo de Kick; si ya lo tenías, vuelve a publicarlo con `npx wrangler deploy` para añadir esta función). El receptor solo reenvía; tu app comprueba cada enlace.
 - **Racha de emotes**: si varias personas mandan el mismo emote seguido en el chat aparece un contador animado (x3, x4…) que crece, cambia de color y termina con confeti. Cuenta cada emote y emoji de un mensaje (por ejemplo «😂😂😂» suma 3), con un máximo por mensaje que eliges. Eliges en qué lado de la pantalla sale y su tamaño (pestaña Chat → Racha de emotes).
 - La página de los moderadores está ordenada en cuatro secciones: **Añadir** (textos, stickers, emotes e imágenes), **Ruletas**, **Contador** y **Videos**. Su vista previa muestra también la ruleta (girando igual que en el stream) y el contador donde salen en pantalla.
+- **Música para moderadores**: si lo permites (Interacción → Moderadores), en la sección 🎵 de la pantalla de moderadores pueden pedir canciones, pausar, saltar, reordenar y quitar canciones de la cola. Hay que volver a publicar el receptor (`npx wrangler deploy` en la carpeta `relay`).
 - **Ruletas para moderadores**: si lo permites (Interacción → Moderadores), tus moderadores pueden mostrar, girar y ocultar las ruletas, manejar el contador de tiempo y **crear sus propias ruletas** (se guardan con su nombre, «creada por…»). Hay que volver a publicar el receptor en internet (`npx wrangler deploy` en la carpeta `relay`) para que les aparezca.
 
 **Música** (fuente de navegador `/music.html`, con «Controlar audio mediante OBS»)
@@ -177,6 +190,7 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 - **Al recibir una raid** se hace solo (se puede desactivar), con un mínimo de espectadores y una espera para que salga después de la alerta.
 - Los clips de Twitch necesitan tu sesión en Conexiones → Twitch. Si el canal no está en Twitch (o el comando viene de Kick) se busca en Kick.
 - La tarjeta sale encima del video sin taparlo: el reproductor de Twitch no arranca solo si algo lo cubre.
+- **Canales para adultos**: Twitch muestra «este contenido podría no ser apto para todo el público» en los canales con etiquetas de contenido y espera un clic, así que en esos canales sale **solo la tarjeta** (se puede cambiar). Los videos de Twitch de esos canales se rechazan con un aviso, y los de YouTube con restricción de edad se saltan.
 - También desde el panel o el Stream Deck: `/api/trigger/shoutout/<canal>`.
 
 **Comandos** (pestaña Chat → Comandos)
@@ -244,6 +258,10 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 | Pantalla de moderadores | `/chat-overlay.html` (opcional `?show=board,streak`, `?streak=tl` para mover la racha) · control: `/mod.html` |
 | Música | `/music.html` (opcional `?widget=0`; solo tarjeta: `?audio=0`) |
 | Controlar alertas | `/api/trigger/alerts/skip` (o `pause`, `resume`, `toggle`, `clear`) |
+| Decoración | `/decor.html` (opcional `?theme=navidad`, `?parts=top,corners,particles`) · control: `/api/trigger/decor/<tema, auto o none>` |
+| Puntos de canal | `/fx.html` (opcional `?mute=1`) · control: `/api/trigger/reward/<id>?user=Nombre` |
+| Ocultar todos los overlays | `/api/trigger/overlays/toggle` (o `hide`, `show`) |
+| Raids (Twitch) | `/api/trigger/raid/<canal>` · cancelar: `/api/trigger/raid-cancel` |
 
 Opciones del grupo: `size`, `gap`, `names=0`, `align=left|right`, `vertical=1`, `unmapped=0`, `onlySpeaking=1`, `me=<id>` y `accent=%23hex`.
 

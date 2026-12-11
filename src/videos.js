@@ -24,6 +24,15 @@ const twitchSecs = d => { // «1h2m3s» → segundos
 };
 const kickSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
 const MAX_HISTORY = 50;
+// Los canales de Twitch con etiquetas de contenido (juego para adultos, lenguaje, apuestas…) muestran en el
+// reproductor embebido el aviso «Este contenido podría no ser apto para todo el público», que hay que pulsar
+// a mano: en OBS el video se quedaría parado detrás del aviso.
+const MATURE_MSG = 'Ese canal de Twitch está marcado como contenido para adultos: Twitch pide confirmar con un clic antes de verlo y en OBS se quedaría parado en el aviso.';
+async function twitchLabels(tw, id) {
+  if (!tw.auth || !id) return [];
+  const ch = (await tw.helix('GET', `/channels?broadcaster_id=${encodeURIComponent(id)}`).catch(() => ({}))).data?.[0];
+  return (ch?.content_classification_labels || []).filter(Boolean);
+}
 // Enlace para abrir el video en su web (historial).
 export function videoLink(it) {
   if (it.url) return it.url;
@@ -78,6 +87,7 @@ export class Videos extends EventEmitter {
         it.platform = 'twitch'; it.clip = p.id;
         const c = await this.twitchClip(p.id).catch(() => null);
         if (c) Object.assign(it, { title: c.title, channel: c.broadcaster_name, thumb: c.thumbnail_url, duration: Math.ceil(c.duration || 0) });
+        if (c && (await twitchLabels(this.deps.twitch, c.broadcaster_id)).length) throw new Error(MATURE_MSG);
         break;
       }
       case 'twitch-vod': {
@@ -85,12 +95,16 @@ export class Videos extends EventEmitter {
         if (this.deps.twitch.auth) {
           const v = (await this.deps.twitch.helix('GET', `/videos?id=${p.id}`).catch(() => ({}))).data?.[0];
           if (v) Object.assign(it, { title: v.title, channel: v.user_name, thumb: String(v.thumbnail_url || '').replace('%{width}', '640').replace('%{height}', '360'), duration: twitchSecs(v.duration) });
+          if (v && (await twitchLabels(this.deps.twitch, v.user_id)).length) throw new Error(MATURE_MSG);
         }
         break;
       }
-      case 'twitch-live':
+      case 'twitch-live': {
         it.platform = 'twitch'; it.live = p.id; it.title = `Directo de ${p.id}`; it.channel = p.id;
+        const u = this.deps.twitch.auth ? (await this.deps.twitch.helix('GET', `/users?login=${encodeURIComponent(p.id)}`).catch(() => ({}))).data?.[0] : null;
+        if (u && (await twitchLabels(this.deps.twitch, u.id)).length) throw new Error(MATURE_MSG);
         break;
+      }
       case 'kick-clip': {
         it.platform = 'kick';
         const j = await getJson(`https://kick.com/api/v2/clips/${encodeURIComponent(p.id)}`).catch(() => null);
@@ -275,6 +289,7 @@ export class Shoutout {
     if (!this.deps.videosCfg().enabled) return { ok: true, ...info, clip: false };
     const card = { name: info.name, avatar: info.avatar, game: info.game, url: info.url.replace(/^https:\/\//, ''), platform: info.platform, raid };
     const clip = c.playClip ? this.pickClip(info) : null;
+    if (c.playClip && info.mature && c.mature !== 'clip') this.deps.notice(`${info.name} tiene el canal marcado para adultos: sale solo la tarjeta (el clip de Twitch pediría confirmar con un clic).`);
     const base = { id: uid(), so: card, by, start: 0, channel: info.name, platform: info.platform, startedAt: 0, maxSec: c.clipMaxSec };
     if (clip) this.deps.videos.push({ ...base, ...clip }, true);
     else this.deps.videos.push({ ...base, kind: 'card', title: `¡Sigan a ${info.name}!`, duration: 8 }, true);
@@ -297,13 +312,15 @@ export class Shoutout {
     const u = (await tw.helix('GET', `/users?login=${login}`)).data?.[0];
     if (!u) return null;
     const ch = (await tw.helix('GET', `/channels?broadcaster_id=${u.id}`).catch(() => ({}))).data?.[0] || {};
+    const mature = (ch.content_classification_labels || []).length > 0;
     let clips = [];
-    if (c.playClip) {
+    // Canal para adultos: el reproductor de Twitch pediría confirmar; se pone solo la tarjeta (salvo que elijas lo contrario).
+    if (c.playClip && !(mature && c.mature !== 'clip')) {
       const since = c.recentDays ? `&started_at=${new Date(Date.now() - c.recentDays * 86400000).toISOString()}` : '';
       clips = ((await tw.helix('GET', `/clips?broadcaster_id=${u.id}&first=50${since}`).catch(() => ({}))).data || [])
         .map(x => ({ ref: x.id, item: { kind: 'twitch-clip', clip: x.id, title: x.title, thumb: x.thumbnail_url, duration: Math.ceil(x.duration || 0) } }));
     }
-    return { platform: 'twitch', key: `t:${u.login}`, login: u.login, name: u.display_name || u.login, avatar: u.profile_image_url || '', game: ch.game_name || '', url: `https://twitch.tv/${u.login}`, clips };
+    return { platform: 'twitch', key: `t:${u.login}`, login: u.login, name: u.display_name || u.login, avatar: u.profile_image_url || '', game: ch.game_name || '', url: `https://twitch.tv/${u.login}`, clips, mature };
   }
 
   async kickInfo(login) {

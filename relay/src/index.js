@@ -204,7 +204,7 @@ function modPage() {
       'Cache-Control': 'no-cache',
       'Referrer-Policy': 'no-referrer',
       'X-Frame-Options': 'DENY',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com; connect-src 'self'"
+      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://clips-media-assets2.twitch.tv; connect-src 'self'"
     }
   });
 }

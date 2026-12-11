@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Onda Studio · Decoración</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+    body.bg { background: #1d2230 linear-gradient(160deg, #2a3146, #141822); }
+    #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; transition: opacity .6s; }
+    #stage > * { position: absolute; }
+    canvas { left: 0; top: 0; }
+    .dc-top { left: 0; top: 0; width: 1920px; }
+    .dc-corner { bottom: 0; display: flex; align-items: flex-end; gap: 0; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; line-height: 1; }
+    .dc-corner.l { left: 10px; }
+    .dc-corner.r { right: 10px; flex-direction: row-reverse; }
+    .dc-corner span { display: inline-block; transform-origin: 50% 100%; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); animation: dc-sway 4s ease-in-out infinite; }
+    .dc-corner .mound { position: absolute; bottom: -18px; left: -30px; right: -30px; height: 46px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; z-index: -1; }
+    @keyframes dc-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) translateY(-3px); } }
+    @keyframes dc-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+    @keyframes dc-swing { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+    @keyframes dc-dangle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(60px); } }
+    @keyframes dc-fog { 0% { transform: translateX(0); } 100% { transform: translateX(-960px); } }
+    .bulb { animation: dc-blink 1.6s ease-in-out infinite; }
+    .flag { transform-box: fill-box; transform-origin: 50% 0; animation: dc-swing 3.2s ease-in-out infinite; }
+    .spider { animation: dc-dangle 6s ease-in-out infinite; }
+    .dc-fog { left: 0; bottom: 0; width: 3840px; height: 220px; opacity: .55; animation: dc-fog 40s linear infinite;
+      background: radial-gradient(ellipse 300px 90px at 10% 100%, rgba(190,170,255,.45), transparent 70%), radial-gradient(ellipse 380px 110px at 30% 100%, rgba(160,255,190,.25), transparent 70%),
+        radial-gradient(ellipse 320px 90px at 55% 100%, rgba(190,170,255,.4), transparent 70%), radial-gradient(ellipse 400px 110px at 80% 100%, rgba(160,255,190,.25), transparent 70%); }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script type="module" src="/decor.js"></script>
+</body>
+</html>

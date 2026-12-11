@@ -114,7 +114,9 @@
     .vd-it .tx { flex: 1; min-width: 0; display: grid; }
     .vd-it .tx b, .vd-it .tx small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .vd-it .tx small { color: var(--muted); font-size: 12px; }
-    #vd-url { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+    #vd-url, #mu-q { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+    .mu-btns { display: flex; gap: 4px; flex: none; }
+    .mu-paused { font-size: 12px; color: #ffcf5a; }
     .wh-list { display: grid; gap: 4px; max-height: 300px; overflow: auto; }
     .wh-item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 11px; border: 1px solid transparent; cursor: pointer; text-align: left; background: none; color: var(--text); font: inherit; width: 100%; }
     .wh-item:hover { background: rgba(255,255,255,.04); }
@@ -192,6 +194,7 @@
         <button data-section="wheels" id="nav-wheels" hidden><span>🎡</span>Ruletas</button>
         <button data-section="timer" id="nav-timer" hidden><span>⏱</span>Contador</button>
         <button data-section="videos" id="nav-videos" hidden><span>🎬</span>Videos</button>
+        <button data-section="music" id="nav-music" hidden><span>🎵</span>Música</button>
       </nav>
 
       <!-- ===== Añadir textos, stickers, emotes e imágenes ===== -->
@@ -307,6 +310,21 @@
           </div>
         </div>
       </div>
+
+      <!-- ===== Música ===== -->
+      <div class="section" data-section="music">
+        <div class="card">
+          <div class="card-head"><b>Pedir una canción</b></div>
+          <input type="text" id="mu-q" placeholder="Nombre de la canción o enlace de YouTube" spellcheck="false" autocomplete="off">
+          <div class="row"><button class="btn primary grow" id="mu-add">🎵 Añadir a la cola</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><b>Sonando</b><span class="grow"></span><button class="btn sm" id="mu-pause">⏸ Pausar</button><button class="btn sm" id="mu-skip">⏭ Saltar</button></div>
+          <div id="mu-now" class="vd-list"></div>
+          <div class="card-head" style="margin-top:10px"><b>En cola</b><span class="grow"></span><button class="btn sm danger" id="mu-clear">Vaciar</button></div>
+          <div id="mu-queue" class="vd-list"></div>
+        </div>
+      </div>
     </aside>
   </main>
   <div class="toast" id="toast"></div>
@@ -388,6 +406,7 @@
         } else if (m.type === 'board') { items = m.items; render(); }
         else if (m.type === 'wheels') onWheels(m);
         else if (m.type === 'videos') onVideos(m);
+        else if (m.type === 'music') onMusic(m);
         else if (m.type === 'thumb') { thumbs.set(m.url, m.data); renderLibrary(); render(); }
         else if (m.type === 'ok' || m.type === 'error') {
           const p = pendingRefs.get(m.ref);
@@ -415,8 +434,10 @@
           items = m.board || []; render();
           if (m.config?.wheels) onWheels({ allowed: true, items: m.config.wheels.items, live: m.wheel, timer: m.timer, now: m.now, layout: layoutOf(m.config.wheels) });
           if (m.config?.videos) onVideos({ allowed: m.config.videos.enabled, state: m.videos });
+          if (m.music) onMusic({ allowed: true, state: m.music });
         }
         else if (m.type === 'videos') onVideos({ state: m.state });
+        else if (m.type === 'music') onMusic({ state: m.state });
         else if (m.type === 'board') { items = m.items; render(); }
         else if (m.type === 'config' && m.config.chat) {
           info.stickers = m.config.chat.board.stickers; info.duration = m.config.chat.board.duration; renderLibrary();
@@ -897,6 +918,43 @@
   $('vd-skip').onclick = () => act({ a: 'video', action: 'skip' }).catch(() => {});
   $('vd-clear').onclick = () => { if (confirm('¿Quitar todos los videos de la cola?')) act({ a: 'video', action: 'clear' }).catch(() => {}); };
   $('vd-queue').addEventListener('click', e => { const b = e.target.closest('[data-vd-rm]'); if (b) act({ a: 'video', action: 'remove', id: b.dataset.vdRm }).catch(() => {}); });
+
+  // ---------------- música ----------------
+  // Pedir canciones, pausar, saltar, reordenar y quitar (si el streamer lo permite).
+  let mu = { allowed: false, state: { current: null, queue: [], paused: false } };
+  const mmss = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '';
+  function onMusic(m) {
+    if ('allowed' in m) mu.allowed = m.allowed;
+    if (m.state) mu.state = m.state;
+    const show = !embedded && mu.allowed;
+    $('nav-music').hidden = !show;
+    if (!show && section === 'music') showSection('add');
+    renderMusic();
+  }
+  const muThumb = s => s.thumb || (s.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/mqdefault.jpg` : '');
+  const muRow = (s, now, i, n) => `<div class="vd-it">${muThumb(s) ? `<img src="${esc(muThumb(s))}" alt="">` : '<span class="ph">🎵</span>'}
+    <div class="tx"><b>${esc(s.title)}</b><small>${esc([s.author, mmss(s.duration), s.user ? `pidió ${s.user}` : ''].filter(Boolean).join(' · '))}</small></div>
+    ${now ? (mu.state.paused ? '<span class="mu-paused">En pausa</span>' : '')
+      : `<span class="mu-btns"><button class="btn sm" data-mu="up" data-id="${esc(s.id)}" title="Subir"${i ? '' : ' disabled'}>▲</button><button class="btn sm" data-mu="down" data-id="${esc(s.id)}" title="Bajar"${i < n - 1 ? '' : ' disabled'}>▼</button><button class="btn sm" data-mu="remove" data-id="${esc(s.id)}" title="Quitar">✕</button></span>`}</div>`;
+  function renderMusic() {
+    const s = mu.state || {}, q = s.queue || [];
+    $('mu-now').innerHTML = s.current ? muRow(s.current, true) : '<p class="small muted" style="margin:0">No suena ninguna canción.</p>';
+    $('mu-queue').innerHTML = q.length ? q.map((x, i) => muRow(x, false, i, q.length)).join('') : '<p class="small muted" style="margin:0">La cola está vacía.</p>';
+    $('mu-pause').textContent = s.paused ? '▶ Reanudar' : '⏸ Pausar';
+    $('mu-pause').disabled = $('mu-skip').disabled = !s.current;
+  }
+  const addSong = () => {
+    const query = $('mu-q').value.trim();
+    if (!query) { toast('Escribe una canción o pega un enlace de YouTube.', true); return; }
+    $('mu-add').disabled = true;
+    act({ a: 'music', action: 'add', query }).then(() => { $('mu-q').value = ''; toast('🎵 Canción añadida'); }).catch(() => {}).finally(() => { $('mu-add').disabled = false; });
+  };
+  $('mu-add').onclick = addSong;
+  $('mu-q').addEventListener('keydown', e => { if (e.key === 'Enter') addSong(); });
+  $('mu-pause').onclick = () => act({ a: 'music', action: mu.state.paused ? 'resume' : 'pause' }).catch(() => {});
+  $('mu-skip').onclick = () => act({ a: 'music', action: 'skip' }).catch(() => {});
+  $('mu-clear').onclick = () => { if (confirm('¿Vaciar la cola de canciones?')) act({ a: 'music', action: 'clear' }).catch(() => {}); };
+  $('mu-queue').addEventListener('click', e => { const b = e.target.closest('[data-mu]'); if (b && !b.disabled) act({ a: 'music', action: b.dataset.mu, id: b.dataset.id }).catch(() => {}); });
 
   fit();
   try { const s = localStorage.getItem('modSection'); if (s && s !== 'add') setTimeout(() => { const n = $('nav-' + s); if (n && !n.hidden) showSection(s); }, 1500); } catch { /* */ }

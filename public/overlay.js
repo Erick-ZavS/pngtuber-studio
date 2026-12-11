@@ -211,7 +211,35 @@ const throwFx = q.get('throws') === '0' ? null : new ThrowFx({
 
 if (mode === 'group' && q.get('onlySpeaking') !== '1') hint('Esperando a Discord…');
 
-connect(msg => {
+// Lanzamientos en «Automático»: esta fuente avisa al servidor de qué avatares muestra (el principal
+// primero: el más grande de la escena, o tu avatar en el grupo de Discord) y de si está al aire en OBS.
+let obsActive = null; // null = no se sabe (fuera de OBS o OBS aún no avisó)
+addEventListener('obsSourceActiveChanged', e => { obsActive = !!e.detail?.active; sendPresence(); });
+document.addEventListener('visibilitychange', () => sendPresence());
+function shownAvatars() {
+  if (!config) return [];
+  const real = a => a && a.source?.type !== 'tts';
+  if (mode === 'scene') {
+    const scene = config.scenes?.find(s => s.id === q.get('scene'));
+    return (scene?.items || []).slice().sort((a, b) => b.w * b.h - a.w * a.h)
+      .map(i => config.avatars.find(a => a.id === i.avatarId)).filter(real).map(a => a.id);
+  }
+  const list = [...views.values()].map(v => v.avatar).filter(real).map(a => a.id);
+  const me = q.get('me');
+  return me && list.includes(me) ? [me, ...list.filter(x => x !== me)] : list;
+}
+let lastPresence = '';
+function sendPresence(force) {
+  if (!sock || q.get('throws') === '0') return;
+  const active = obsActive ?? (window.obsstudio ? null : document.visibilityState === 'visible');
+  const p = JSON.stringify({ avatars: shownAvatars(), active });
+  if (p === lastPresence && !force) return;
+  lastPresence = p;
+  sock.send({ type: 'presence', ...JSON.parse(p) });
+}
+
+let sock = null;
+sock = connect(msg => {
   switch (msg.type) {
     case 'snapshot':
       config = msg.config;
@@ -248,6 +276,7 @@ connect(msg => {
       for (const { view, avatar } of views.values()) if (avatar.id === msg.avatarId) view.setExpression(msg.expressionId);
       break;
   }
+  if (msg.type === 'snapshot' || msg.type === 'config' || msg.type === 'discordMembers') setTimeout(() => sendPresence(msg.type === 'snapshot'));
 }, (open, code) => {
   if (!open && code === 4001) {
     for (const v of views.values()) { v.view.destroy(); v.cell?.remove(); v.mascot?.destroy(); }

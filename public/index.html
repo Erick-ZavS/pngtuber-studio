@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-panel>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,6 +18,8 @@
       <symbol id="i-avatar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10v.5M15 10v.5"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/></symbol>
       <symbol id="i-scene" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="6.5" y="11" width="4" height="5" rx="1"/><rect x="13.5" y="9" width="4" height="7" rx="1"/></symbol>
       <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+      <symbol id="i-points" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.4 2.4 4.6-5.2"/></symbol>
+      <symbol id="i-decor" viewBox="0 0 24 24"><path d="M2 5q5 5 10 0t10 0"/><path d="M5 7.5v3M12 5v3.5M19 7.5v3"/><circle cx="5" cy="12.5" r="2"/><circle cx="12" cy="10.5" r="2"/><circle cx="19" cy="12.5" r="2"/><path d="M7 21l5-6 5 6z"/></symbol>
       <symbol id="i-throw" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
       <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
       <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V8.5h4"/><path d="M12 7.5V12l3 2"/></symbol>
@@ -32,6 +34,7 @@
       <symbol id="i-icons" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></symbol>
       <symbol id="i-games" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a2.6 2.6 0 0 1-4.4 1.3L15 15.5H9l-1.9 1.8a2.6 2.6 0 0 1-4.4-1.3l-.6-3A5 5 0 0 1 7 7z"/><path d="M7.5 10v3M6 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17" cy="12.5" r=".6"/></symbol>
       <symbol id="i-fight" viewBox="0 0 24 24"><path d="M4 20l6-6M14 10l6-6M15 4h5v5"/><path d="M20 20l-6-6M10 10L4 4M9 4H4v5"/></symbol>
+      <symbol id="i-raid" viewBox="0 0 24 24"><path d="M5 19l4-4M14.5 4.5c2.5-1 4.5-1 5 -.5s.5 2.5-.5 5l-6 6-4-4z"/><path d="M9.5 10.5L6 10l-2.5 2.5 3.5 1M13.5 14.5l.5 3.5-2.5 2.5-1-3.5"/><circle cx="15.5" cy="8.5" r="1.3"/></symbol>
       <symbol id="i-title" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M7 8.5h10M7 12h6M9 20h6"/></symbol>
       <symbol id="i-deck" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></symbol>
       <symbol id="i-biohazard" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5a4.5 4.5 0 0 0-1.6 8.7M12 3.5a4.5 4.5 0 0 1 1.6 8.7M4.6 16.3a4.5 4.5 0 0 0 7.4-.1M19.4 16.3a4.5 4.5 0 0 1-7.4-.1"/><path d="M5 20.5h14"/></symbol>
@@ -60,6 +63,8 @@
 
       <div class="nav-title local-only">Directo</div>
       <button class="tab local-only" data-feature="stream" data-tab="streaminfo"><svg class="ic"><use href="#i-title"/></svg><span>Título y categoría</span></button>
+      <button class="tab local-only" data-feature="stream" data-tab="decor"><svg class="ic"><use href="#i-decor"/></svg><span>Decoración</span></button>
+      <button class="tab local-only" data-feature="stream" data-tab="raids"><svg class="ic"><use href="#i-raid"/></svg><span>Raids</span></button>
       <button class="tab local-only" data-feature="stream" data-tab="deck"><svg class="ic"><use href="#i-deck"/></svg><span>Botonera</span></button>
 
       <div class="nav-title local-only">Alertas</div>
@@ -75,6 +80,7 @@
       <button class="tab local-only" data-feature="chat" data-tab="music"><svg class="ic"><use href="#i-music"/></svg><span>Música</span></button>
 
       <div class="nav-title local-only">Interacción</div>
+      <button class="tab local-only" data-feature="interact" data-tab="rewards"><svg class="ic"><use href="#i-points"/></svg><span>Puntos de canal</span></button>
       <button class="tab local-only" data-feature="interact" data-tab="throws"><svg class="ic"><use href="#i-throw"/></svg><span>Lanzamientos</span></button>
       <button class="tab local-only" data-feature="interact" data-tab="chat"><svg class="ic"><use href="#i-board"/></svg><span>Moderadores</span></button>
       <button class="tab local-only" data-feature="interact" data-tab="videos"><svg class="ic"><use href="#i-video"/></svg><span>Videos y shoutouts</span></button>
@@ -123,6 +129,7 @@
       <h1 id="page-title">Avatares</h1>
     </div>
     <p class="page-desc" id="page-desc"></p>
+    <button class="btn sm hide-all local-only" id="btn-hide-all" title="Oculta todas las fuentes de Onda Studio en OBS (avatar, alertas, videos, chat…) hasta que vuelvas a pulsar. Stream Deck: /api/trigger/overlays/toggle">🙈 Ocultar overlays</button>
   </header>
   <main>
     <!-- ============ AVATARES ============ -->
@@ -815,6 +822,7 @@
               <button class="btn primary" id="md-add">+ Añadir</button>
             </div>
             <label class="check mt" title="En su pantalla verán una pestaña «Ruleta»: mostrar, girar y ocultar las ruletas, manejar el contador de tiempo y crear o editar ruletas"><input type="checkbox" id="md-wheels"> Pueden usar y editar las ruletas (y el contador de tiempo)</label>
+            <label class="check" title="En su pantalla verán una pestaña «Música»: pedir canciones, pausar, saltar, reordenar y quitar"><input type="checkbox" id="md-music"> Pueden controlar la música</label>
           </div>
           <div class="card">
             <h3>Stickers propios</h3>
@@ -1026,6 +1034,7 @@
             <div class="form-grid" id="so-clip-row">
               <label>Duración máxima del clip (s)<input type="number" id="so-clip-max" min="5" max="300"></label>
               <label title="0 = clips de siempre">Solo clips de los últimos (días)<input type="number" id="so-recent" min="0" max="3650"></label>
+              <label class="span2" title="Twitch muestra «Este contenido podría no ser apto para todo el público» en los canales con etiquetas de contenido (juego para adultos, lenguaje, apuestas…) y espera a que alguien pulse: en OBS el clip se quedaría parado.">Canales de Twitch para adultos<select id="so-mature"><option value="card">Solo la tarjeta (sin el aviso de Twitch)</option><option value="clip">Poner el clip igual (Twitch pedirá confirmar)</option></select></label>
             </div>
             <label class="mt">Mensaje en el chat<textarea id="so-message" rows="2" maxlength="300"></textarea></label>
             <p class="small muted">Variables: <code>{name}</code> nombre del canal · <code>{game}</code> lo último que jugó · <code>{url}</code> enlace del canal · <code>{user}</code> quien lo pidió. Déjalo vacío para no escribir nada.</p>
@@ -1369,6 +1378,44 @@
     </section>
 
     <!-- ============ BOTONERA ============ -->
+    <section class="page" id="page-raids">
+      <div class="two-col wide-left">
+        <div class="col">
+          <div class="card rd-pending" id="rd-pending" hidden></div>
+          <div class="card">
+            <div class="row gap wrap"><h3 class="grow">Hacer una raid</h3><span class="small muted" id="rd-state"></span></div>
+            <p class="small muted">Busca el canal de Twitch y pulsa <b>Raid</b>. Twitch empieza una cuenta atrás de 90 s (en Twitch puedes pulsar «Raid ahora» para ir antes) y el canal se guarda para la próxima vez.</p>
+            <div class="row gap">
+              <input type="text" id="rd-q" class="grow" placeholder="Nombre del canal…" autocomplete="off" maxlength="60">
+              <button class="btn" id="rd-search">Buscar</button>
+            </div>
+            <div class="rd-list mt" id="rd-results"></div>
+          </div>
+          <div class="card">
+            <div class="row gap wrap"><h3 class="grow">Canales guardados</h3>
+              <label class="check small"><input type="checkbox" id="rd-only-live"> Solo en directo</label>
+              <button class="btn sm ghost" id="rd-refresh" title="Volver a mirar quién está en directo">↻</button></div>
+            <input type="text" id="rd-filter" class="mt" placeholder="Filtrar guardados…" autocomplete="off">
+            <div class="rd-list mt" id="rd-saved"></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <h3>Al lanzar la raid</h3>
+            <label>Mensaje en tu chat <textarea id="rd-message" rows="3" maxlength="300"></textarea></label>
+            <p class="small muted">Variables: <code>{name}</code> nombre del canal · <code>{login}</code> su usuario. Déjalo vacío para no escribir nada.</p>
+            <label class="check mt"><input type="checkbox" id="rd-so"> Hacer también un shoutout (tarjeta y clip) del canal en tu stream</label>
+          </div>
+          <div class="card">
+            <h3>Notas</h3>
+            <p class="small muted">Las raids usan la API oficial de Twitch: necesitas estar en directo y que tu sesión de Twitch tenga el permiso de raids (si la abriste antes de esta versión, cierra sesión y vuelve a entrar en Conexiones → Twitch).</p>
+            <p class="small muted">Kick no tiene API de raids: allí escribe <code>/host canal</code> en tu chat.</p>
+            <p class="small muted">Stream Deck: <code>/api/trigger/raid/&lt;canal&gt;</code> y <code>/api/trigger/raid-cancel</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="page" id="page-deck">
       <div class="deck-wrap">
         <div class="card">
@@ -1813,6 +1860,70 @@
     </section>
 
     <!-- ============ LANZAMIENTOS AL AVATAR ============ -->
+    <section class="page" id="page-rewards">
+      <div class="two-col">
+        <div class="col">
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Recompensas</h3><label class="check"><input type="checkbox" id="rw-enabled"> Activadas</label></div>
+            <p class="small muted">Cuando alguien canjea una recompensa con el <b>mismo nombre</b> en Twitch o Kick, suena, sale la imagen/GIF/video y los efectos en la fuente <code>/fx.html</code>.</p>
+            <div class="rw-list mt" id="rw-list"></div>
+            <div class="row gap mt"><button class="btn primary" id="rw-new">+ Nueva recompensa</button></div>
+          </div>
+          <div class="card">
+            <h3>Ajustes</h3>
+            <label>Volumen general<input type="range" id="rw-volume" min="0" max="1" step="0.05"></label>
+            <label class="check mt"><input type="checkbox" id="rw-hide-alert"> No mostrar la alerta normal de «canje» para estas recompensas</label>
+            <h4 class="mt">Fuente para OBS</h4>
+            <p class="small muted">Fuente de navegador de 1920×1080 con «Controlar audio mediante OBS», encima de todo.</p>
+            <div class="row gap"><input type="text" readonly id="rw-obs-url" class="mono grow"><button class="btn" id="rw-copy">Copiar</button></div>
+            <div class="row gap mt"><button class="btn primary" id="rw-obs">Enviar a OBS</button><button class="btn ghost" id="rw-open">Abrir</button></div>
+            <p class="small muted mt">Stream Deck: <code id="rw-deck"></code></p>
+          </div>
+          <div class="card">
+            <h3>Twitch y Kick</h3>
+            <p class="small muted"><b>Twitch</b>: con «Crear en Twitch» la recompensa se crea en tu canal con su precio, color y espera (necesitas ser afiliado o partner y haber iniciado sesión después de la versión 2.14). Los cambios se suben con «Actualizar en Twitch».</p>
+            <p class="small muted"><b>Kick</b>: créala a mano en tu panel de Kick con el mismo nombre (Kick aún no deja crearlas desde apps).</p>
+            <p class="small muted" id="rw-tw-state"></p>
+          </div>
+        </div>
+        <div class="col" id="rw-editor"></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-decor">
+      <div class="two-col wide-left">
+        <div class="col">
+          <div class="card">
+            <h3>Festividad</h3>
+            <p class="small muted">En «Automático» cambia sola según la fecha (Navidad en diciembre, Halloween en octubre, Día de Muertos el 1 y 2 de noviembre…).</p>
+            <div class="dc-themes mt" id="dc-themes"></div>
+          </div>
+          <div class="card">
+            <div class="row gap"><h3 class="grow">Vista previa</h3><span class="small muted" id="dc-now"></span></div>
+            <div class="dc-preview"><iframe id="dc-preview" title="Vista previa de la decoración"></iframe></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card">
+            <h3>Qué se ve</h3>
+            <label class="check"><input type="checkbox" id="dc-top"> Guirnalda arriba (luces, papel picado, banderines…)</label>
+            <label class="check"><input type="checkbox" id="dc-corners"> Adornos en las esquinas de abajo</label>
+            <label class="check"><input type="checkbox" id="dc-particles"> Partículas (nieve, hojas, pétalos, murciélagos…)</label>
+            <label class="mt">Cantidad de partículas<input type="range" id="dc-density" min="0.2" max="3" step="0.1"></label>
+            <label>Tamaño de los adornos<input type="range" id="dc-scale" min="0.5" max="2" step="0.05"></label>
+            <label>Opacidad<input type="range" id="dc-opacity" min="0.2" max="1" step="0.05"></label>
+          </div>
+          <div class="card">
+            <h3>Fuente para OBS</h3>
+            <p class="small muted">Fuente de navegador de 1920×1080, la más arriba de la escena. Se oculta con el botón «Ocultar overlays».</p>
+            <div class="row gap"><input type="text" readonly id="dc-obs-url" class="mono grow"><button class="btn" id="dc-copy">Copiar</button></div>
+            <div class="row gap mt"><button class="btn primary" id="dc-obs">Enviar a OBS</button><button class="btn ghost" id="dc-open">Abrir</button></div>
+            <p class="small muted mt">Un tema fijo en una escena: <code>/decor.html?theme=halloween</code> · Stream Deck: <code>/api/trigger/decor/&lt;tema|auto|none&gt;</code></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="page" id="page-throws">
       <div class="two-col wide-left">
         <div class="col">
@@ -1827,7 +1938,7 @@
           <div class="card">
             <div class="row gap"><h3 class="grow">Ajustes generales</h3><label class="check"><input type="checkbox" id="th-enabled"> Activados</label></div>
             <div class="form-grid">
-              <label>Avatar que recibe los golpes<select id="th-avatar"></select></label>
+              <label title="Automático: el avatar que está al aire en OBS (el más grande de la escena). Si cambias de escena o de avatar, los golpes lo siguen.">Avatar que recibe los golpes<select id="th-avatar"></select></label>
               <label>Volumen general<input type="range" id="th-volume" min="0" max="1" step="0.05"></label>
             </div>
             <label class="check mt"><input type="checkbox" id="th-hide-alert"> No mostrar la alerta normal de «canje» cuando el canje es un lanzamiento</label>
@@ -1972,6 +2083,9 @@
             <li><code>/api/trigger/expression/&lt;avatarId&gt;/&lt;expresionId|none&gt;</code></li>
             <li><code>/api/trigger/mute/toggle</code> (o <code>on</code> / <code>off</code>)</li>
             <li class="local-only"><code>/api/trigger/alerts/skip</code> (o <code>pause</code> / <code>resume</code> / <code>toggle</code> / <code>clear</code> / <code>omit</code> / <code>unomit</code> / <code>omit-toggle</code>; <code>?min=15</code> para omitir un rato)</li>
+            <li class="local-only"><code>/api/trigger/decor/navidad</code> (o <code>auto</code>, <code>none</code>, <code>halloween</code>…: cambiar la decoración)</li>
+            <li class="local-only"><code>/api/trigger/reward/&lt;id&gt;</code> (lanzar una recompensa de puntos de canal)</li>
+            <li class="local-only"><code>/api/trigger/overlays/toggle</code> (o <code>hide</code> / <code>show</code>: ocultar todas las fuentes de OBS)</li>
             <li class="local-only"><code>/api/trigger/button/&lt;id&gt;</code> (un botón de la Botonera)</li>
             <li class="local-only"><code>/api/trigger/stream-preset/&lt;id&gt;</code> (un perfil de título y categoría)</li>
             <li class="local-only"><code>/api/trigger/dota2/hero-wheel</code> (girar la ruleta de héroes)</li>

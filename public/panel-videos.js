@@ -98,7 +98,7 @@ export function createVideosUi({ api, toast, run, esc, copy, debounce, obsConnec
   // ---------- shoutout ----------
   const soBinds = [['#so-enabled', 'enabled', 'check'], ['#so-command', 'command', 'text'], ['#so-cooldown', 'cooldownSec', 'num'], ['#so-raid', 'onRaid', 'check'],
     ['#so-raid-min', 'raidMin', 'num'], ['#so-raid-delay', 'raidDelaySec', 'num'], ['#so-clip', 'playClip', 'check'], ['#so-clip-max', 'clipMaxSec', 'num'],
-    ['#so-recent', 'recentDays', 'num'], ['#so-message', 'message', 'text']];
+    ['#so-recent', 'recentDays', 'num'], ['#so-mature', 'mature', 'text'], ['#so-message', 'message', 'text']];
   for (const [s, key, kind] of soBinds) {
     const el = $(s);
     el.addEventListener(kind === 'check' ? 'change' : 'input', () => {
