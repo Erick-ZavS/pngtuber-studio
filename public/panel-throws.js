@@ -4,8 +4,8 @@ import { ThrowFx, throwImageUrl, splatUrl, handImageUrl } from '/shared/throws.j
 import { playSound } from '/shared/alert-sfx.js';
 import { sourceKey, uid, THROW_IMAGES, THROW_SPLATS, THROW_SOUNDS, MAX_THROWS, normalizeThrowItem } from '/shared/defaults.js';
 
-const IMAGE_LABELS = { pastel: 'Pastel', tomate: 'Tomate', huevo: 'Huevo', corazon: 'Corazón', estrella: 'Estrella', pelota: 'Pelota', zapato: 'Zapato', flor: 'Flor' };
-const SPLAT_LABELS = { crema: 'Crema', tomate: 'Tomate', huevo: 'Huevo', estrellas: 'Estrellas', corazones: 'Corazones', mano: 'Huella de mano' };
+const IMAGE_LABELS = { pastel: 'Pastel', tomate: 'Tomate', huevo: 'Huevo', corazon: 'Corazón', estrella: 'Estrella', pelota: 'Pelota', zapato: 'Zapato', flor: 'Flor', chancla: 'Chancla', pescado: 'Pescado', almohada: 'Almohada', globo: 'Globo de agua', moneda: 'Moneda', 'bola-nieve': 'Bola de nieve', pizza: 'Pizza', pollo: 'Pollo de goma', rosa: 'Rosa', slime: 'Slime' };
+const SPLAT_LABELS = { crema: 'Crema', tomate: 'Tomate', huevo: 'Huevo', estrellas: 'Estrellas', corazones: 'Corazones', mano: 'Huella de mano', agua: 'Agua', nieve: 'Nieve', slime: 'Slime' };
 const HAND_LABELS = { pet: ['🤚', 'Acariciar'], punch: ['👊', 'Golpear'], slap: ['🖐️', 'Cachetada'] };
 const HAND_FROM_LABELS = { sides: 'Izquierda o derecha (alterna)', left: 'Izquierda', right: 'Derecha' };
 const itemThumb = i => (i.kind === 'hand' ? (String(i.image).startsWith('/uploads/') ? i.image : handImageUrl(i.hand)) : throwImageUrl(i.image));

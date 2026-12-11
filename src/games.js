@@ -243,21 +243,68 @@ const SKY = [
   { e: '🐄', n: 'una vaca', s: ['¡MUUU!'] }, { e: '🛒', n: 'un carrito', s: ['¡CRASH!'] }, { e: '🚽', n: 'un váter', s: ['¡GLU GLU!'] },
   { e: '🐋', n: 'una ballena', s: ['¡SPLASH!'] }, { e: '⚓', n: 'un ancla', s: ['¡CLONK!'] }
 ];
+const OFFICE = [
+  { e: '⌨️', n: 'un teclado', s: ['¡CLACK CLACK!', '¡CTRL+Z!'] }, { e: '☕', n: 'una taza de café', s: ['¡SLURP!', '¡QUEMA!'] },
+  { e: '📎', n: 'un clip gigante', s: ['¡CLIC!'] }, { e: '🖨️', n: 'la impresora', s: ['¡ATASCO DE PAPEL!'] },
+  { e: '📁', n: 'una carpeta de facturas', s: ['¡PAPELEO!'] }, { e: '🗂️', n: 'el archivador', s: ['¡CLONK!'] },
+  { e: '📊', n: 'un PowerPoint de 80 diapositivas', s: ['¡ZZZ…!'] }, { e: '🖇️', n: 'la grapadora', s: ['¡CHAC!'] }
+];
+const OFFICE_THROWN = [
+  { e: '📎', n: 'clips', s: ['¡TIC TIC!'] }, { e: '🗒️', n: 'un pósit', s: ['¡PEGADO!'] }, { e: '📧', n: 'un correo «urgente»', s: ['¡RE: RE: RE:!'] },
+  { e: '🍩', n: 'la última dona', s: ['¡NOOO!'] }, { e: '🪴', n: 'la planta de la oficina', s: ['¡PLOF!'] }
+];
+const GAMER = [
+  { e: '🎮', n: 'el mando', s: ['¡RAGE QUIT!', '¡GG EZ!'] }, { e: '🖱️', n: 'el ratón', s: ['¡CLIC CLIC CLIC!'] },
+  { e: '⌨️', n: 'un teclado mecánico', s: ['¡CLACKATACK!'] }, { e: '🎧', n: 'los cascos', s: ['¡ESCUCHA ESTO!'] },
+  { e: '🥤', n: 'una bebida energética', s: ['¡GLUP!'] }, { e: '🪑', n: 'la silla gamer', s: ['¡RGB!'] }
+];
+const GAMER_THROWN = [
+  { e: '🎮', n: 'el mando', s: ['¡RAGE QUIT!'] }, { e: '🍕', n: 'pizza fría de ayer', s: ['¡PLOF!'] }, { e: '💿', n: 'un disco rayado', s: ['¡ZUUUM!'] },
+  { e: '🔌', n: 'el cable del router', s: ['¡DESCONECTADO!'] }
+];
+const DRAMA = [
+  { e: '👠', n: 'un tacón', s: ['¡DESGRACIADO!'] }, { e: '💐', n: 'el ramo de la boda', s: ['¡TRAIDOR!'] }, { e: '🍷', n: 'una copa de vino', s: ['¡SPLASH!'] },
+  { e: '📸', n: 'la foto de su ex', s: ['¡LO SABÍA!'] }, { e: '💍', n: 'el anillo', s: ['¡TE LO DEVUELVO!'] }
+];
+const SPELLS = [
+  { e: '🔮', n: 'una bola de cristal de segunda mano', s: ['¡ABRACADABRA!'] }, { e: '🐸', n: 'un hechizo de rana', s: ['¡CROAC!'] },
+  { e: '❄️', n: 'un rayo congelador', s: ['¡BRRR!'] }, { e: '🔥', n: 'una bola de fuego (de mechero)', s: ['¡FUUUSH!'] },
+  { e: '🌈', n: 'un arcoíris ofensivo', s: ['¡FABULOSO!'] }, { e: '🦄', n: 'un unicornio invocado', s: ['¡IIIHAAA!'] }, { e: '⭐', n: 'una estrella fugaz', s: ['¡PIDE UN DESEO!'] }
+];
+const SNACKS = [
+  { e: '🍗', n: 'un muslito de pollo' }, { e: '🧃', n: 'un juguito' }, { e: '🍌', n: 'un plátano' }, { e: '🌮', n: 'un taco' },
+  { e: '💊', n: 'una aspirina' }, { e: '🍩', n: 'una dona' }, { e: '🧉', n: 'un mate' }, { e: '☕', n: 'un cafecito' }
+];
+const POISON = [
+  { e: '🧪', n: 'un frasco verde', s: ['¡GLU GLU!'] }, { e: '🍄', n: 'un hongo sospechoso', s: ['¡ÑAM!'] }, { e: '🧀', n: 'queso caducado', s: ['¡PUAJ!'] },
+  { e: '🌯', n: 'un burrito de gasolinera', s: ['¡OH NO!'] }
+];
 // Modos de pelea: cada uno con sus movimientos (peso) y su arsenal.
 const THEMES = {
-  brawl: { name: 'Pelea de bar', icon: '🍺', moves: { punch: 3, kick: 3, melee: 3, throw: 1, special: 1 } },
-  armory: { name: 'Armería de chiste', icon: '🔨', moves: { melee: 7, throw: 2, special: 1 } },
-  food: { name: 'Guerra de comida', icon: '🍅', moves: { throw: 7, melee: 1, trip: 1 }, thrown: FOOD },
-  chaos: { name: 'Caos absoluto', icon: '🌪️', moves: { sky: 4, melee: 2, throw: 2, trip: 1 } },
-  kungfu: { name: 'Kung-fu de mercadillo', icon: '🥋', moves: { punch: 3, kick: 4, special: 3 } }
+  brawl: { name: 'Pelea de bar', icon: '🍺', moves: { punch: 3, kick: 3, melee: 3, throw: 1, special: 1, combo: 1, heal: 1 } },
+  armory: { name: 'Armería de chiste', icon: '🔨', moves: { melee: 7, throw: 2, special: 1, counter: 1 } },
+  food: { name: 'Guerra de comida', icon: '🍅', moves: { throw: 7, melee: 1, trip: 1, heal: 1, poison: 1 }, thrown: FOOD },
+  chaos: { name: 'Caos absoluto', icon: '🌪️', moves: { sky: 4, melee: 2, throw: 2, trip: 1, spell: 1, poison: 1 } },
+  kungfu: { name: 'Kung-fu de mercadillo', icon: '🥋', moves: { punch: 3, kick: 4, special: 3, combo: 3, counter: 2 } },
+  wrestling: { name: 'Lucha libre', icon: '🤼', moves: { slam: 4, punch: 2, melee: 2, special: 2, combo: 1 }, melee: [{ e: '🪑', n: 'una silla plegable', s: ['¡SILLAZO!'] }, { e: '🪜', n: 'una escalera', s: ['¡CLANG!'] }, { e: '🏆', n: 'el cinturón de campeón', s: ['¡CAMPEÓN!'] }] },
+  wizard: { name: 'Duelo de magos de oferta', icon: '🧙', moves: { spell: 7, heal: 2, poison: 1, sky: 1 } },
+  office: { name: 'Oficina en llamas', icon: '🖨️', moves: { melee: 5, throw: 3, lag: 1, poison: 1, heal: 1 }, melee: OFFICE, thrown: OFFICE_THROWN },
+  gamer: { name: 'Rage gamer', icon: '🎮', moves: { melee: 3, throw: 2, lag: 3, combo: 2, special: 1 }, melee: GAMER, thrown: GAMER_THROWN },
+  drama: { name: 'Drama de telenovela', icon: '💅', moves: { slap: 6, throw: 2, melee: 1, counter: 1 }, melee: DRAMA, thrown: DRAMA }
 };
 export const FIGHT_THEMES = Object.keys(THEMES);
 const QUIPS = {
-  hit: ['¡Mi peinado!', '¿¡Eso era necesario!?', 'Llamaré a mi abogado', '¡Eso no vale!', 'Mamá, ¡ven!', 'Lo he visto venir… tarde', '¡Que me lo grabe alguien!'],
+  hit: ['¡Mi peinado!', '¿¡Eso era necesario!?', 'Llamaré a mi abogado', '¡Eso no vale!', 'Mamá, ¡ven!', 'Lo he visto venir… tarde', '¡Que me lo grabe alguien!',
+    'Esto va al clip', '¡Árbitro!', 'Me dolió hasta el wifi', 'Voy a reportarte', 'Eso fue lag', 'Ni lo sentí… mentira'],
   hitDark: ['Veo una luz blanca…', 'Dile a mi gato que le quiero', 'Mi seguro no cubre esto', 'Creo que eso era un órgano', 'Siento las piernas… ah no', 'Firmé el testamento, ¿verdad?'],
+  drama: ['¡Eres un malagradecido!', '¡Yo te di los mejores años de mi vida!', '¡Esto no se va a quedar así!', '¡Me engañaste con mi gemela!', '¡Yo soy tu madre!'],
+  heal: ['Momento de merendar', 'Pausa técnica', 'Esto me lo receta mi abuela', 'Recargando energía…', '¡Volví!'],
+  lag: ['¡LAG!', 'Ping 999', 'Desync', 'Se me congeló el internet'],
+  poison: ['Algo no me cayó bien…', 'Necesito un baño', 'Me siento verde', 'Eso estaba caducado'],
   ko: ['{l} se fue a dormir la siesta', '{l} pidió el libro de reclamaciones', 'Eso dolió hasta en Kick', '{l} vuelve a casa en ambulancia de juguete', '{w} no se ha despeinado', '{l} ha sido enviado al lobby'],
   koDark: ['Hora del fallecimiento de {l}: {time}', '{l} ha donado sus órganos al chat', 'La familia de {l} ya ha sido notificada', '{l} se fue a vivir a una granja muy lejos',
-    '{w} ya busca dónde esconder el cuerpo', 'Descanse en paz, {l}. Nadie le echará de menos', '{l} ahora es un fantasma que hace lurk', 'El funeral de {l} será patrocinado por {w}']
+    '{w} ya busca dónde esconder el cuerpo', 'Descanse en paz, {l}. Nadie le echará de menos', '{l} ahora es un fantasma que hace lurk', 'El funeral de {l} será patrocinado por {w}'],
+  counter: ['¡Nop!', '¡Leído!', '¡Contraataque!', 'Te vi venir']
 };
 const rnd = list => list[crypto.randomInt(list.length)];
 function weighted(w) {
@@ -269,39 +316,70 @@ function weighted(w) {
 const pool = (list, dark) => list.filter(x => dark || !x.dark);
 
 // Golpes de la pelea: el perdedor llega a 0 con el último golpe del ganador.
+// Cada paso dice cómo baja (o sube) la barra de vida: bar = chip | chunk | drain | shatter | heal.
 // opts: { theme: 'random'|id, dark, blood }
 export function makeScript(winner, opts = {}) {
   const loser = winner === 'a' ? 'b' : 'a';
   const themeId = THEMES[opts.theme] ? opts.theme : rnd(FIGHT_THEMES);
   const T = THEMES[themeId], dark = !!opts.dark;
-  const arms = { melee: pool(MELEE, dark), throw: pool(T.thrown || THROWN, dark), sky: SKY };
+  const arms = { melee: pool(T.melee || MELEE, dark), throw: pool(T.thrown || THROWN, dark), sky: SKY, spell: SPELLS, poison: POISON };
   const hp = { a: 100, b: 100 };
   const steps = [], total = 6 + crypto.randomInt(4);
   let who = crypto.randomInt(2) ? 'a' : 'b';
-  const base = { punch: [8, 8], kick: [11, 9], special: [20, 8], melee: [12, 10], throw: [9, 8], sky: [18, 10], trip: [10, 6] };
+  const base = { punch: [8, 8], kick: [11, 9], special: [20, 8], melee: [12, 10], throw: [9, 8], sky: [18, 10], trip: [10, 6], slam: [16, 10], spell: [10, 12], slap: [7, 8], lag: [12, 8], combo: [15, 10], poison: [10, 8], counter: [9, 7] };
+  // nadie cae antes de tiempo: el ganador se queda con vida y el perdedor con algo para el golpe final
+  const cap = (target, d) => Math.max(0, Math.min(d, hp[target] - (target === winner ? 12 : 6)));
+  const weaponFor = move => (move === 'melee' || move === 'self' || move === 'slam' && Math.random() < 0.4 ? rnd(arms.melee)
+    : move === 'throw' ? rnd(arms.throw) : move === 'sky' ? rnd(arms.sky) : move === 'spell' ? rnd(arms.spell) : move === 'poison' ? rnd(arms.poison)
+      : move === 'trip' ? { e: '🍌', n: 'una cáscara de plátano', s: ['¡RESBALÓN!'] } : move === 'slap' ? { e: '🖐️', n: 'una cachetada', s: ['¡PLAS!', '¡ZAS!', '¡CACHETADA!'] } : null);
   for (let i = 0; i < total - 1; i++) {
     const target = who === 'a' ? 'b' : 'a';
-    let move = Math.random() < 0.13 ? (Math.random() < 0.4 ? 'self' : 'miss') : weighted(T.moves);
-    const weapon = move === 'melee' || move === 'self' ? rnd(arms.melee) : move === 'throw' ? rnd(arms.throw) : move === 'sky' ? rnd(arms.sky) : move === 'trip' ? { e: '🍌', n: 'una cáscara de plátano', s: ['¡RESBALÓN!'] } : null;
-    let dmg = move === 'miss' || move === 'self' ? 0 : base[move][0] + crypto.randomInt(base[move][1]);
-    // nadie cae antes de tiempo: el ganador se queda con vida y el perdedor con algo para el golpe final
-    dmg = Math.max(0, Math.min(dmg, hp[target] - (target === winner ? 12 : 6)));
-    if (dmg === 0 && move !== 'self') move = 'miss';
-    hp[target] -= dmg;
-    const st = { by: who, move, dmg, hp: { ...hp }, crit: (move === 'special' || move === 'sky') && dmg > 0 };
-    if (weapon && move !== 'miss') st.weapon = { e: weapon.e, n: weapon.n, s: rnd(weapon.s) };
-    if (dmg > 0 && Math.random() < 0.3) st.quip = rnd(dark && Math.random() < 0.6 ? QUIPS.hitDark : QUIPS.hit);
+    let move = Math.random() < 0.11 ? (Math.random() < 0.4 ? 'self' : 'miss') : weighted(T.moves);
+    // curarse solo tiene gracia si ya le han dado
+    if (move === 'heal' && hp[who] > 80) move = weighted({ ...T.moves, heal: 0 });
+    const weapon = weaponFor(move);
+    const st = { by: who, move };
+    if (move === 'heal') {
+      const snack = rnd(SNACKS), gain = Math.min(100 - hp[who], 8 + crypto.randomInt(10));
+      hp[who] += gain;
+      Object.assign(st, { dmg: 0, heal: gain, bar: 'heal', weapon: { e: snack.e, n: snack.n, s: '¡ÑAM!' }, quip: rnd(QUIPS.heal) });
+    } else if (move === 'counter') {
+      // El otro lo para y le devuelve el golpe: baja la barra del que atacaba.
+      const d = cap(who, base.counter[0] + crypto.randomInt(base.counter[1]));
+      hp[who] -= d;
+      Object.assign(st, { dmg: d, bar: d ? 'chip' : 'chip', quip: rnd(QUIPS.counter) });
+      if (!d) st.move = 'miss';
+    } else {
+      let dmg = move === 'miss' || move === 'self' ? 0 : base[move][0] + crypto.randomInt(base[move][1]);
+      dmg = cap(target, dmg);
+      if (dmg === 0 && move !== 'self') move = st.move = 'miss';
+      hp[target] -= dmg;
+      st.dmg = dmg;
+      st.crit = (move === 'special' || move === 'sky' || move === 'slam') && dmg > 0;
+      st.bar = move === 'combo' ? 'chunk' : move === 'poison' ? 'drain' : st.crit && dmg >= 20 ? 'shatter' : 'chip';
+      if (move === 'combo' && dmg > 0) { const h1 = Math.ceil(dmg * 0.3), h2 = Math.ceil(dmg * 0.3); st.hits = [h1, h2, dmg - h1 - h2]; }
+      if (dmg > 0 && Math.random() < 0.3) st.quip = rnd(move === 'poison' ? QUIPS.poison : themeId === 'drama' ? QUIPS.drama : dark && Math.random() < 0.6 ? QUIPS.hitDark : QUIPS.hit);
+      if (move === 'lag') st.quip = rnd(QUIPS.lag);
+    }
+    st.hp = { ...hp };
+    if (weapon && st.move !== 'miss' && !st.weapon) st.weapon = { e: weapon.e, n: weapon.n, s: rnd(weapon.s) };
     steps.push(st);
     who = Math.random() < 0.7 ? target : who;
   }
   // Golpe final y cómo cae el perdedor
-  const fm = weighted({ melee: 4, sky: 3, special: 2, throw: 1 });
-  const fw = fm === 'melee' ? rnd(arms.melee) : fm === 'sky' ? rnd(arms.sky) : fm === 'throw' ? rnd(arms.throw) : null;
-  const finishers = fm === 'sky' ? ['squash', 'explode'] : fm === 'melee' ? ['homerun', 'classic', 'squash'] : fm === 'throw' ? ['classic', 'explode'] : ['homerun', 'classic', 'explode'];
+  const finals = { melee: 4, sky: 3, special: 2, throw: 1 };
+  if (T.moves.slam) finals.slam = 5;
+  if (T.moves.spell) finals.spell = 5;
+  if (T.moves.slap) finals.slap = 5;
+  const fm = weighted(finals);
+  const fw = weaponFor(fm);
+  const finishers = fm === 'sky' ? ['squash', 'explode'] : fm === 'melee' ? ['homerun', 'classic', 'squash'] : fm === 'throw' ? ['classic', 'explode']
+    : fm === 'spell' ? ['frog', 'frog', 'explode'] : fm === 'slam' ? ['squash', 'classic', 'orbit'] : fm === 'slap' ? ['spin', 'spin', 'classic'] : ['homerun', 'classic', 'explode', 'orbit'];
   if (dark) finishers.push('tomb', 'tomb', 'ghost');
   const last = hp[loser];
   hp[loser] = 0;
-  const end = { by: winner, move: fm, dmg: last, hp: { ...hp }, crit: true, ko: true, finisher: rnd(finishers) };
+  const end = { by: winner, move: fm, dmg: last, hp: { ...hp }, crit: true, ko: true, finisher: rnd(finishers), bar: rnd(['shatter', 'shatter', 'chip', 'chunk']) };
+  if (end.bar === 'chunk') { const h1 = Math.ceil(last * 0.3), h2 = Math.ceil(last * 0.3); end.hits = [h1, h2, last - h1 - h2]; }
   if (fw) end.weapon = { e: fw.e, n: fw.n, s: rnd(fw.s) };
   steps.push(end);
   return { steps, theme: { id: themeId, name: T.name, icon: T.icon } };

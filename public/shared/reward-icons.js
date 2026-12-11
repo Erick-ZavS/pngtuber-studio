@@ -9,5 +9,15 @@ export const REWARD_ICONS = [
   { file: 'acariciar', label: 'Acariciar al streamer' },
   { file: 'dar-golpe', label: 'Dar un golpe' },
   { file: 'cachetada', label: 'Dar una cachetada' },
+  { file: 'chanclazo', label: 'Chanclazo' },
+  { file: 'pescadazo', label: 'Pescadazo' },
+  { file: 'guerra-almohadas', label: 'Guerra de almohadas' },
+  { file: 'globo-agua', label: 'Globo de agua' },
+  { file: 'lluvia-dinero', label: 'Lluvia de dinero' },
+  { file: 'bola-nieve', label: 'Bola de nieve' },
+  { file: 'pizzazo', label: 'Lanzar una pizza' },
+  { file: 'pollo-goma', label: 'Pollo de goma' },
+  { file: 'lluvia-rosas', label: 'Lluvia de rosas' },
+  { file: 'slimazo', label: 'Lanzar slime' },
   { file: 'mascota', label: 'Gesto de la mascota' }
 ];

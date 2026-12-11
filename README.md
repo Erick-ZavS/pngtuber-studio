@@ -92,7 +92,8 @@ Cuando hay una versión nueva en GitHub aparece **⬆ Nueva versión** arriba en
 
 **Lanzamientos al avatar** (pestaña PNGTuber → Lanzamientos)
 - **Avatar automático**: por defecto los golpes van al avatar que está **al aire en OBS** (el más grande de la escena que se ve). Si cambias de escena o de avatar, los lanzamientos lo siguen solos. También puedes fijar uno a mano.
-- Los espectadores **canjean puntos del canal** (Twitch o Kick) y le lanzan cosas al avatar: pasteles, tomates, huevos, pelotas, zapatos, corazones, estrellas, flores… o una **imagen propia**.
+- Los espectadores **canjean puntos del canal** (Twitch o Kick) y le lanzan cosas al avatar: pasteles, tomates, huevos, pelotas, zapatos, corazones, estrellas, flores, chanclas, pescados, almohadas, globos de agua, monedas, bolas de nieve, pizzas, pollos de goma, rosas, slime… o una **imagen propia**.
+- Vienen 18 lanzamientos listos para usar (Pastelazo, Chanclazo, Pescadazo, Guerra de almohadas, Globo de agua, Lluvia de dinero, Bola de nieve, Pizzazo, Pollo de goma, Lluvia de rosas, Slimazo…). Si ya tenías lanzamientos guardados, los nuevos se añaden una vez a tu lista.
 - El objeto entra volando en arco desde un borde (girando y con estela), golpea al avatar y **se aplasta dejando una mancha**, **se queda pegado** o **rebota y cae**. Las manchas se quedan unos segundos y escurren.
 - **Reacción del avatar**: retroceso, temblor, aplastado o vuelta completa, con la fuerza que elijas, y opcionalmente cambia a una **expresión** (por ejemplo «Dolor») durante unos segundos.
 - **Ráfagas**: un mismo canje puede lanzar hasta 50 objetos seguidos (por ejemplo «Lluvia de tomates ×10»).
@@ -221,6 +222,9 @@ En la sección **💬 Chat** del panel. Lee el chat de Twitch (con tu sesión o 
 
 **Juegos: peleas** (pestaña Interacción → Juegos, fuente de navegador `/games.html` con «Controlar audio mediante OBS»)
 - Dos muñequitos con la **foto de perfil** de dos espectadores pelean (puñetazos, patadas, ataques especiales, barras de vida y K.O.). Primero una presentación discreta con los dos nombres y una **cuenta atrás de 3 segundos**. El ganador es **al azar**. Al terminar sale un pequeño **ranking** de quién ganó más peleas.
+- **10 modos de pelea** (o uno distinto cada vez): pelea de bar, armería de chiste, guerra de comida, caos absoluto, kung-fu de mercadillo, **lucha libre** (suplex), **duelo de magos** (hechizos y convertir al otro en rana), **oficina en llamas**, **rage gamer** (lag y combos) y **drama de telenovela** (cachetadas).
+- Movimientos con gracia: combos de tres golpes, contraataques, veneno, merendar a media pelea para **curarse**, lag que congela al luchador… y remates como salir en órbita, girar como peonza o acabar convertido en rana.
+- La **barra de vida** baja distinta según el golpe: con un rastro que la sigue, a trozos en los combos, despacio y en verde con el veneno, **rompiéndose en pedazos** con los golpes brutales, o subiendo en verde al curarse. Muestra los puntos que quedan y parpadea cuando queda poca.
 - Cómo empiezan: el canje de puntos **«Forzar pelea»** (quien canjea contra un espectador al azar, o contra «@nombre» si lo escribe), el comando `!pelea` / `!pelea @nombre`, peleas automáticas o un botón en el panel.
 - **Peleas automáticas**: cada X minutos o a un tiempo al azar entre X e Y. Pueden esperar a que estés en directo y empezar pasados unos minutos del inicio (5 por defecto; se puede cambiar).
 - El ganador se anuncia siempre en el chat de Twitch (también si gana alguien de Kick). Hace falta iniciar sesión en Twitch y tener «Leer el chat» activado; si no se puede, el panel avisa.
@@ -271,4 +275,5 @@ Opciones del grupo: `size`, `gap`, `names=0`, `align=left|right`, `vertical=1`, 
 - Configuración: `config.json`. El token del bot y la sesión de Twitch se guardan aquí, así que **no compartas este archivo**.
 - Imágenes y sonidos subidos: `uploads/`.
 - Victorias y peleas del juego de peleas: `fights.json`.
+- **Pasar todo a otro PC** (Ayuda → Copia de seguridad): «Descargar copia» guarda un `.zip` con los ajustes, los rankings y todo lo subido. En el PC nuevo, instala Onda Studio, abre esa misma página y carga el `.zip`: se reemplaza lo de ese PC (lo anterior se guarda en `respaldos/`) y la app se reinicia sola. Puedes exportar con o sin sesiones y contraseñas; si la copia lleva sesiones, **no la compartas**.
 - El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede acceder.

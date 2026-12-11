@@ -16,6 +16,7 @@ import { lyricsFor } from './src/lyrics.js';
 import { StreamStatus } from './src/stream-status.js';
 import { StreamInfo } from './src/stream-info.js';
 import { Raids } from './src/raids.js';
+import { exportBackup, importBackup } from './src/backup.js';
 import { ChannelRewards } from './src/rewards.js';
 import { loadFeatures, configSections, mountFeatureFiles, registerFeatures } from './src/features.js';
 import { normalizeStream, normalizeStreamPreset, normalizeVideos, normalizeShoutout, normalizeRaids, normalizeRaidTarget, normalizeRewards, normalizeRewardItem, normalizeDecor, DECOR_THEMES, MAX_REWARDS } from './public/shared/defaults.js';
@@ -1660,8 +1661,9 @@ app.post('/api/update', wrap(async () => {
     throw e;
   } finally { updating = false; }
 }));
-function restartApp() {
-  store.flush();
+function restartApp({ keepFiles = false } = {}) {
+  // Tras importar una copia no se guarda la configuración en memoria (pisaría la importada).
+  if (!keepFiles) store.flush(); else clearTimeout(store.timer);
   console.log('\n  Onda Studio se reinició en una ventana nueva. Ya puedes cerrar esta ventana.\n');
   twitch.disconnect(); kick.disconnect(); kickRelay.disconnect(); twitchChat.disconnect(); modRelay.disconnect();
   server.close();
@@ -1669,6 +1671,42 @@ function restartApp() {
   relaunch(ROOT);
   setTimeout(() => process.exit(0), 400);
 }
+
+// ---- Copia de seguridad (pasar a otro PC) ----
+// GET /api/backup/export?secrets=0 → .zip sin sesiones ni contraseñas
+app.get('/api/backup/export', (req, res) => {
+  try {
+    store.flush();
+    const zip = exportBackup(DATA, { config: store.config, secrets: req.query.secrets !== '0', version: VERSION });
+    const day = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="onda-studio-copia-${day}.zip"`);
+    res.end(zip);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+const backupUpload = multer({
+  dest: path.join(os.tmpdir(), 'onda-backup-upload'),
+  limits: { fileSize: 1024 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => cb(null, /\.zip$/i.test(file.originalname))
+});
+let importing = false;
+app.post('/api/backup/import', backupUpload.single('file'), wrap(async req => {
+  if (!req.file) throw new Error('Elige el .zip que exportaste desde Onda Studio.');
+  if (importing) throw new Error('Ya se está importando una copia.');
+  importing = true;
+  try {
+    const r = await importBackup(DATA, req.file.path, { currentConfig: store.config });
+    // Desde aquí no se vuelve a escribir la configuración vieja encima de la importada.
+    clearTimeout(store.timer);
+    store.save = () => {}; store.flush = () => {};
+    broadcast({ type: 'updateProgress', text: 'Copia importada. Reiniciando Onda Studio…' });
+    setTimeout(() => restartApp({ keepFiles: true }), 800);
+    return r;
+  } finally {
+    importing = false;
+    fs.rm(req.file.path, { force: true }, () => {});
+  }
+}));
 
 // Abre la carpeta de datos en el explorador de archivos (solo la de esta app, sin parámetros).
 app.post('/api/data/open', wrap(() => {
