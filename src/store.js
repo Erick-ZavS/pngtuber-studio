@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeGames, normalizeGoals, normalizeStream, normalizeReplay, normalizeButtons, normalizeVideos, normalizeShoutout } from '../public/shared/defaults.js';
+import { DEFAULT_CONFIG, fillDefaults, normalizeAvatar, normalizeScene, normalizeAlerts, normalizeChat, normalizeMusic, normalizeThrows, normalizeWheels, normalizeGames, normalizeGoals, normalizeStream, normalizeReplay, normalizeVideos, normalizeShoutout } from '../public/shared/defaults.js';
 
 // Guarda la configuración en data/config.json (escritura atómica y con retardo).
 export class Store {
-  constructor(dataDir) {
+  // sections: configuración que aportan las features (ver src/features.js): [{ key, normalize, toPublic? }]
+  constructor(dataDir, sections = []) {
+    this.sections = sections;
     this.file = path.join(dataDir, 'config.json');
     this.timer = null;
     let raw = {};
@@ -27,9 +29,9 @@ export class Store {
     this.config.goals = normalizeGoals(this.config.goals);
     this.config.stream = normalizeStream(this.config.stream);
     this.config.replay = normalizeReplay(this.config.replay);
-    this.config.buttons = normalizeButtons(this.config.buttons);
     this.config.videos = normalizeVideos(this.config.videos);
     this.config.shoutout = normalizeShoutout(this.config.shoutout);
+    for (const sec of sections) this.config[sec.key] = sec.normalize(this.config[sec.key]);
   }
 
   save() {
@@ -58,6 +60,7 @@ export class Store {
     c.kick.hasRelayKey = !!c.kick.relayKey;
     delete c.kick.relayKey;
     if (c.games?.dota2) delete c.games.dota2.token;
+    for (const sec of this.sections) if (typeof sec.toPublic === 'function') c[sec.key] = sec.toPublic(c[sec.key]);
     return c;
   }
 }
