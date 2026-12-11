@@ -15,6 +15,7 @@ import { createVideosUi } from '/panel-videos.js';
 import { createReplayUi } from '/panel-replay.js';
 import { createCommandsUi } from '/panel-commands.js';
 import { createStreamInfoUi } from '/panel-streaminfo.js';
+import { createKickAuthUi } from '/panel-kick.js';
 import { createDeckUi } from '/panel-deck.js';
 import { createL4d2Ui } from '/panel-l4d2.js';
 
@@ -92,6 +93,7 @@ const gamesUi = createGamesUi({ api, toast, run, esc, copy, debounce, uploadFile
 const replayUi = createReplayUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const commandsUi = createCommandsUi({ api, toast, run, esc, debounce });
 const streamInfoUi = createStreamInfoUi({ api, toast, run, esc, debounce });
+const kickAuthUi = createKickAuthUi({ api, toast, run });
 const deckUi = createDeckUi({ api, toast, run, esc, debounce, obsConnected: () => obsStatus.state === 'connected' });
 const l4d2Ui = createL4d2Ui({ api, toast, run, esc, copy, debounce, uploadFile, editAvatar, obsConnected: () => obsStatus.state === 'connected' });
 const videosUi = createVideosUi({ api, toast, run, esc, copy, debounce, obsConnected: () => obsStatus.state === 'connected' });
@@ -118,7 +120,7 @@ const PAGE_INFO = {
   games: 'Peleas cómicas entre espectadores, con armas, ranking y comandos.',
   dota2: 'Tu avatar, alertas, chat, HUD, repeticiones, ruleta de héroes y estadísticas de tus partidas de Dota 2.',
   l4d2: 'Sonidos, música y caras del avatar cuando mueres, aparece el Tank o despiertas a la Witch en Left 4 Dead 2.',
-  streaminfo: 'Cambia el título, la categoría y las etiquetas de tu directo en Twitch, o guárdalos en perfiles.',
+  streaminfo: 'Cambia el título, la categoría y las etiquetas de tu directo en Twitch y Kick, o guárdalos en perfiles.',
   deck: 'Botones para cambiar de escena, censurar, mostrar imágenes o silenciar audios en OBS.',
   commands: 'Todos los comandos del chat, «!comandos» y tus comandos propios («!redes», «!dado»…).',
   videos: 'Pon videos de YouTube, Twitch, Kick o TikTok en el stream pegando el enlace, y shoutouts con clips (!so).',
@@ -215,6 +217,7 @@ const ws = connect(msg => {
   replayUi.onMessage(msg);
   commandsUi.onMessage(msg);
   streamInfoUi.onMessage(msg);
+  kickAuthUi.onMessage(msg);
   deckUi.onMessage(msg);
   l4d2Ui.onMessage(msg);
   switch (msg.type) {

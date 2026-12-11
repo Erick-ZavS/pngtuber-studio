@@ -190,10 +190,10 @@ export function createGamesUi({ api, toast, run, esc, copy, debounce, obsConnect
     reactKey = key;
     box.innerHTML = REACTS.map(([k, label, sub]) => {
       const ex = a?.expressions?.find(e => e.id === c[k]);
-      const th = (slot, name) => `<button type="button" class="thumb${ex?.[slot] ? ' has' : ''}" data-k="${k}" data-slot="${slot}" title="${ex ? `Subir imagen ${name}` : 'Elige o crea primero una expresión'}"${ex?.[slot] ? ` style="background-image:url('${esc(ex[slot])}')"` : ''}${ex ? '' : ' disabled'}>＋<span>${name}</span></button>`;
+      const th = (slot, name) => `<button type="button" class="thumb${ex?.[slot] ? ' has' : ''}" data-k="${k}" data-slot="${slot}" title="${ex ? `Subir imagen ${name}` : 'Elige o crea primero una expresión'}"${ex ? '' : ' disabled'}><i${ex?.[slot] ? ` style="background-image:url('${esc(ex[slot])}')"` : ''}>＋</i><span>${name}</span></button>`;
       return `<div class="d2-react${a ? '' : ' disabled'}">
         <div class="lbl">${label}<small>${sub}</small></div>
-        <div class="row gap"><select data-k="${k}"${a ? '' : ' disabled'}>${exprOpts(a, c[k])}</select><button type="button" class="btn sm" data-new="${k}"${a ? '' : ' disabled'} title="Crear una expresión nueva para esto">+ Nueva</button></div>
+        <div class="pick"><select data-k="${k}"${a ? '' : ' disabled'}>${exprOpts(a, c[k])}</select><button type="button" class="btn sm" data-new="${k}"${a ? '' : ' disabled'} title="Crear una expresión nueva para esto">+ Nueva</button></div>
         <div class="imgs">${th('idle', 'callado')}${th('talking', 'hablando')}</div>
       </div>`;
     }).join('');

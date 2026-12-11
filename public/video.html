@@ -42,7 +42,7 @@
     .info .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7c6cff, #ff5fa2); }
 
     /* ---- tarjeta de shoutout ---- */
-    .so { position: absolute; left: 50%; top: 0; translate: -50% -55%; display: flex; align-items: center; gap: 18px; padding: 14px 28px 14px 14px; border-radius: 999px;
+    .so { position: absolute; left: 50%; bottom: calc(100% + 16px); translate: -50% 0; display: flex; align-items: center; gap: 18px; padding: 14px 28px 14px 14px; border-radius: 999px;
       background: linear-gradient(135deg, #7c6cff, #ff5fa2); box-shadow: 0 14px 40px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.3); white-space: nowrap;
       animation: so-in .8s cubic-bezier(.2,1.6,.4,1) both; z-index: 3; }
     .so.kick { background: linear-gradient(135deg, #1a8f2e, #53fc18); color: #08130a; }
@@ -51,7 +51,7 @@
     .so .n { font-size: 38px; font-weight: 900; line-height: 1.05; }
     .so .g { font-size: 18px; font-weight: 600; opacity: .9; }
     @keyframes so-in { from { opacity: 0; scale: .4; rotate: -6deg; } }
-    .vbox.card-only .so { top: 50%; translate: -50% -50%; scale: 1.35; }
+    .vbox.card-only .so { bottom: auto; top: 50%; translate: -50% -50%; scale: 1.35; }
   </style>
 </head>
 <body>

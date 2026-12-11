@@ -23,6 +23,19 @@ const twitchSecs = d => { // «1h2m3s» → segundos
   return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
 };
 const kickSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+const MAX_HISTORY = 50;
+// Enlace para abrir el video en su web (historial).
+export function videoLink(it) {
+  if (it.url) return it.url;
+  switch (it.kind) {
+    case 'youtube': return `https://youtu.be/${it.ytId}`;
+    case 'twitch-clip': return `https://clips.twitch.tv/${it.clip}`;
+    case 'twitch-vod': return `https://www.twitch.tv/videos/${it.vod}`;
+    case 'twitch-live': return `https://www.twitch.tv/${it.live}`;
+    case 'tiktok': return `https://www.tiktok.com/@${it.channel || 'tiktok'}/video/${it.tiktok}`;
+    default: return it.src || '';
+  }
+}
 
 export class Videos extends EventEmitter {
   // deps: { cfg: () => config.videos, twitch }
@@ -32,10 +45,13 @@ export class Videos extends EventEmitter {
     this.queue = [];
     this.current = null;
     this.timer = null;
+    this.history = []; // los que ya salieron: { ...video, playedAt } (se borran solos pasados X minutos)
+    this.pruner = setInterval(() => this.prune(), 15000);
+    this.pruner.unref?.();
   }
 
   state() {
-    return { current: this.current, queue: this.queue, now: Date.now() };
+    return { current: this.current, queue: this.queue, history: this.history, historyMin: this.deps.cfg().historyMin, now: Date.now() };
   }
   changed() { this.emit('state', this.state()); }
 
@@ -105,7 +121,7 @@ export class Videos extends EventEmitter {
         it.title = decodeURIComponent(new URL(p.url).pathname.split('/').pop() || 'Video');
         break;
     }
-    if (!it.title) it.title = { youtube: 'Video de YouTube', twitch: 'Clip de Twitch', kick: 'Video de Kick', tiktok: 'Video de TikTok' }[it.platform] || 'Video';
+    if (!it.title) it.title = { 'twitch-vod': 'Video de Twitch', 'kick-clip': 'Clip de Kick' }[it.kind] || { youtube: 'Video de YouTube', twitch: 'Clip de Twitch', kick: 'Video de Kick', tiktok: 'Video de TikTok' }[it.platform] || 'Video';
     return it;
   }
 
@@ -133,6 +149,7 @@ export class Videos extends EventEmitter {
     if (this.queue.length >= MAX_QUEUE) throw new Error(`La cola ya tiene ${MAX_QUEUE} videos.`);
     const it = await this.resolve(String(raw || '').trim());
     it.by = String(by || '').slice(0, 40);
+    it.url = /^https?:\/\//i.test(String(raw).trim()) ? String(raw).trim().slice(0, 500) : '';
     return this.push(it);
   }
 
@@ -145,6 +162,7 @@ export class Videos extends EventEmitter {
 
   next() {
     clearTimeout(this.timer);
+    this.remember(this.current);
     this.current = this.queue.shift() || null;
     if (this.current) {
       this.current.startedAt = Date.now();
@@ -166,6 +184,30 @@ export class Videos extends EventEmitter {
     this.timer = setTimeout(() => { if (this.current === c) this.next(); }, Math.max(500, left));
   }
 
+  // Historial: cada video que sale (terminado o saltado) se guarda y se borra solo pasados «historyMin» minutos.
+  remember(it) {
+    if (!it || it.kind === 'card') return;
+    const { startedAt, ...rest } = it;
+    this.history.unshift({ ...rest, link: videoLink(it), playedAt: Date.now() });
+    this.history = this.history.slice(0, MAX_HISTORY);
+  }
+  prune() {
+    const min = this.deps.cfg().historyMin;
+    if (!min || !this.history.length) return;
+    const cut = Date.now() - min * 60000;
+    const keep = this.history.filter(h => h.playedAt > cut);
+    if (keep.length !== this.history.length) { this.history = keep; this.changed(); }
+  }
+  clearHistory() { this.history = []; this.changed(); return { ok: true }; }
+  // Volver a poner uno del historial (al final de la cola).
+  replay(id) {
+    const h = this.history.find(x => x.id === id);
+    if (!h) throw new Error('Ese video ya no está en el historial.');
+    if (this.queue.length >= MAX_QUEUE) throw new Error(`La cola ya tiene ${MAX_QUEUE} videos.`);
+    const { playedAt, link, ...it } = h;
+    return this.push({ ...it, id: uid(), so: undefined, maxSec: undefined, startedAt: 0 });
+  }
+
   ended(id) { if (this.current?.id === id) this.next(); return { ok: true }; }
   failed(id, text) {
     if (this.current?.id !== id) return { ok: true };
@@ -184,7 +226,7 @@ export class Videos extends EventEmitter {
   skip() { this.next(); return { ok: true }; }
   remove(id) { this.queue = this.queue.filter(x => x.id !== id); this.changed(); return { ok: true }; }
   clear() { this.queue = []; this.next(); return { ok: true }; }
-  stop() { clearTimeout(this.timer); }
+  stop() { clearTimeout(this.timer); clearInterval(this.pruner); }
 }
 
 // ---------------- Shoutout ----------------

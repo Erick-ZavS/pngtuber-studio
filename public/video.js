@@ -11,7 +11,12 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 document.documentElement.classList.toggle('demo-bg', q.get('bg') === '1');
 
-function fit() { $('stage').style.transform = `scale(${Math.min(innerWidth / W, innerHeight / H) || 1})`; }
+// Se escala con «zoom» y no con «transform»: el reproductor de Twitch no arranca solo si cree que
+// está deformado, tapado o transparente (lo comprueba para evitar reproducciones ocultas).
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H) || 1;
+  if ('zoom' in document.body.style) $('stage').style.zoom = k; else $('stage').style.transform = `scale(${k})`;
+}
 addEventListener('resize', fit);
 fit();
 
@@ -25,10 +30,14 @@ const ICONS = {
 const NAMES = { youtube: 'YouTube', twitch: 'Twitch', kick: 'Kick', tiktok: 'TikTok', file: 'Video' };
 
 let cfg = normalizeVideos({}), state = { current: null, queue: [] }, offset = 0;
-let shownId = '', box = null, endTimer = null, tick = null, yt = null, ytReady = null, hls = null;
+let shownId = '', box = null, endTimer = null, tick = null, yt = null, ytReady = null, hls = null, startTimer = null;
+const done = new Set(); // videos que ya terminaron aquí (no se repiten mientras llega el siguiente)
+const SO_H = 132;      // alto que ocupa la tarjeta del shoutout encima del video
 
+// La vista previa del panel solo avisa de la duración y del final (nunca de errores: va sin sonido
+// y podría fallar donde OBS no falla).
 const post = (action, body) => {
-  if (preview) return;
+  if (preview && action === 'error') return;
   fetch(`/api/videos/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
 };
 
@@ -39,9 +48,11 @@ function layout(el, it) {
   if (vertical) { h = Math.min(H - 2 * MARGIN - 90, Math.round(cfg.width * 0.85)); w = Math.round(h * 9 / 16); }
   if (it.kind === 'card') { w = Math.min(cfg.width, 900); h = 300; }
   const [r, c] = cfg.position;
-  const x = c === 'l' ? MARGIN : c === 'r' ? W - MARGIN - w : (W - w) / 2;
   const infoH = cfg.showInfo && it.kind !== 'card' ? 90 : 0;
-  const y = r === 't' ? MARGIN + (it.so ? 70 : 0) : r === 'b' ? H - MARGIN - h - infoH : (H - h - infoH) / 2;
+  const soH = it.so && it.kind !== 'card' ? SO_H : 0;
+  if (soH && h + infoH + soH > H - 2 * MARGIN) { const k = (H - 2 * MARGIN - infoH - soH) / h; h = Math.round(h * k); w = Math.round(w * k); }
+  const x = c === 'l' ? MARGIN : c === 'r' ? W - MARGIN - w : (W - w) / 2;
+  const y = r === 't' ? MARGIN + soH : r === 'b' ? H - MARGIN - h - infoH : (H - h - infoH + soH) / 2;
   Object.assign(el.style, { left: `${x + cfg.offsetX}px`, top: `${y + cfg.offsetY}px`, width: `${w}px`, height: `${h}px` });
 }
 
@@ -58,7 +69,8 @@ function soHtml(so) {
 }
 
 function clearMedia() {
-  clearTimeout(endTimer); clearInterval(tick);
+  clearTimeout(endTimer); clearInterval(tick); clearTimeout(startTimer);
+  ttHandler = null;
   try { yt?.destroy(); } catch { /* */ }
   yt = null;
   try { hls?.destroy(); } catch { /* */ }
@@ -84,7 +96,10 @@ function show(it) {
   $('stage').append(el);
   box = el;
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-  if (it.kind !== 'card') play(it, el.querySelector('#media'));
+  // Twitch: el reproductor se crea cuando la caja ya terminó de aparecer (si no, se queda en pausa).
+  const media = el.querySelector('#media');
+  if (it.kind.startsWith('twitch')) startTimer = setTimeout(() => { if (shownId === it.id) play(it, media); }, 750);
+  else if (it.kind !== 'card') play(it, media);
   armEnd(it);
 }
 
@@ -105,9 +120,21 @@ function armEnd(it) {
   if (!sec) return;
   endTimer = setTimeout(() => { if (shownId === it.id) finish(it); }, Math.max(300, (sec - elapsed(it)) * 1000 + 600));
 }
+// Se reproduce una sola vez: al terminar se quita enseguida y se avisa al servidor para pasar al siguiente.
 function finish(it) {
+  if (done.has(it.id)) return;
+  done.add(it.id);
+  if (done.size > 50) done.delete(done.values().next().value);
+  if (shownId === it.id) hide();
   post('ended', { id: it.id });
-  if (preview) hide();
+}
+// Algunos reproductores (shorts de YouTube, TikTok) vuelven a empezar solos en vez de avisar del final.
+function watchLoop(it, cur, total) {
+  if (!(total > 0) || shownId !== it.id) return;
+  const st = (it._loop ||= { max: 0 });
+  if (cur >= total - 0.35) return finish(it);
+  if (st.max > Math.max(2, total * 0.7) && cur < st.max - 1.5) return finish(it);
+  st.max = Math.max(st.max, cur);
 }
 function progress(cur, total) {
   const b = document.getElementById('vbar');
@@ -138,6 +165,7 @@ function playFile(it, media, skipTo, mute) {
     if (!it.duration && Number.isFinite(v.duration)) { it.duration = Math.round(v.duration); post('duration', { id: it.id, seconds: v.duration }); armEnd(it); }
   };
   v.ontimeupdate = () => progress(v.currentTime, Math.min(v.duration || 0, limit(it) || Infinity));
+  v.loop = false;
   v.onended = () => finish(it);
   v.onerror = () => { if (!hls) post('error', { id: it.id, text: 'el navegador no pudo abrir el video' }); };
   if (it.hls) {
@@ -167,7 +195,7 @@ function playYoutube(it, media, skipTo, mute) {
     if (shownId !== it.id) return;
     yt = new YT.Player('ytp', {
       videoId: it.ytId,
-      playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, start: skipTo, disablekb: 1 },
+      playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, start: skipTo, disablekb: 1, loop: 0 },
       events: {
         onReady: e => {
           if (mute) e.target.mute(); else { e.target.unMute(); e.target.setVolume(Math.round(cfg.volume * 100)); }
@@ -175,7 +203,13 @@ function playYoutube(it, media, skipTo, mute) {
           const d = e.target.getDuration();
           if (d && !it.duration) { it.duration = Math.round(d); post('duration', { id: it.id, seconds: d }); armEnd(it); }
           clearInterval(tick);
-          tick = setInterval(() => { try { progress(yt.getCurrentTime() - (it.start || 0), limit(it) || yt.getDuration()); } catch { /* */ } }, 500);
+          tick = setInterval(() => {
+            try {
+              const cur = yt.getCurrentTime(), total = yt.getDuration();
+              progress(cur - (it.start || 0), limit(it) || total);
+              watchLoop(it, cur, total);
+            } catch { /* */ }
+          }, 400);
         },
         onStateChange: e => { if (e.data === YT.PlayerState.ENDED && shownId === it.id) finish(it); },
         onError: e => post('error', { id: it.id, text: [101, 150].includes(e.data) ? 'su autor no deja verlo fuera de YouTube' : `error ${e.data} de YouTube` })
@@ -196,6 +230,7 @@ function playTiktok(it, media, mute) {
     if (type === 'onPlayerReady') { if (!mute) send('unMute'); send('play'); }
     else if (type === 'onCurrentTime' && value) {
       progress(value.currentTime, value.duration);
+      watchLoop(it, value.currentTime, value.duration);
       if (!it.duration && value.duration) { it.duration = Math.round(value.duration); post('duration', { id: it.id, seconds: value.duration }); armEnd(it); }
     } else if (type === 'onStateChange' && value === 0 && shownId === it.id) finish(it);
     else if (type === 'onError') post('error', { id: it.id, text: 'TikTok no deja reproducir este video' });
@@ -206,7 +241,7 @@ addEventListener('message', e => ttHandler?.(e));
 
 function render() {
   const it = state.current;
-  if (!cfg.enabled || !it) { if (shownId) hide(); return; }
+  if (!cfg.enabled || !it || done.has(it.id)) { if (shownId) hide(); return; }
   if (it.id !== shownId) show(it);
   else if (box) { layout(box, it); armEnd(it); }
 }

@@ -30,6 +30,31 @@ export function createVideosUi({ api, toast, run, esc, copy, debounce, obsConnec
     const b = e.target.closest('[data-rm]');
     if (b) await api('POST', '/api/videos/remove', { id: b.dataset.rm });
   }));
+  $('#vd-history').addEventListener('click', run(async e => {
+    const b = e.target.closest('[data-replay]');
+    if (b) { const it = await api('POST', '/api/videos/replay', { id: b.dataset.replay }); toast(`▶ «${it.title}» otra vez${st.current && st.current.id !== it.id ? ' (en la cola)' : ''}`); }
+  }));
+  $('#vd-hist-clear').onclick = run(() => api('POST', '/api/videos/history-clear'));
+  $('#vd-hist-min').addEventListener('input', e => {
+    const n = Number(e.target.value);
+    if (e.target.value === '' || !Number.isFinite(n)) return;
+    v.historyMin = n; v = normalizeVideos(v); saveV();
+  });
+  const ago = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'hace un momento' : `hace ${Math.round(s / 60)} min`; };
+  const left = t => { if (!v.historyMin) return ''; const s = Math.round((t + v.historyMin * 60000 - Date.now()) / 1000); return s > 0 ? ` · se borra en ${s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`}` : ''; };
+  const histRow = it => `<div class="vd-row hist">
+      ${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy">` : '<span class="vd-thumb">▶</span>'}
+      <div class="tx"><b>${esc(it.so ? `${it.title} (shoutout a ${it.so.name})` : it.title)}</b>
+      <small>${esc([PLATFORM[it.platform] || '', it.by && it.by !== 'Streamer' ? `por ${it.by}` : '', ago(it.playedAt)].filter(Boolean).join(' · ') + left(it.playedAt))}</small></div>
+      ${it.link ? `<a class="btn sm ghost" href="${esc(it.link)}" target="_blank" rel="noopener" title="Abrir en su web">↗</a>` : ''}
+      <button class="btn sm ghost" data-replay="${esc(it.id)}" title="Volver a ponerlo">↻</button>
+    </div>`;
+  function renderHistory() {
+    const h = st.history || [];
+    $('#vd-history').innerHTML = h.length ? h.map(histRow).join('') : `<p class="small muted">Nada todavía.${v.historyMin ? ` Cada video se quita de aquí ${v.historyMin} min después de sonar.` : ''}</p>`;
+    $('#vd-hist-clear').hidden = !h.length;
+  }
+  setInterval(() => { if (active() && st.history?.length) renderHistory(); }, 15000);
 
   const row = (it, now) => `<div class="vd-row${now ? ' now' : ''}">
       ${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy">` : `<span class="vd-thumb">${it.so ? '📣' : '▶'}</span>`}
@@ -40,6 +65,7 @@ export function createVideosUi({ api, toast, run, esc, copy, debounce, obsConnec
   function renderState() {
     $('#vd-now').innerHTML = st.current ? row(st.current, true) : '<p class="small muted">No suena ningún video.</p>';
     $('#vd-queue').innerHTML = st.queue.length ? st.queue.map(x => row(x, false)).join('') : '<p class="small muted">La cola está vacía.</p>';
+    renderHistory();
   }
 
   // ---------- diseño ----------
@@ -65,6 +91,7 @@ export function createVideosUi({ api, toast, run, esc, copy, debounce, obsConnec
       if (kind === 'check') el.checked = !!v[key]; else el.value = v[key];
     }
     document.querySelectorAll('#vd-pos [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === v.position));
+    if (document.activeElement !== $('#vd-hist-min')) $('#vd-hist-min').value = v.historyMin;
     document.querySelectorAll('#vd-frames [data-frame]').forEach(b => b.classList.toggle('on', b.dataset.frame === v.frame));
   }
 
