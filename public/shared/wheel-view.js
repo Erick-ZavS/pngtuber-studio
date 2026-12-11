@@ -54,6 +54,7 @@ const CSS = `
   background: rgba(14,12,24,.88); border: 4px solid var(--c, #fff); box-shadow: 0 0 0 6px rgba(0,0,0,.25), 0 0 40px var(--c, #fff);
   transform: scale(0); opacity: 0; transition: transform .5s cubic-bezier(.2,1.6,.4,1), opacity .2s; text-shadow: 0 3px 0 rgba(0,0,0,.4); }
 .wv-result.show { transform: none; opacity: 1; }
+.wv-rimg { display: block; width: 300px; height: 169px; object-fit: cover; margin: -4px auto 10px; border-radius: 14px; border: 3px solid var(--c, #fff); }
 .wv-result small { display: block; font-size: 22px; font-weight: 700; opacity: .75; letter-spacing: .08em; text-transform: uppercase; }
 .wv-confetti { position: absolute; width: 14px; height: 22px; border-radius: 3px; left: 50%; top: 50%; animation: wv-conf 1.6s cubic-bezier(.15,.7,.3,1) forwards; }
 @keyframes wv-conf { 0% { transform: translate(-50%, -50%) rotate(0); opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)); opacity: 0; } }
@@ -148,8 +149,31 @@ export class WheelView {
         const [x1, y1] = polar(s.start, R), [x2, y2] = polar(s.end, R);
         svgEl('path', { d: `M${R + 20},${R + 20} L${x1},${y1} A${R},${R} 0 ${s.span > 180 ? 1 : 0} 1 ${x2},${y2} Z`, fill: o.color, stroke: 'rgba(0,0,0,.25)', 'stroke-width': 2 }, g);
       }
-      // texto a lo largo del radio, legible desde el centro hacia fuera
       const mid = s.start + s.span / 2;
+      // Con imagen (p. ej. retratos de héroes): la imagen ocupa la porción, recortada a su forma.
+      if (o.image) {
+        this.clipKey ??= Math.random().toString(36).slice(2, 8); // ids únicos aunque haya varias ruletas en la página
+        const cid = `wvclip${this.clipKey}${i}`;
+        const clip = svgEl('clipPath', { id: cid }, defs);
+        if (n === 1 || s.span >= 359.9) svgEl('circle', { cx: R + 20, cy: R + 20, r: R - 4 }, clip);
+        else {
+          const [x1, y1] = polar(s.start, R - 4), [x2, y2] = polar(s.end, R - 4);
+          svgEl('path', { d: `M${R + 20},${R + 20} L${x1},${y1} A${R - 4},${R - 4} 0 ${s.span > 180 ? 1 : 0} 1 ${x2},${y2} Z` }, clip);
+        }
+        const cg = svgEl('g', { 'clip-path': `url(#${cid})` }, g);
+        // el retrato va de pie con la cabeza hacia fuera, centrado en la porción
+        const w = n === 1 ? 2 * R : Math.min(2 * R, 2 * R * Math.sin(Math.min(Math.PI / 2, s.span * Math.PI / 360)) + 24), h = R * 0.78;
+        const img = svgEl('image', { href: o.image, x: R + 20 - w / 2, y: 24, width: w, height: h, preserveAspectRatio: 'xMidYMin slice',
+          transform: `rotate(${mid} ${R + 20} ${R + 20})` }, cg);
+        img.setAttribute('opacity', '0.95');
+        // borde de color de la opción para separar retratos
+        if (!(n === 1 || s.span >= 359.9)) {
+          const [x1, y1] = polar(s.start, R), [x2, y2] = polar(s.end, R);
+          svgEl('path', { d: `M${R + 20},${R + 20} L${x1},${y1} A${R},${R} 0 ${s.span > 180 ? 1 : 0} 1 ${x2},${y2} Z`, fill: 'none', stroke: o.color, 'stroke-width': 4 }, g);
+        }
+        return g;
+      }
+      // texto a lo largo del radio, legible desde el centro hacia fuera
       const maxW = R - 70;
       const arcH = 2 * Math.PI * (R * 0.62) * s.span / 360; // alto disponible para el texto
       const size = Math.max(14, Math.min(40, arcH * 0.55, (maxW / Math.max(4, o.label.length)) * 1.75));
@@ -281,7 +305,7 @@ export class WheelView {
     if (!o) return;
     this.segEls[index]?.classList.add('win');
     this.result.style.setProperty('--c', o.color);
-    this.result.innerHTML = `<small>Resultado</small>${esc(o.label)}`;
+    this.result.innerHTML = `${o.image ? `<img class="wv-rimg" src="${esc(o.image)}" alt="">` : ''}<small>Resultado</small>${esc(o.label)}`;
     this.result.classList.add('show');
     if (!celebrate) return;
     this.sfx('wheelWin');

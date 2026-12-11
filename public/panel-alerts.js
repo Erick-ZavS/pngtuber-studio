@@ -507,6 +507,33 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
   $('#al-panel-sound').onchange = e => localStorage.setItem('alertPanelSound', e.target.checked ? '1' : '0');
   $('#al-pause').onclick = run(() => api('POST', `/api/alerts/${paused ? 'resume' : 'pause'}`));
   $('#al-skip').onclick = run(() => api('POST', '/api/alerts/skip'));
+  $('#al-clear').onclick = run(async () => { await api('POST', '/api/alerts/clear'); toast('Cola de alertas vaciada.'); });
+  // Omitir: ni salen ni se leen (siguen sumando a las metas y quedan en el historial).
+  let alState = { paused: false, omitUntil: 0, omitInGame: false, gameActive: false };
+  const omitting = () => alState.omitUntil === -1 || alState.omitUntil > Date.now();
+  $('#al-omit').onclick = run(async () => {
+    alState = await api('POST', `/api/alerts/${omitting() ? 'unomit' : 'omit'}`, { min: Number($('#al-omit-min').value) });
+    renderAlState();
+  });
+  $('#al-omit-game').onchange = run(async e => { alState = await api('PUT', '/api/alerts/omit-in-game', { on: e.target.checked }); renderAlState(); });
+  function renderAlState() {
+    const om = omitting(), byGame = alState.omitInGame && alState.gameActive;
+    const st = $('#al-ctrl-state');
+    let txt = '🔔 Las alertas salen normalmente', cls = '';
+    if (om) { txt = alState.omitUntil === -1 ? '🔕 Alertas omitidas hasta que lo quites' : `🔕 Alertas omitidas hasta las ${new Date(alState.omitUntil).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`; cls = 'warn'; }
+    else if (byGame) { txt = '🎮 Alertas omitidas mientras juegas'; cls = 'warn'; }
+    else if (paused) { txt = '⏸ Alertas en pausa: se guardan en la cola'; cls = 'warn'; }
+    st.textContent = txt; st.className = `al-ctrl-state ${cls}`;
+    $('#al-omit').textContent = om ? '🔔 Volver a mostrar' : '🔕 Omitir alertas';
+    $('#al-omit').classList.toggle('primary', om);
+    $('#al-omit-min').hidden = om;
+    if (document.activeElement !== $('#al-omit-game')) $('#al-omit-game').checked = alState.omitInGame;
+    // aviso en la barra lateral
+    const tab = document.querySelector('.tab[data-tab="alerts"]');
+    tab?.classList.toggle('tab-warn', om || byGame || paused);
+    if (tab) { if (om || byGame || paused) tab.title = txt.replace(/^\S+ /, ''); else tab.removeAttribute('title'); }
+  }
+  setInterval(() => { if (alState.omitUntil > 0) renderAlState(); }, 15000);
   const alertsUrl = () => `${location.origin}/alerts.html`;
   $('#al-url').value = alertsUrl();
   $('#al-copy').onclick = () => copy(alertsUrl());
@@ -522,6 +549,7 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
     player.setPaused(paused);
     $('#al-pause').textContent = paused ? '▶ Reanudar' : '⏸ Pausar';
     $('#al-pause').classList.toggle('primary', paused);
+    renderAlState?.();
   }
 
   // ---------------- historial ----------------
@@ -537,7 +565,7 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
       const p = PLATFORM[a.platform] || { label: a.platform, color: '#555' };
       return `<div class="al-hist">
         <span class="plat" style="background:${p.color};color:${a.platform === 'kick' ? '#000' : '#fff'}">${esc(p.label)}</span>
-        <span class="what"><b>${esc(a.user)}</b> ${esc((DESC[a.type] || (() => a.type))(a))}${a.message ? ` — <span class="muted">${esc(a.message)}</span>` : ''}</span>
+        <span class="what">${a.omitted ? '<span class="pill warn" title="Llegó mientras las alertas estaban omitidas">omitida</span> ' : ''}<b>${esc(a.user)}</b> ${esc((DESC[a.type] || (() => a.type))(a))}${a.message ? ` — <span class="muted">${esc(a.message)}</span>` : ''}</span>
         <time>${new Date(a.at).toLocaleTimeString()}</time>
         <button class="btn sm" data-replay="${esc(a.id)}">↻ Repetir</button></div>`;
     }).join('');
@@ -672,6 +700,7 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
         history = msg.alertHistory || [];
         renderHistory();
         setPaused(msg.alertsPaused);
+        if (msg.alertsState) { alState = msg.alertsState; renderAlState(); }
         onTwitch(msg.twitchStatus);
         onKick(msg.kickStatus);
         onKickRelay(msg.kickRelayStatus);
@@ -686,6 +715,7 @@ export function createAlertsUi({ api, toast, run, esc, copy, uploadFile, debounc
         setPaused(msg.paused);
         break;
       case 'alertHistory': history = msg.history; renderHistory(); break;
+      case 'alertsState': alState = msg.state; paused = !!msg.state.paused; renderAlState(); break;
       case 'twitchStatus': onTwitch(msg.status); break;
       case 'kickStatus': onKick(msg.status); break;
       case 'kickRelayStatus': onKickRelay(msg.status); break;

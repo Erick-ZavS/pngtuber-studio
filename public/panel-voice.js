@@ -252,7 +252,7 @@ export function createVoiceUi({ api, toast, run, esc, copy, debounce, obsConnect
   }
   // ---------------- categoría del directo ----------------
   let stream = null, streamCfg = null;
-  const saveStream = debounce(() => api('PUT', '/api/stream', streamCfg).catch(e => toast(e.message, true)), 500);
+  const saveStream = debounce(() => api('PUT', '/api/stream', { forceGame: streamCfg.forceGame, nonGameCategories: streamCfg.nonGameCategories }).catch(e => toast(e.message, true)), 500);
   $('#st-force').onchange = e => { if (streamCfg) { streamCfg.forceGame = e.target.value; saveStream(); } };
   $('#st-nongame').oninput = e => { if (streamCfg) { streamCfg.nonGameCategories = e.target.value; saveStream(); } };
   function renderStream() {

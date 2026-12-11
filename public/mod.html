@@ -108,6 +108,13 @@
     .drop small { color: var(--muted); font-weight: 400; font-size: 11.5px; }
     .pane.on > * + * { margin-top: 0; }
     /* ruletas guardadas */
+    .vd-list { display: grid; gap: 6px; }
+    .vd-it { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 11px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+    .vd-it img, .vd-it .ph { width: 64px; height: 36px; border-radius: 6px; object-fit: cover; flex: none; background: #000; display: grid; place-items: center; }
+    .vd-it .tx { flex: 1; min-width: 0; display: grid; }
+    .vd-it .tx b, .vd-it .tx small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vd-it .tx small { color: var(--muted); font-size: 12px; }
+    #vd-url { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
     .wh-list { display: grid; gap: 4px; max-height: 300px; overflow: auto; }
     .wh-item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 11px; border: 1px solid transparent; cursor: pointer; text-align: left; background: none; color: var(--text); font: inherit; width: 100%; }
     .wh-item:hover { background: rgba(255,255,255,.04); }
@@ -184,6 +191,7 @@
         <button data-section="add" class="on"><span>✏️</span>Añadir</button>
         <button data-section="wheels" id="nav-wheels" hidden><span>🎡</span>Ruletas</button>
         <button data-section="timer" id="nav-timer" hidden><span>⏱</span>Contador</button>
+        <button data-section="videos" id="nav-videos" hidden><span>🎬</span>Videos</button>
       </nav>
 
       <!-- ===== Añadir textos, stickers, emotes e imágenes ===== -->
@@ -280,6 +288,25 @@
           </div>
         </div>
       </div>
+
+      <!-- ===== Videos en pantalla ===== -->
+      <div class="section" data-section="videos">
+        <p class="card small muted" id="vd-denied" hidden>El streamer no te permite poner videos.</p>
+        <div id="vd-ui">
+          <div class="card">
+            <div class="card-head"><b>Poner un video</b></div>
+            <p class="small muted" style="margin:0 0 8px">Pega un enlace de YouTube, Twitch, Kick, TikTok o un .mp4. Si ya hay uno sonando, se pone en la cola.</p>
+            <input type="text" id="vd-url" placeholder="https://…" spellcheck="false" autocomplete="off">
+            <div class="row"><button class="btn primary grow" id="vd-add">▶ Poner en el stream</button></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><b>Sonando</b><span class="grow"></span><button class="btn sm" id="vd-skip">⏭ Saltar</button></div>
+            <div id="vd-now" class="vd-list"></div>
+            <div class="card-head" style="margin-top:10px"><b>En cola</b><span class="grow"></span><button class="btn sm danger" id="vd-clear">Quitar todos</button></div>
+            <div id="vd-queue" class="vd-list"></div>
+          </div>
+        </div>
+      </div>
     </aside>
   </main>
   <div class="toast" id="toast"></div>
@@ -360,6 +387,7 @@
           renderLibrary();
         } else if (m.type === 'board') { items = m.items; render(); }
         else if (m.type === 'wheels') onWheels(m);
+        else if (m.type === 'videos') onVideos(m);
         else if (m.type === 'thumb') { thumbs.set(m.url, m.data); renderLibrary(); render(); }
         else if (m.type === 'ok' || m.type === 'error') {
           const p = pendingRefs.get(m.ref);
@@ -386,11 +414,14 @@
         if (m.type === 'snapshot') {
           items = m.board || []; render();
           if (m.config?.wheels) onWheels({ allowed: true, items: m.config.wheels.items, live: m.wheel, timer: m.timer, now: m.now, layout: layoutOf(m.config.wheels) });
+          if (m.config?.videos) onVideos({ allowed: m.config.videos.enabled, state: m.videos });
         }
+        else if (m.type === 'videos') onVideos({ state: m.state });
         else if (m.type === 'board') { items = m.items; render(); }
         else if (m.type === 'config' && m.config.chat) {
           info.stickers = m.config.chat.board.stickers; info.duration = m.config.chat.board.duration; renderLibrary();
           if (m.config.wheels) onWheels({ items: m.config.wheels.items, layout: layoutOf(m.config.wheels) });
+          if (m.config.videos) onVideos({ allowed: m.config.videos.enabled });
         }
         else if (m.type === 'wheel') onWheels({ live: m.live });
         else if (m.type === 'timer') onWheels({ timer: m.timer, now: m.now });
@@ -835,8 +866,40 @@
     renderTimer();
   }
 
+  // ---------------- videos en pantalla ----------------
+  // Poner enlaces de YouTube, Twitch, Kick, TikTok o .mp4, ver la cola, quitar y saltar (si el streamer lo permite).
+  let vd = { allowed: false, state: { current: null, queue: [] } };
+  const PF = { youtube: 'YouTube', twitch: 'Twitch', kick: 'Kick', tiktok: 'TikTok', file: 'Video' };
+  function onVideos(m) {
+    if ('allowed' in m) vd.allowed = m.allowed;
+    if (m.state) vd.state = m.state;
+    const show = !embedded && vd.allowed;
+    $('nav-videos').hidden = !show;
+    if (!show && section === 'videos') showSection('add');
+    renderVideos();
+  }
+  const vdRow = (it, now) => `<div class="vd-it">${it.thumb ? `<img src="${esc(it.thumb)}" alt="">` : `<span class="ph">${it.so ? '📣' : '▶'}</span>`}
+    <div class="tx"><b>${esc(it.so ? `Shoutout a ${it.so.name}` : it.title)}</b><small>${esc([PF[it.platform] || '', it.by ? `por ${it.by}` : ''].filter(Boolean).join(' · '))}</small></div>
+    ${now ? '' : `<button class="btn sm" data-vd-rm="${esc(it.id)}" title="Quitar">✕</button>`}</div>`;
+  function renderVideos() {
+    const s = vd.state || {};
+    $('vd-now').innerHTML = s.current ? vdRow(s.current, true) : '<p class="small muted" style="margin:0">No suena ningún video.</p>';
+    $('vd-queue').innerHTML = (s.queue || []).length ? s.queue.map(x => vdRow(x, false)).join('') : '<p class="small muted" style="margin:0">La cola está vacía.</p>';
+  }
+  const addVideo = () => {
+    const url = $('vd-url').value.trim();
+    if (!url) { toast('Pega el enlace de un video.', true); return; }
+    $('vd-add').disabled = true;
+    act({ a: 'video', action: 'add', url }).then(() => { $('vd-url').value = ''; toast('▶ Video puesto'); }).catch(() => {}).finally(() => { $('vd-add').disabled = false; });
+  };
+  $('vd-add').onclick = addVideo;
+  $('vd-url').addEventListener('keydown', e => { if (e.key === 'Enter') addVideo(); });
+  $('vd-skip').onclick = () => act({ a: 'video', action: 'skip' }).catch(() => {});
+  $('vd-clear').onclick = () => { if (confirm('¿Quitar todos los videos de la cola?')) act({ a: 'video', action: 'clear' }).catch(() => {}); };
+  $('vd-queue').addEventListener('click', e => { const b = e.target.closest('[data-vd-rm]'); if (b) act({ a: 'video', action: 'remove', id: b.dataset.vdRm }).catch(() => {}); });
+
   fit();
-  try { const s = localStorage.getItem('modSection'); if (s && s !== 'add') setTimeout(() => { if (!$('nav-' + (s === 'wheels' ? 'wheels' : 'timer')).hidden) showSection(s); }, 1500); } catch { /* */ }
+  try { const s = localStorage.getItem('modSection'); if (s && s !== 'add') setTimeout(() => { const n = $('nav-' + s); if (n && !n.hidden) showSection(s); }, 1500); } catch { /* */ }
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   if (remote) $('upload-note').textContent = 'PNG, GIF, WEBP o JPG de hasta 700 KB.';
   if (!remote && !local) { setStatus('Sin enlace', 'bad'); gate('<h2>Falta tu enlace de moderador</h2><p class="muted">Abre el enlace completo que te dio el streamer.</p>'); return; }
